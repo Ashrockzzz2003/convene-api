@@ -31,7 +31,7 @@ model User {
   financeLedgers      FinanceLedger[]
   venuePersonells     VenuePersonell[]
   procurements        Procurement[]
-  procuremenApprovals ProcuremenApproval[]
+  procuremenApprovals ProcurementApproval[]
 }
 
 model Session {
