@@ -1,0 +1,161 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String   @id @default(uuid())
+  name          String
+  email         String   @unique
+  emailVerified Boolean
+  phone         String
+  orgName       String
+  orgId         String   @unique
+  isMale        Boolean  @default(true)
+  type          String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  accounts            Account[]
+  sessions            Session[]
+  financeApprovals    FinanceApproval[]
+  financeLedgers      FinanceLedger[]
+  venuePersonells     VenuePersonell[]
+  procurements        Procurement[]
+  procuremenApprovals ProcuremenApproval[]
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(uuid())
+  userId                String
+  providerId            String
+  idToken               String?
+  scope                 String[] // segment:perms pairs
+  refreshToken          String?
+  refreshTokenExpiresAt DateTime? // Avoid token tampering.
+  password              String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("account")
+}
+
+model Verification {
+  id        String   @id @default(uuid())
+  otp       String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("verification")
+}
+
+model Venue {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  desc      String?
+  venueType String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  venuePersonells VenuePersonell[]
+  procurements    Procurement[]
+}
+
+model VenuePersonell {
+  id      Int    @id @default(autoincrement())
+  venueId String
+  userId  String
+  role    String // in-charge, volunteer, etc...
+
+  venue Venue @relation(fields: [venueId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+}
+
+model FinanceLedger {
+  id           String   @id @default(uuid())
+  amount       Int      @default(0) // should be in paise
+  reason       String?
+  purchaseType String
+  whoId        String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  financeApprovals                 FinanceApproval[]
+  procurementFinanceLedgerMappings ProcurementFinanceLedgerMapping[]
+
+  user User @relation(fields: [whoId], references: [id])
+}
+
+model FinanceApproval {
+  id              Int       @id @default(autoincrement())
+  whoId           String
+  financeLedgerId String
+  isApproved      Boolean
+  approvedAt      DateTime?
+
+  user          User          @relation(fields: [whoId], references: [id])
+  financeLedger FinanceLedger @relation(fields: [financeLedgerId], references: [id])
+}
+
+model Procurement {
+  id           String  @id @default(uuid())
+  title        String
+  desc         String
+  venueId      String?
+  whoId        String
+  selfApproved Boolean
+
+  procurementFinanceLedgerMappings ProcurementFinanceLedgerMapping[]
+
+  venue                Venue?                @relation(fields: [venueId], references: [id])
+  user                 User                  @relation(fields: [whoId], references: [id])
+  procurementApprovals ProcurementApproval[]
+}
+
+model ProcurementApproval {
+  id            Int       @id @default(autoincrement())
+  whoId         String
+  procurementId String
+  isApproved    Boolean
+  approvedAt    DateTime?
+
+  procrement Procurement @relation(fields: [procurementId], references: [id])
+  user       User        @relation(fields: [whoId], references: [id])
+}
+
+model ProcurementFinanceLedgerMapping {
+  id              Int    @id @default(autoincrement())
+  procurementId   String
+  financeLedgerId String
+
+  procurement   Procurement   @relation(fields: [procurementId], references: [id])
+  financeLedger FinanceLedger @relation(fields: [financeLedgerId], references: [id])
+}
