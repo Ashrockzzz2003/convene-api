@@ -25,13 +25,19 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  accounts            Account[]
-  sessions            Session[]
-  financeApprovals    FinanceApproval[]
-  financeLedgers      FinanceLedger[]
-  venuePersonells     VenuePersonell[]
-  procurements        Procurement[]
-  procuremenApprovals ProcurementApproval[]
+  accounts              Account[]
+  sessions              Session[]
+  financeApprovals      FinanceApproval[]
+  financeLedgers        FinanceLedger[]
+  procurements          Procurement[]
+  procuremenApprovals   ProcurementApproval[]
+  staffAllotments       StaffAllotment[]
+  notifications         Notification[]
+  papers                Paper[]
+  reviewerTrackMappings ReviewerTrackMapping[]
+  authors               Author[]
+  paperReviewers        PaperReviewer[]
+  paperComments         PaperComments[]
 }
 
 model Session {
@@ -85,18 +91,45 @@ model Venue {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  venuePersonells VenuePersonell[]
+  staffAllotments StaffAllotment[]
   procurements    Procurement[]
 }
 
-model VenuePersonell {
-  id      Int    @id @default(autoincrement())
-  venueId String
-  userId  String
-  role    String // in-charge, volunteer, etc...
+// Allotments in halls, food stalls, PR and transportation
+model StaffAllotment {
+  id            Int       @id @default(autoincrement())
+  title         String
+  desc          String?
+  type          String // transport, PR, etc
+  isOffline     Boolean // in-person
+  venueId       String?
+  eventId       String?
+  procurementId String?
+  userId        String?
+  role          String // in-charge, volunteer, etc...
+  startTime     DateTime?
+  endTime       DateTime?
+  meta          Json?
+  status        String?   @default("Upcoming") // Upcoming, Ongoing, Completed, At-Risk, Danger
+  prevStatus    String?   @default("Upcoming")
 
-  venue Venue @relation(fields: [venueId], references: [id])
-  user  User  @relation(fields: [userId], references: [id])
+  venue       Venue?       @relation(fields: [venueId], references: [id])
+  event       Event?       @relation(fields: [eventId], references: [id])
+  procurement Procurement? @relation(fields: [procurementId], references: [id])
+  user        User?        @relation(fields: [userId], references: [id])
+}
+
+// For "hall" venues only
+model Event {
+  id        String    @id @default(uuid())
+  name      String
+  desc      String?
+  startTime DateTime?
+  endTime   DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  staffAllotments StaffAllotment[]
 }
 
 model FinanceLedger {
@@ -138,6 +171,7 @@ model Procurement {
   venue                Venue?                @relation(fields: [venueId], references: [id])
   user                 User                  @relation(fields: [whoId], references: [id])
   procurementApprovals ProcurementApproval[]
+  staffAllotments      StaffAllotment[]
 }
 
 model ProcurementApproval {
@@ -158,4 +192,106 @@ model ProcurementFinanceLedgerMapping {
 
   procurement   Procurement   @relation(fields: [procurementId], references: [id])
   financeLedger FinanceLedger @relation(fields: [financeLedgerId], references: [id])
+}
+
+model Notification {
+  id               String   @id @default(uuid())
+  title            String
+  desc             String
+  notificationType String // email, sms
+  whoId            String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user                 User                 @relation(fields: [whoId], references: [id])
+  notificationOutboxes NotificationOutbox[]
+}
+
+model NotificationOutbox {
+  id             String    @id @default(uuid()) // idempotency key also
+  notificationId String
+  jobId          String? // BullMQ JobID
+  status         String    @default("PENDING") // pending, processing, published, failed, dead
+  publishedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  notification Notification @relation(fields: [notificationId], references: [id])
+}
+
+model Track {
+  id                    String                 @id @default(uuid())
+  name                  String
+  desc                  String
+  papers                Paper[]
+  reviewerTrackMappings ReviewerTrackMapping[]
+}
+
+model Paper {
+  id           String    @id @default(uuid())
+  whoId        String // who submitted
+  parentId     String?
+  trackId      String
+  storageKey   String? // from storage unit
+  uploadStatus String?   @default("UPLOADING") // UPLOADING, COMPLETED, FAILED
+  version      Int       @default(1)
+  isReviewed   Boolean   @default(false)
+  isAccepted   Boolean   @default(false)
+  willPresent  Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime? @updatedAt
+
+  authors        Author[]
+  paperReviewers PaperReviewer[]
+  paperComments  PaperComments[]
+  children       Paper[]         @relation("PaperVersions")
+
+  user   User   @relation(fields: [whoId], references: [id])
+  track  Track  @relation(fields: [trackId], references: [id])
+  parent Paper? @relation("PaperVersions", fields: [parentId], references: [id], onDelete: SetNull)
+}
+
+model Author {
+  id      String  @id @default(uuid())
+  paperId String
+  whoId   String
+  role    String? // 1st author, 2nd author, etc
+
+  paper Paper @relation(fields: [paperId], references: [id])
+  user  User  @relation(fields: [whoId], references: [id])
+}
+
+model PaperReviewer {
+  id      String @id @default(uuid())
+  paperId String
+  whoId   String
+  score   Int
+  status  String @default("UNREVIEWED") // UNREVIEWED, REVIEWED, ACCEPT, REJECT
+
+  paper Paper @relation(fields: [paperId], references: [id])
+  user  User  @relation(fields: [whoId], references: [id])
+}
+
+model PaperComments {
+  id      String @id @default(uuid())
+  paperId String
+  comment String
+  whoId   String
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime? @updatedAt
+  deletedAt DateTime?
+
+  paper Paper @relation(fields: [paperId], references: [id])
+  user  User  @relation(fields: [whoId], references: [id])
+}
+
+model ReviewerTrackMapping {
+  id      String @id @default(uuid())
+  whoId   String
+  trackId String
+  level   String @default("MAJOR") // MAJOR, MINOR
+
+  user  User  @relation(fields: [whoId], references: [id])
+  track Track @relation(fields: [trackId], references: [id])
 }
