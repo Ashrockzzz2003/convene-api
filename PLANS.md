@@ -74,6 +74,7 @@ Folks submit research papers across tracks
 4. Effect.ts
 5. ElysiaJS + Zod
 6. RustFS (alternative to Minio)rus
+7. CDC: Sequin Postgres to TypeSense
 
 > Overrides everywhere
 
