@@ -93,6 +93,7 @@ model Venue {
 
   staffAllotments StaffAllotment[]
   procurements    Procurement[]
+  events          Event[]
 }
 
 // Allotments in halls, food stalls, PR and transportation
@@ -124,12 +125,15 @@ model Event {
   id        String    @id @default(uuid())
   name      String
   desc      String?
+  venueId   String
   startTime DateTime?
   endTime   DateTime?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
   staffAllotments StaffAllotment[]
+
+  venue Venue @relation(fields: [venueId], references: [id])
 }
 
 model FinanceLedger {
