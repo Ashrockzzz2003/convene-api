@@ -88,6 +88,7 @@ model Venue {
   name      String   @unique
   desc      String?
   venueType String
+  meta      Json?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -129,6 +130,7 @@ model Event {
   venueId   String
   startTime DateTime?
   endTime   DateTime?
+  meta      Json?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
