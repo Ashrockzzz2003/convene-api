@@ -1,13 +1,37 @@
 {
   "name": "convene",
-  "module": "index.ts",
-  "type": "module",
   "private": true,
+  "type": "module",
+  "module": "index.ts",
+  "scripts": {
+    "dev:api": "bun --watch src/app/server.ts",
+    "start:api": "bun run src/app/server.ts",
+    "dev:wemail": "bun --watch src/workers/email.worker.ts",
+    "start:wemail": "bun run src/workers/email.worker.ts",
+    "dev:wcleanup": "bun --watch src/workers/cleanup.worker.ts",
+    "start:wcleanup": "bun run src/workers/cleanup.worker.ts",
+    "build:api": "bunx tsc -p tsconfig.api.json",
+    "build:workers": "bunx tsc -p tsconfig.workers.json",
+    "build": "bun run build:api && bun run build:workers",
+    "lint": "oxlint . --ignore-path .oxlintignore",
+    "lint:fix": "oxlint . --fix --ignore-path .oxlintignore",
+    "lint:ci": "oxlint . --deny-warnings --ignore-path .oxlintignore",
+    "fmt": "oxfmt --write .",
+    "fmt:check": "oxfmt --check .",
+    "db:gen": "bunx prisma generate",
+    "db:migrate": "bunx prisma migrate dev",
+    "db:deploy": "bunx prisma migrate deploy",
+    "db:reset": "bunx prisma migrate reset",
+    "db:push": "bunx prisma db push",
+    "db:pull": "bunx prisma db pull"
+  },
   "dependencies": {
     "@prisma/client": "^7.8.0"
   },
   "devDependencies": {
     "@types/bun": "latest",
+    "oxfmt": "^0.46.0",
+    "oxlint": "^1.61.0",
     "prisma": "^7.8.0"
   },
   "peerDependencies": {

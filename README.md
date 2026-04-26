@@ -16,6 +16,4 @@ This project was created using `bun init` in bun v1.3.11. [Bun](https://bun.com)
 
 ## Team
 
-
 `IAmRiteshKoushik` & `Ashrockzzz2003`
-
