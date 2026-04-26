@@ -1,11 +1,6 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
-  output   = "../generated/prisma"
+  output   = "./generated"
 }
 
 datasource db {
@@ -100,7 +95,7 @@ model Venue {
 
 // Allotments in halls, food stalls, PR and transportation
 model StaffAllotment {
-  id            Int       @id @default(autoincrement())
+  id            String    @id @default(uuid())
   title         String
   desc          String?
   type          String // transport, PR, etc
@@ -122,6 +117,11 @@ model StaffAllotment {
   user        User?        @relation(fields: [userId], references: [id])
 }
 
+// Transport tasks
+model Transport {
+  id String @id @default(uuid())
+}
+
 // For "hall" venues only
 model Event {
   id        String    @id @default(uuid())
@@ -135,9 +135,9 @@ model Event {
   updatedAt DateTime  @updatedAt
 
   staffAllotments StaffAllotment[]
+  procurements    Procurement[]
 
-  venue        Venue         @relation(fields: [venueId], references: [id])
-  procurements Procurement[]
+  venue Venue @relation(fields: [venueId], references: [id])
 }
 
 model FinanceLedger {
@@ -156,7 +156,7 @@ model FinanceLedger {
 }
 
 model FinanceApproval {
-  id              Int       @id @default(autoincrement())
+  id              String    @id @default(uuid())
   whoId           String
   financeLedgerId String
   isApproved      Boolean
@@ -187,7 +187,7 @@ model Procurement {
 }
 
 model ProcurementApproval {
-  id            Int       @id @default(autoincrement())
+  id            String    @id @default(uuid())
   whoId         String
   procurementId String
   isApproved    Boolean
@@ -198,7 +198,7 @@ model ProcurementApproval {
 }
 
 model ProcurementFinanceLedgerMapping {
-  id              Int    @id @default(autoincrement())
+  id              String @id @default(uuid())
   procurementId   String
   financeLedgerId String
 
