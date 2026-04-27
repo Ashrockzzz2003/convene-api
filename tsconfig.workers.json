@@ -11,5 +11,10 @@
     "src/config/**/*.ts",
     "src/utils/**/*.ts"
   ],
-  "exclude": ["src/app/**/*.ts", "src/middleware/**/*.ts", "dist", "node_modules"]
+  "exclude": [
+    "src/app/**/*.ts",
+    "src/middleware/**/*.ts",
+    "dist",
+    "node_modules"
+  ]
 }
