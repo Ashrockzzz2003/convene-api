@@ -33,6 +33,10 @@ model User {
   authors               Author[]
   paperReviewers        PaperReviewer[]
   paperComments         PaperComments[]
+  posters               Poster[]
+  posterComments        PosterComment[]
+  createdAdHocEntries   EventAdHocEntry[] @relation("CreatedAdHocEntries")
+  adHocEntries          EventAdHocEntry[] @relation("EventAdHocEntries")
 }
 
 model Session {
@@ -136,8 +140,35 @@ model Event {
 
   staffAllotments StaffAllotment[]
   procurements    Procurement[]
+  adHocEntries    EventAdHocEntry[]
 
   venue Venue @relation(fields: [venueId], references: [id])
+}
+
+model EventAdHocEntry {
+  id           String   @id @default(uuid())
+  eventId      String
+  createdById  String
+  whoId        String?
+  name         String
+  email        String?
+  phone        String?
+  orgName      String?
+  note         String?
+  status       String   @default("PENDING") // PENDING, APPROVED, REJECTED, CHECKED_IN, CANCELLED
+  checkedInAt  DateTime?
+  meta         Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  event      Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdBy  User  @relation("CreatedAdHocEntries", fields: [createdById], references: [id])
+  user       User? @relation("EventAdHocEntries", fields: [whoId], references: [id], onDelete: SetNull)
+
+  @@index([eventId])
+  @@index([createdById])
+  @@index([whoId])
+  @@index([eventId, status])
 }
 
 model FinanceLedger {
@@ -219,6 +250,7 @@ model ProcurementFinanceLedgerMapping {
 model Bill {
   id           String   @id @default(uuid())
   fileUrl      String
+  storageKey   String?  // S3 object key if URL is derived/signed
   uploadStatus String   @default("PENDING") // PENDING, UPLOADING, COMPLETED, FAILED
   confirmedAt  DateTime?
   createdAt    DateTime @default(now())
@@ -342,6 +374,45 @@ model PaperComments {
   user  User  @relation(fields: [whoId], references: [id])
 
   @@index([paperId])
+}
+
+model Poster {
+  id         String    @id @default(uuid())
+  whoId      String // uploader
+  parentId   String?
+  fileUrl    String
+  storageKey String? // S3 object key if URL is derived/signed
+  version    Int       @default(1)
+  isHidden   Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime? @updatedAt
+
+  posterComments PosterComment[]
+  children       Poster[]        @relation("PosterVersions")
+
+  user   User    @relation(fields: [whoId], references: [id])
+  parent Poster? @relation("PosterVersions", fields: [parentId], references: [id], onDelete: SetNull)
+
+  @@unique([parentId, version])
+  @@index([whoId])
+  @@index([parentId])
+}
+
+model PosterComment {
+  id       String @id @default(uuid())
+  posterId String
+  comment  String
+  whoId    String
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime? @updatedAt
+  deletedAt DateTime?
+
+  poster Poster @relation(fields: [posterId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [whoId], references: [id])
+
+  @@index([posterId])
+  @@index([whoId])
 }
 
 model ReviewerTrackMapping {
