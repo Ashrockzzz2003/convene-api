@@ -150,6 +150,7 @@ model FinanceLedger {
   updatedAt    DateTime @updatedAt
 
   financeApprovals                 FinanceApproval[]
+  financeLedgerBillMappings        FinanceLedgerBillMapping[]
   procurementFinanceLedgerMappings ProcurementFinanceLedgerMapping[]
 
   user User @relation(fields: [whoId], references: [id])
@@ -164,6 +165,9 @@ model FinanceApproval {
 
   user          User          @relation(fields: [whoId], references: [id])
   financeLedger FinanceLedger @relation(fields: [financeLedgerId], references: [id])
+
+  @@index([whoId])
+  @@index([financeLedgerId])
 }
 
 model Procurement {
@@ -195,6 +199,9 @@ model ProcurementApproval {
 
   procrement Procurement @relation(fields: [procurementId], references: [id])
   user       User        @relation(fields: [whoId], references: [id])
+
+  @@index([whoId])
+  @@index([procurementId])
 }
 
 model ProcurementFinanceLedgerMapping {
@@ -204,6 +211,33 @@ model ProcurementFinanceLedgerMapping {
 
   procurement   Procurement   @relation(fields: [procurementId], references: [id])
   financeLedger FinanceLedger @relation(fields: [financeLedgerId], references: [id])
+
+  @@index([procurementId])
+  @@index([financeLedgerId])
+}
+
+model Bill {
+  id           String   @id @default(uuid())
+  fileUrl      String
+  uploadStatus String   @default("PENDING") // PENDING, UPLOADING, COMPLETED, FAILED
+  confirmedAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  financeLedgerBillMappings FinanceLedgerBillMapping[]
+}
+
+model FinanceLedgerBillMapping {
+  id              String @id @default(uuid())
+  financeLedgerId String
+  billId          String
+
+  financeLedger FinanceLedger @relation(fields: [financeLedgerId], references: [id])
+  bill          Bill          @relation(fields: [billId], references: [id])
+
+  @@unique([financeLedgerId, billId])
+  @@index([financeLedgerId])
+  @@index([billId])
 }
 
 model Notification {
@@ -264,6 +298,10 @@ model Paper {
   user   User   @relation(fields: [whoId], references: [id])
   track  Track  @relation(fields: [trackId], references: [id])
   parent Paper? @relation("PaperVersions", fields: [parentId], references: [id], onDelete: SetNull)
+
+  @@index([whoId])
+  @@index([trackId])
+  @@index([parentId])
 }
 
 model Author {
@@ -285,6 +323,9 @@ model PaperReviewer {
 
   paper Paper @relation(fields: [paperId], references: [id])
   user  User  @relation(fields: [whoId], references: [id])
+
+  @@index([paperId])
+  @@index([whoId])
 }
 
 model PaperComments {
@@ -299,6 +340,8 @@ model PaperComments {
 
   paper Paper @relation(fields: [paperId], references: [id])
   user  User  @relation(fields: [whoId], references: [id])
+
+  @@index([paperId])
 }
 
 model ReviewerTrackMapping {
@@ -309,4 +352,7 @@ model ReviewerTrackMapping {
 
   user  User  @relation(fields: [whoId], references: [id])
   track Track @relation(fields: [trackId], references: [id])
+
+  @@index([whoId])
+  @@index([trackId])
 }
