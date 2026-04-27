@@ -21,6 +21,7 @@ model User {
   updatedAt     DateTime @updatedAt
 
   accounts              Account[]
+  accommodationStays    AccommodationStay[]
   sessions              Session[]
   financeApprovals      FinanceApproval[]
   financeLedgers        FinanceLedger[]
@@ -95,6 +96,55 @@ model Venue {
   procurements    Procurement[]
   events          Event[]
   notifications   Notification[]
+}
+
+model AccommodationLocation {
+  id        String   @id @default(uuid())
+  name      String // e.g. Guest House A, AC Hostel Block 1
+  type      String // GUEST_HOUSE, AC_HOSTEL
+  address   String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  rooms AccommodationRoom[]
+
+  @@index([type])
+}
+
+model AccommodationRoom {
+  id            String   @id @default(uuid())
+  locationId    String
+  roomNumber    String
+  capacity      Int      @default(1)
+  allowsSharing Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  location           AccommodationLocation @relation(fields: [locationId], references: [id])
+  accommodationStays AccommodationStay[]
+
+  @@unique([locationId, roomNumber])
+  @@index([locationId])
+}
+
+model AccommodationStay {
+  id         String   @id @default(uuid())
+  whoId      String
+  roomId     String
+  checkInAt  DateTime?
+  checkOutAt DateTime?
+  status     String   @default("ALLOCATED") // ALLOCATED, CHECKED_IN, CHECKED_OUT, CANCELLED
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User              @relation(fields: [whoId], references: [id])
+  room AccommodationRoom @relation(fields: [roomId], references: [id])
+
+  @@index([whoId])
+  @@index([roomId])
+  @@index([status])
 }
 
 // Allotments in halls, food stalls, PR and transportation
