@@ -34,6 +34,7 @@ model User {
   authors               Author[]
   paperReviewers        PaperReviewer[]
   paperComments         PaperComments[]
+  statusUpdates         StatusUpdate[]
   posters               Poster[]
   posterComments        PosterComment[]
   createdAdHocEntries   EventAdHocEntry[] @relation("CreatedAdHocEntries")
@@ -96,6 +97,8 @@ model Venue {
   procurements    Procurement[]
   events          Event[]
   notifications   Notification[]
+  statusUpdates   StatusUpdate[]
+  statusUpdateAudiences StatusUpdateAudience[]
 }
 
 model AccommodationLocation {
@@ -191,6 +194,8 @@ model Event {
   staffAllotments StaffAllotment[]
   procurements    Procurement[]
   adHocEntries    EventAdHocEntry[]
+  statusUpdates   StatusUpdate[]
+  statusUpdateAudiences StatusUpdateAudience[]
 
   venue Venue @relation(fields: [venueId], references: [id])
 }
@@ -233,6 +238,7 @@ model FinanceLedger {
   financeApprovals                 FinanceApproval[]
   financeLedgerBillMappings        FinanceLedgerBillMapping[]
   procurementFinanceLedgerMappings ProcurementFinanceLedgerMapping[]
+  statusUpdates                    StatusUpdate[]
 
   user User @relation(fields: [whoId], references: [id])
 }
@@ -265,6 +271,7 @@ model Procurement {
   procurementFinanceLedgerMappings ProcurementFinanceLedgerMapping[]
   procurementApprovals             ProcurementApproval[]
   staffAllotments                  StaffAllotment[]
+  statusUpdates                    StatusUpdate[]
 
   venue Venue? @relation(fields: [venueId], references: [id])
   event Event? @relation(fields: [eventId], references: [id])
@@ -320,6 +327,53 @@ model FinanceLedgerBillMapping {
   @@unique([financeLedgerId, billId])
   @@index([financeLedgerId])
   @@index([billId])
+}
+
+model StatusUpdate {
+  id              String   @id @default(uuid())
+  whoId           String
+  title           String?
+  message         String
+  category        String // INFO, WARNING, BLOCKER, FINANCE, ACCOMMODATION, etc
+  severity        String   @default("INFO") // INFO, LOW, MEDIUM, HIGH, CRITICAL
+  venueId         String?
+  eventId         String?
+  procurementId   String?
+  financeLedgerId String?
+  meta            Json?
+  createdAt       DateTime @default(now())
+
+  user          User           @relation(fields: [whoId], references: [id])
+  venue         Venue?         @relation(fields: [venueId], references: [id])
+  event         Event?         @relation(fields: [eventId], references: [id])
+  procurement   Procurement?   @relation(fields: [procurementId], references: [id])
+  financeLedger FinanceLedger? @relation(fields: [financeLedgerId], references: [id])
+  audiences     StatusUpdateAudience[]
+
+  @@index([createdAt])
+  @@index([whoId, createdAt])
+  @@index([venueId])
+  @@index([eventId])
+  @@index([procurementId])
+  @@index([financeLedgerId])
+}
+
+model StatusUpdateAudience {
+  id             String   @id @default(uuid())
+  statusUpdateId String
+  adminLevel     String // SUPER_ADMIN, ORG_ADMIN, VENUE_ADMIN, FINANCE_ADMIN, etc
+  venueId        String?
+  eventId        String?
+  createdAt      DateTime @default(now())
+
+  statusUpdate StatusUpdate @relation(fields: [statusUpdateId], references: [id])
+  venue        Venue?       @relation(fields: [venueId], references: [id])
+  event        Event?       @relation(fields: [eventId], references: [id])
+
+  @@index([statusUpdateId])
+  @@index([adminLevel])
+  @@index([adminLevel, venueId])
+  @@index([adminLevel, eventId])
 }
 
 model Notification {
