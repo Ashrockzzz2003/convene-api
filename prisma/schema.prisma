@@ -37,6 +37,7 @@ model User {
   statusUpdates         StatusUpdate[]
   posters               Poster[]
   posterComments        PosterComment[]
+  posterApprovals       PosterApproval[]
   createdAdHocEntries   EventAdHocEntry[] @relation("CreatedAdHocEntries")
   adHocEntries          EventAdHocEntry[] @relation("EventAdHocEntries")
 }
@@ -491,6 +492,7 @@ model Poster {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime? @updatedAt
 
+  posterApprovals PosterApproval[]
   posterComments PosterComment[]
   children       Poster[]        @relation("PosterVersions")
 
@@ -500,6 +502,21 @@ model Poster {
   @@unique([parentId, version])
   @@index([whoId])
   @@index([parentId])
+}
+
+model PosterApproval {
+  id         String    @id @default(uuid())
+  whoId      String
+  posterId   String
+  isApproved Boolean
+  approvedAt DateTime?
+
+  user   User   @relation(fields: [whoId], references: [id])
+  poster Poster @relation(fields: [posterId], references: [id])
+
+  @@unique([posterId, whoId])
+  @@index([whoId])
+  @@index([posterId])
 }
 
 model PosterComment {
