@@ -1,5 +1,5 @@
 import type { ConsumeOptions, ProduceOptions } from "paseto";
-import { env } from "../../config";
+import { env } from "@/config";
 
 const defaultIssuer = env.token.pasetoIssuer;
 const defaultAudience = env.token.pasetoAudience;

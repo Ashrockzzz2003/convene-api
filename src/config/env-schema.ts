@@ -1,7 +1,7 @@
-import { appSchema } from "./app-env";
-import { tokenSchema } from "./token-env";
-import { postgresSchema } from "./postgres-env";
-import { redisSchema } from "./redis-env";
+import { appSchema } from "@/config/app-env";
+import { tokenSchema } from "@/config/token-env";
+import { postgresSchema } from "@/config/postgres-env";
+import { redisSchema } from "@/config/redis-env";
 
 export const envSchema = appSchema
   .merge(tokenSchema)

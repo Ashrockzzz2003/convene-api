@@ -1,6 +1,6 @@
 import { Elysia } from "elysia";
 import { BunAdapter } from "elysia/adapter/bun";
-import { healthRouter } from "../api/health";
+import { healthRouter } from "@/api/health";
 
 export const createApi = () => {
   return new Elysia({

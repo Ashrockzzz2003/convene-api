@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { envSchema } from "./env-schema";
+import { envSchema } from "@/config/env-schema";
 
 export type AppConfig = z.infer<typeof envSchema>;
 

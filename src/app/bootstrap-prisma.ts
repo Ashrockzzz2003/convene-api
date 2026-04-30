@@ -1,6 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../../prisma/generated/prisma/client";
-import { env } from "../config";
+import { PrismaClient } from "@/generated/prisma/client";
+import { env } from "@/config";
 
 function getPostgresConnectionString(): string {
   const sslMode = env.postgres.ssl ? "require" : "disable";

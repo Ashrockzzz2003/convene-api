@@ -1,5 +1,5 @@
-import { createApi } from "./bootstrap-api";
-import { deps } from "./registry";
+import { createApi } from "@/app/bootstrap-api";
+import { deps } from "@/app/registry";
 
 const app = createApi().listen(3000, () => console.log("Starting server on 3000"));
 

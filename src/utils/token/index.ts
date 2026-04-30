@@ -3,13 +3,13 @@ export type {
   BaseTokenPayload,
   RefreshTokenPayload,
   TokenType,
-} from "./types";
+} from "@/utils/token/types";
 
-export { createPasetoToken, verifyPasetoToken } from "./paseto";
+export { createPasetoToken, verifyPasetoToken } from "@/utils/token/paseto";
 
 export {
   createAccessToken,
   createRefreshToken,
   verifyAccessToken,
   verifyRefreshToken,
-} from "./access-refresh";
+} from "@/utils/token/access-refresh";

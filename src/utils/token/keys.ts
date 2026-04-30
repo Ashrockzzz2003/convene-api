@@ -1,6 +1,6 @@
 import { readFileSync } from "fs";
 import { createPrivateKey, createPublicKey, type KeyObject } from "crypto";
-import { env } from "../../config";
+import { env } from "@/config";
 
 let cachedPrivateKey: KeyObject | null = null;
 let cachedPublicKey: KeyObject | null = null;

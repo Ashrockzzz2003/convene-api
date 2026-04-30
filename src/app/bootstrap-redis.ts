@@ -1,5 +1,5 @@
 import Redis from "ioredis";
-import { env } from "../config";
+import { env } from "@/config";
 
 export const redis = new Redis({
   host: env.redis.host,

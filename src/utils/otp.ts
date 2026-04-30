@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { argon2id, hash, verify } from "argon2";
-import { env } from "../config";
+import { env } from "@/config";
 
 const DEFAULT_OTP_LENGTH = 6;
 const MIN_OTP_LENGTH = 4;

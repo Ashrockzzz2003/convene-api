@@ -1,8 +1,8 @@
 import type { ConsumeOptions, ProduceOptions } from "paseto";
 
-import { defaultAccessExpiresIn, defaultRefreshExpiresIn } from "./config";
-import { createPasetoToken, verifyPasetoToken } from "./paseto";
-import type { AccessTokenPayload, RefreshTokenPayload } from "./types";
+import { defaultAccessExpiresIn, defaultRefreshExpiresIn } from "@/utils/token/config";
+import { createPasetoToken, verifyPasetoToken } from "@/utils/token/paseto";
+import type { AccessTokenPayload, RefreshTokenPayload } from "@/utils/token/types";
 
 export async function createAccessToken<T extends Record<string, unknown>>(
   payload: Omit<T, "tokenType"> & { sub: string },

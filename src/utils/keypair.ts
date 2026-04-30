@@ -2,7 +2,7 @@ import { access, chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
 import { dirname } from "node:path";
 import { generateKeyPairSync } from "node:crypto";
-import { env } from "../config";
+import { env } from "@/config";
 
 export interface RsaKeyPairPaths {
   privateKeyPath: string;

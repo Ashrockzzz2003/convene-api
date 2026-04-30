@@ -1,7 +1,7 @@
 import { V4, type ConsumeOptions, type ProduceOptions } from "paseto";
 
-import { withDefaultClaims } from "./config";
-import { getPrivateKey, getPublicKey } from "./keys";
+import { withDefaultClaims } from "@/utils/token/config";
+import { getPrivateKey, getPublicKey } from "@/utils/token/keys";
 
 export async function createPasetoToken<T extends Record<string, unknown>>(
   payload: T,
