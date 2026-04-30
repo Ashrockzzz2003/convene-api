@@ -1,6 +1,6 @@
 generator client {
   provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  output   = "../src/generated"
 }
 
 datasource db {
@@ -38,8 +38,8 @@ model User {
   posters               Poster[]
   posterComments        PosterComment[]
   posterApprovals       PosterApproval[]
-  createdAdHocEntries   EventAdHocEntry[] @relation("CreatedAdHocEntries")
-  adHocEntries          EventAdHocEntry[] @relation("EventAdHocEntries")
+  createdAdHocEntries   EventAdHocEntry[]      @relation("CreatedAdHocEntries")
+  adHocEntries          EventAdHocEntry[]      @relation("EventAdHocEntries")
 }
 
 model Session {
@@ -94,11 +94,11 @@ model Venue {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  staffAllotments StaffAllotment[]
-  procurements    Procurement[]
-  events          Event[]
-  notifications   Notification[]
-  statusUpdates   StatusUpdate[]
+  staffAllotments       StaffAllotment[]
+  procurements          Procurement[]
+  events                Event[]
+  notifications         Notification[]
+  statusUpdates         StatusUpdate[]
   statusUpdateAudiences StatusUpdateAudience[]
 }
 
@@ -133,15 +133,15 @@ model AccommodationRoom {
 }
 
 model AccommodationStay {
-  id         String   @id @default(uuid())
+  id         String    @id @default(uuid())
   whoId      String
   roomId     String
   checkInAt  DateTime?
   checkOutAt DateTime?
-  status     String   @default("ALLOCATED") // ALLOCATED, CHECKED_IN, CHECKED_OUT, CANCELLED
+  status     String    @default("ALLOCATED") // ALLOCATED, CHECKED_IN, CHECKED_OUT, CANCELLED
   notes      String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   user User              @relation(fields: [whoId], references: [id])
   room AccommodationRoom @relation(fields: [roomId], references: [id])
@@ -192,34 +192,34 @@ model Event {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
-  staffAllotments StaffAllotment[]
-  procurements    Procurement[]
-  adHocEntries    EventAdHocEntry[]
-  statusUpdates   StatusUpdate[]
+  staffAllotments       StaffAllotment[]
+  procurements          Procurement[]
+  adHocEntries          EventAdHocEntry[]
+  statusUpdates         StatusUpdate[]
   statusUpdateAudiences StatusUpdateAudience[]
 
   venue Venue @relation(fields: [venueId], references: [id])
 }
 
 model EventAdHocEntry {
-  id           String   @id @default(uuid())
-  eventId      String
-  createdById  String
-  whoId        String?
-  name         String
-  email        String?
-  phone        String?
-  orgName      String?
-  note         String?
-  status       String   @default("PENDING") // PENDING, APPROVED, REJECTED, CHECKED_IN, CANCELLED
-  checkedInAt  DateTime?
-  meta         Json?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id          String    @id @default(uuid())
+  eventId     String
+  createdById String
+  whoId       String?
+  name        String
+  email       String?
+  phone       String?
+  orgName     String?
+  note        String?
+  status      String    @default("PENDING") // PENDING, APPROVED, REJECTED, CHECKED_IN, CANCELLED
+  checkedInAt DateTime?
+  meta        Json?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  event      Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  createdBy  User  @relation("CreatedAdHocEntries", fields: [createdById], references: [id])
-  user       User? @relation("EventAdHocEntries", fields: [whoId], references: [id], onDelete: SetNull)
+  event     Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdBy User  @relation("CreatedAdHocEntries", fields: [createdById], references: [id])
+  user      User? @relation("EventAdHocEntries", fields: [whoId], references: [id], onDelete: SetNull)
 
   @@index([eventId])
   @@index([createdById])
@@ -306,13 +306,13 @@ model ProcurementFinanceLedgerMapping {
 }
 
 model Bill {
-  id           String   @id @default(uuid())
+  id           String    @id @default(uuid())
   fileUrl      String
-  storageKey   String?  // S3 object key if URL is derived/signed
-  uploadStatus String   @default("PENDING") // PENDING, UPLOADING, COMPLETED, FAILED
+  storageKey   String? // S3 object key if URL is derived/signed
+  uploadStatus String    @default("PENDING") // PENDING, UPLOADING, COMPLETED, FAILED
   confirmedAt  DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   financeLedgerBillMappings FinanceLedgerBillMapping[]
 }
@@ -344,11 +344,11 @@ model StatusUpdate {
   meta            Json?
   createdAt       DateTime @default(now())
 
-  user          User           @relation(fields: [whoId], references: [id])
-  venue         Venue?         @relation(fields: [venueId], references: [id])
-  event         Event?         @relation(fields: [eventId], references: [id])
-  procurement   Procurement?   @relation(fields: [procurementId], references: [id])
-  financeLedger FinanceLedger? @relation(fields: [financeLedgerId], references: [id])
+  user          User                   @relation(fields: [whoId], references: [id])
+  venue         Venue?                 @relation(fields: [venueId], references: [id])
+  event         Event?                 @relation(fields: [eventId], references: [id])
+  procurement   Procurement?           @relation(fields: [procurementId], references: [id])
+  financeLedger FinanceLedger?         @relation(fields: [financeLedgerId], references: [id])
   audiences     StatusUpdateAudience[]
 
   @@index([createdAt])
@@ -493,8 +493,8 @@ model Poster {
   updatedAt  DateTime? @updatedAt
 
   posterApprovals PosterApproval[]
-  posterComments PosterComment[]
-  children       Poster[]        @relation("PosterVersions")
+  posterComments  PosterComment[]
+  children        Poster[]         @relation("PosterVersions")
 
   user   User    @relation(fields: [whoId], references: [id])
   parent Poster? @relation("PosterVersions", fields: [parentId], references: [id], onDelete: SetNull)
