@@ -31,8 +31,14 @@
     "@elysia/jwt": "^1.4.2",
     "@elysiajs/openapi": "^1.4.15",
     "@elysiajs/opentelemetry": "^1.4.11",
+    "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
-    "elysia": "^1.4.28"
+    "argon2": "^0.44.0",
+    "elysia": "^1.4.28",
+    "ioredis": "^5.10.1",
+    "paseto": "^3.1.4",
+    "pg": "^8.20.0",
+    "zod": "^4.4.1"
   },
   "devDependencies": {
     "@types/bun": "latest",
