@@ -1,10 +1,5 @@
 import type { Context } from "elysia";
-
-import {
-  createAccessToken,
-  verifyAccessToken,
-  verifyRefreshToken,
-} from "@/utils/token";
+import { createAccessToken, verifyAccessToken, verifyRefreshToken } from "@/utils/token";
 import {
   ACCESS_COOKIE_NAME,
   REFRESH_COOKIE_NAME,
@@ -48,10 +43,9 @@ async function authenticateWithSilentRefresh(
 
   if (accessToken) {
     try {
-      const accessPayload = (await verifyAccessToken<Record<string, unknown>>(accessToken)) as Record<
-        string,
-        unknown
-      >;
+      const accessPayload = (await verifyAccessToken<Record<string, unknown>>(
+        accessToken,
+      )) as Record<string, unknown>;
 
       return {
         userId: String(accessPayload.sub),
@@ -70,10 +64,9 @@ async function authenticateWithSilentRefresh(
   }
 
   try {
-    const refreshPayload = (await verifyRefreshToken<Record<string, unknown>>(refreshToken)) as Record<
-      string,
-      unknown
-    >;
+    const refreshPayload = (await verifyRefreshToken<Record<string, unknown>>(
+      refreshToken,
+    )) as Record<string, unknown>;
 
     if (options.verifyRefreshSession) {
       const ok = await options.verifyRefreshSession(refreshPayload);
@@ -83,11 +76,12 @@ async function authenticateWithSilentRefresh(
       }
     }
 
-    const nextAccessToken = await createAccessToken(tokenPayloadToClaims(refreshPayload) as { sub: string });
-    const nextAccessPayload = (await verifyAccessToken<Record<string, unknown>>(nextAccessToken)) as Record<
-      string,
-      unknown
-    >;
+    const nextAccessToken = await createAccessToken(
+      tokenPayloadToClaims(refreshPayload) as { sub: string },
+    );
+    const nextAccessPayload = (await verifyAccessToken<Record<string, unknown>>(
+      nextAccessToken,
+    )) as Record<string, unknown>;
 
     setAccessTokenCookie(c, nextAccessToken);
 
