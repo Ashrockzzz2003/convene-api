@@ -13,9 +13,5 @@
     "src/middleware/**/*.ts",
     "src/utils/**/*.ts"
   ],
-  "exclude": [
-    "src/workers/**/*.ts",
-    "dist",
-    "node_modules"
-  ]
+  "exclude": ["src/workers/**/*.ts", "dist", "node_modules"]
 }

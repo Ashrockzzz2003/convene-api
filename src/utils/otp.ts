@@ -33,9 +33,7 @@ function createNumericOtp(length: number): string {
   return randomInt(0, max).toString().padStart(length, "0");
 }
 
-export async function generateOtp(
-  length = DEFAULT_OTP_LENGTH,
-): Promise<GeneratedOtp> {
+export async function generateOtp(length = DEFAULT_OTP_LENGTH): Promise<GeneratedOtp> {
   assertOtpLength(length);
 
   const otp = createNumericOtp(length);

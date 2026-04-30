@@ -13,9 +13,7 @@ export function loadConfig(): AppConfig {
   const parsed = envSchema.safeParse(process.env);
 
   if (!parsed.success) {
-    throw new Error(
-      `Invalid environment variables:\n${z.prettifyError(parsed.error)}`,
-    );
+    throw new Error(`Invalid environment variables:\n${z.prettifyError(parsed.error)}`);
   }
 
   cachedConfig = parsed.data;

@@ -41,11 +41,17 @@ function parseDurationToSeconds(value: string): number {
   throw new Error(`Unsupported duration unit: ${unit}`);
 }
 
-function cookieHandle(c: Context, name: string): { value: unknown; set: (value: Record<string, unknown>) => void; remove: () => void } {
-  const handle = (c.cookie as Record<
-    string,
-    { value: unknown; set: (value: Record<string, unknown>) => void; remove: () => void } | undefined
-  >)[name];
+function cookieHandle(
+  c: Context,
+  name: string,
+): { value: unknown; set: (value: Record<string, unknown>) => void; remove: () => void } {
+  const handle = (
+    c.cookie as Record<
+      string,
+      | { value: unknown; set: (value: Record<string, unknown>) => void; remove: () => void }
+      | undefined
+    >
+  )[name];
 
   if (!handle) {
     throw new Error(`Missing cookie handle for ${name}`);

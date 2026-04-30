@@ -43,16 +43,10 @@ export const cleanupQueue = new Queue<CleanupJobData>(queueNames.cleanup, {
   },
 });
 
-export async function enqueueEmailJob(
-  data: EmailJobData,
-  jobId?: string,
-): Promise<void> {
+export async function enqueueEmailJob(data: EmailJobData, jobId?: string): Promise<void> {
   await emailQueue.add("send-email", data, { jobId });
 }
 
-export async function enqueueCleanupJob(
-  data: CleanupJobData,
-  jobId?: string,
-): Promise<void> {
+export async function enqueueCleanupJob(data: CleanupJobData, jobId?: string): Promise<void> {
   await cleanupQueue.add("cleanup-resource", data, { jobId });
 }

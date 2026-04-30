@@ -1,11 +1,7 @@
 import { QueueEvents, Worker, type Job } from "bullmq";
 import Redis from "ioredis";
 import { getRedisConnectionOptions } from "@/app/bootstrap-redis";
-import {
-  queueNames,
-  type CleanupJobData,
-  type EmailJobData,
-} from "@/app/bootstrap-queue";
+import { queueNames, type CleanupJobData, type EmailJobData } from "@/app/bootstrap-queue";
 
 type WorkerResources = {
   worker: Worker;
@@ -29,14 +25,10 @@ export function createEmailWorker(): WorkerResources {
   const workerConnection = createWorkerRedisClient();
   const eventsConnection = createWorkerRedisClient();
 
-  const worker = new Worker<EmailJobData>(
-    queueNames.email,
-    async (job) => processEmailJob(job),
-    {
-      connection: workerConnection,
-      concurrency: 5,
-    },
-  );
+  const worker = new Worker<EmailJobData>(queueNames.email, async (job) => processEmailJob(job), {
+    connection: workerConnection,
+    concurrency: 5,
+  });
 
   const events = new QueueEvents(queueNames.email, {
     connection: eventsConnection,
