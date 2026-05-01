@@ -13,6 +13,7 @@ model User {
   email         String   @unique
   emailVerified Boolean
   phone         String
+  department    String?
   orgName       String
   orgId         String   @unique
   isMale        Boolean  @default(true)
@@ -40,6 +41,8 @@ model User {
   posterApprovals       PosterApproval[]
   createdAdHocEntries   EventAdHocEntry[]      @relation("CreatedAdHocEntries")
   adHocEntries          EventAdHocEntry[]      @relation("EventAdHocEntries")
+
+  @@index([department])
 }
 
 model Session {
