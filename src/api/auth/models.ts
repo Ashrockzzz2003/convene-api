@@ -61,7 +61,7 @@ export const updateMeRequestValidator = z
     message: "At least one field must be provided",
   });
 
-export const userIdParamsSchema = z.object({
+export const userIdRequestParamsValidator = z.object({
   userId: idSchema,
 });
 
