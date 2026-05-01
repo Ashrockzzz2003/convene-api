@@ -163,40 +163,6 @@ Note: Department values are stored as plain strings and validated against applic
 - `POST /notifications/:notificationId/outbox/retry` - Retry failed notification delivery.
 - `POST /notifications/:notificationId/outbox/dead-letter` - Move delivery to dead-letter state.
 
-## Tracks
-
-- `GET /tracks` - List conference tracks/topics.
-- `POST /tracks` - Create a new track.
-- `GET /tracks/:trackId` - Fetch track details.
-- `PATCH /tracks/:trackId` - Update track name/description.
-- `DELETE /tracks/:trackId` - Remove/deprecate track.
-- `GET /tracks/:trackId/reviewers` - List reviewers mapped to track.
-- `POST /tracks/:trackId/reviewers/:userId/link` - Link reviewer to track.
-- `DELETE /tracks/:trackId/reviewers/:userId/link` - Unlink reviewer from track.
-
-## Papers
-
-- `GET /papers` - List paper submissions.
-- `POST /papers` - Create/upload a paper submission.
-- `GET /papers/:paperId` - Fetch paper details and status.
-- `PATCH /papers/:paperId` - Update paper metadata/state.
-- `DELETE /papers/:paperId` - Withdraw/delete paper.
-- `POST /papers/:paperId/new-version` - Upload/create a new paper version.
-- `GET /papers/:paperId/authors` - List authors linked to paper.
-- `POST /papers/:paperId/authors` - Add author to paper.
-- `DELETE /papers/:paperId/authors/:authorId` - Remove author from paper.
-- `GET /papers/:paperId/reviewers` - List reviewer assignments for paper.
-- `POST /papers/:paperId/reviewers` - Assign reviewer to paper.
-- `PATCH /papers/:paperId/reviewers/:paperReviewerId` - Update reviewer score/status.
-- `DELETE /papers/:paperId/reviewers/:paperReviewerId` - Remove reviewer assignment.
-- `POST /papers/:paperId/reviewers/:paperReviewerId/submit-review` - Submit completed review decision.
-- `POST /papers/:paperId/decision/accept` - Mark paper as accepted.
-- `POST /papers/:paperId/decision/reject` - Mark paper as rejected.
-- `POST /papers/:paperId/decision/will-present` - Mark accepted paper as presenter-confirmed.
-- `GET /papers/:paperId/comments` - List paper comments/discussion.
-- `POST /papers/:paperId/comments` - Add comment on paper.
-- `PATCH /papers/:paperId/comments/:commentId` - Edit comment.
-- `DELETE /papers/:paperId/comments/:commentId` - Soft-delete comment.
 
 ## Posters
 
@@ -216,11 +182,3 @@ Note: Department values are stored as plain strings and validated against applic
 - `POST /posters/:posterId/comments` - Add poster comment.
 - `PATCH /posters/:posterId/comments/:commentId` - Edit poster comment.
 - `DELETE /posters/:posterId/comments/:commentId` - Soft-delete poster comment.
-
-## Reviewer Mappings
-
-- `GET /reviewers/track-mappings` - List reviewer-to-track mappings.
-- `POST /reviewers/track-mappings` - Create reviewer-to-track mapping.
-- `PATCH /reviewers/track-mappings/:mappingId` - Update mapping level/scope.
-- `DELETE /reviewers/track-mappings/:mappingId` - Remove reviewer-to-track mapping.
-- `GET /reviewers/:userId/assigned-papers` - List papers assigned to a reviewer.
