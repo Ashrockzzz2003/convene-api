@@ -1,0 +1,80 @@
+import { z } from "zod";
+
+export const idSchema = z.string().min(1);
+
+export const userIdParamsSchema = z.object({
+  userId: idSchema,
+});
+
+export const sessionIdParamsSchema = z.object({
+  userId: idSchema,
+  sessionId: idSchema,
+});
+
+export const roleIdParamsSchema = z.object({
+  userId: idSchema,
+  roleId: idSchema,
+});
+
+export const listUsersQuerySchema = z.object({
+  q: z.string().min(1).max(100).optional(),
+  limit: z.string().optional(),
+  offset: z.string().optional(),
+});
+
+export const updateUserRequestValidator = z
+  .object({
+    name: z.string().min(1).max(100).optional(),
+    phone: z.string().min(7).max(20).optional(),
+    type: z.string().min(1).max(50).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "At least one field must be provided",
+  });
+
+export const assignUserRolesRequestValidator = z.object({
+  roles: z.array(z.string().min(1).max(50)).min(1),
+});
+
+export const setUserDepartmentRequestValidator = z.object({
+  department: z.string().min(1).max(100),
+});
+
+export const createUserRequestValidator = z.object({
+  name: z.string().min(1).max(100),
+  email: z.email().max(320).transform((value) => value.toLowerCase().trim()),
+  phone: z.string().min(7).max(20),
+  type: z.string().min(1).max(50),
+  orgName: z.string().min(1).max(100),
+  orgId: z.string().min(1).max(100),
+  isMale: z.boolean().optional(),
+  department: z.string().min(1).max(100).optional(),
+  password: z.string().min(8).max(128).optional(),
+});
+
+export const createUserAccountRequestValidator = z.object({
+  providerId: z.string().min(1).max(50),
+  password: z.string().min(8).max(128).optional(),
+  scope: z.array(z.string().min(1).max(100)).optional(),
+});
+
+export const resetUserPasswordRequestValidator = z
+  .object({
+    newPassword: z.string().min(8).max(128),
+    confirmPassword: z.string().min(1),
+  })
+  .refine((value) => value.newPassword === value.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match",
+  });
+
+export type UserIdParams = z.infer<typeof userIdParamsSchema>;
+export type SessionIdParams = z.infer<typeof sessionIdParamsSchema>;
+export type RoleIdParams = z.infer<typeof roleIdParamsSchema>;
+export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
+export type UpdateUserBody = z.infer<typeof updateUserRequestValidator>;
+export type AssignUserRolesBody = z.infer<typeof assignUserRolesRequestValidator>;
+export type SetUserDepartmentBody = z.infer<typeof setUserDepartmentRequestValidator>;
+export type CreateUserBody = z.infer<typeof createUserRequestValidator>;
+export type CreateUserAccountBody = z.infer<typeof createUserAccountRequestValidator>;
+export type ResetUserPasswordBody = z.infer<typeof resetUserPasswordRequestValidator>;

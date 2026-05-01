@@ -13,6 +13,7 @@ export interface LoginUserRecord {
   email: string;
   phone: string;
   type: string;
+  isActive: boolean;
   accounts: LoginAccountRecord[];
 }
 
@@ -56,6 +57,7 @@ export class AuthDataRepo implements AuthRepo {
           email: true,
           phone: true,
           type: true,
+          isActive: true,
           accounts: {
             select: {
               id: true,
@@ -83,6 +85,7 @@ export class AuthDataRepo implements AuthRepo {
           email: true,
           phone: true,
           type: true,
+          isActive: true,
           accounts: {
             select: {
               id: true,

@@ -98,6 +98,9 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     if (!user) {
       throw new AppError("UNAUTHORIZED", { message: "Invalid credentials" });
     }
+    if (!user.isActive) {
+      throw new AppError("FORBIDDEN", { message: "User account is deactivated" });
+    }
 
     const account = getCredentialsAccount(user);
     if (!account.password) {
@@ -164,6 +167,10 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     const user = await deps.authRepo.findUserById(String(payload.sub));
     if (!user) {
       throw new AppError("UNAUTHORIZED", { message: "User not found" });
+    }
+    if (!user.isActive) {
+      await deps.authRepo.deleteSessionByToken(refreshTokenHash);
+      throw new AppError("FORBIDDEN", { message: "User account is deactivated" });
     }
 
     await deps.authRepo.deleteSessionByToken(refreshTokenHash);
