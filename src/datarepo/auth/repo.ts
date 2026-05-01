@@ -2,6 +2,7 @@ import type { PrismaClient } from "@/generated/client";
 import { AppError } from "@/utils/errors";
 
 interface LoginAccountRecord {
+  id: string;
   providerId: string;
   password: string | null;
 }
@@ -10,6 +11,7 @@ export interface LoginUserRecord {
   id: string;
   name: string;
   email: string;
+  phone: string;
   type: string;
   accounts: LoginAccountRecord[];
 }
@@ -24,13 +26,27 @@ export interface CreateSessionInput {
 
 export interface AuthRepo {
   findUserForLoginByEmail(email: string): Promise<LoginUserRecord | null>;
+  findUserByEmail(email: string): Promise<LoginUserRecord | null>;
+  findUserById(userId: string): Promise<LoginUserRecord | null>;
   createSession(input: CreateSessionInput): Promise<void>;
+  findSessionByToken(token: string): Promise<{ id: string; userId: string; expiresAt: Date } | null>;
+  deleteSessionByToken(token: string): Promise<void>;
+  deleteSessionsByUserId(userId: string): Promise<void>;
+  updateAccountPasswordByAccountId(accountId: string, passwordHash: string): Promise<void>;
+  updateUserProfile(
+    userId: string,
+    input: { name?: string; phone?: string },
+  ): Promise<{ id: string; name: string; email: string; phone: string; type: string }>;
 }
 
 export class AuthDataRepo implements AuthRepo {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findUserForLoginByEmail(email: string): Promise<LoginUserRecord | null> {
+    return this.findUserByEmail(email);
+  }
+
+  async findUserByEmail(email: string): Promise<LoginUserRecord | null> {
     try {
       return await this.prisma.user.findUnique({
         where: { email },
@@ -38,9 +54,11 @@ export class AuthDataRepo implements AuthRepo {
           id: true,
           name: true,
           email: true,
+          phone: true,
           type: true,
           accounts: {
             select: {
+              id: true,
               providerId: true,
               password: true,
             },
@@ -49,7 +67,34 @@ export class AuthDataRepo implements AuthRepo {
       });
     } catch (cause) {
       throw new AppError("DB_ERROR", {
-        message: "Failed to fetch user for login",
+        message: "Failed to fetch user by email",
+        cause,
+      });
+    }
+  }
+
+  async findUserById(userId: string): Promise<LoginUserRecord | null> {
+    try {
+      return await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          type: true,
+          accounts: {
+            select: {
+              id: true,
+              providerId: true,
+              password: true,
+            },
+          },
+        },
+      });
+    } catch (cause) {
+      throw new AppError("DB_ERROR", {
+        message: "Failed to fetch user by id",
         cause,
       });
     }
@@ -69,6 +114,89 @@ export class AuthDataRepo implements AuthRepo {
     } catch (cause) {
       throw new AppError("DB_ERROR", {
         message: "Failed to create auth session",
+        cause,
+      });
+    }
+  }
+
+  async findSessionByToken(
+    token: string,
+  ): Promise<{ id: string; userId: string; expiresAt: Date } | null> {
+    try {
+      return await this.prisma.session.findUnique({
+        where: { token },
+        select: { id: true, userId: true, expiresAt: true },
+      });
+    } catch (cause) {
+      throw new AppError("DB_ERROR", {
+        message: "Failed to fetch session",
+        cause,
+      });
+    }
+  }
+
+  async deleteSessionByToken(token: string): Promise<void> {
+    try {
+      await this.prisma.session.deleteMany({
+        where: { token },
+      });
+    } catch (cause) {
+      throw new AppError("DB_ERROR", {
+        message: "Failed to delete session",
+        cause,
+      });
+    }
+  }
+
+  async deleteSessionsByUserId(userId: string): Promise<void> {
+    try {
+      await this.prisma.session.deleteMany({
+        where: { userId },
+      });
+    } catch (cause) {
+      throw new AppError("DB_ERROR", {
+        message: "Failed to delete sessions",
+        cause,
+      });
+    }
+  }
+
+  async updateAccountPasswordByAccountId(accountId: string, passwordHash: string): Promise<void> {
+    try {
+      await this.prisma.account.update({
+        where: { id: accountId },
+        data: { password: passwordHash },
+      });
+    } catch (cause) {
+      throw new AppError("DB_ERROR", {
+        message: "Failed to update account password",
+        cause,
+      });
+    }
+  }
+
+  async updateUserProfile(
+    userId: string,
+    input: { name?: string; phone?: string },
+  ): Promise<{ id: string; name: string; email: string; phone: string; type: string }> {
+    try {
+      return await this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          name: input.name,
+          phone: input.phone,
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          type: true,
+        },
+      });
+    } catch (cause) {
+      throw new AppError("DB_ERROR", {
+        message: "Failed to update user profile",
         cause,
       });
     }
