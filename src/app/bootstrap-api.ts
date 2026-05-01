@@ -8,12 +8,9 @@ import { eventsRouter } from "@/api/events";
 import { financeRouter } from "@/api/finance";
 import { healthRouter } from "@/api/health";
 import { notificationsRouter } from "@/api/notifications";
-import { papersRouter } from "@/api/papers";
 import { postersRouter } from "@/api/posters";
 import { procurementsRouter } from "@/api/procurements";
-import { reviewersRouter } from "@/api/reviewers";
 import { statusUpdatesRouter } from "@/api/status-updates";
-import { tracksRouter } from "@/api/tracks";
 import { usersRouter } from "@/api/users";
 import { venuesRouter } from "@/api/venues";
 import { createBullBoardPlugin } from "@/plugins/bull-board";
@@ -39,9 +36,6 @@ export const createApi = async () => {
     .use(procurementsRouter)
     .use(statusUpdatesRouter)
     .use(notificationsRouter)
-    .use(tracksRouter)
-    .use(reviewersRouter)
-    .use(papersRouter)
     .use(postersRouter);
 
   return app;
