@@ -162,7 +162,6 @@ Note: User activation state is controlled via `isActive`; deactivated users are 
 - `POST /notifications/:notificationId/outbox/retry` - Retry failed notification delivery.
 - `POST /notifications/:notificationId/outbox/dead-letter` - Move delivery to dead-letter state.
 
-
 ## Posters
 
 - `GET /posters` - List poster submissions.

@@ -12,3 +12,7 @@ Welcome to the Convene docs.
 - [Routes](/routes)
 - [Types](/types)
 - [Plans](/plans)
+
+## Current Work
+
+- [Auth, Users, and Venues Refactor Plan](/plans/auth-users-venues-refactor)

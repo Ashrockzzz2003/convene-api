@@ -12,6 +12,7 @@ export default defineConfig({
       { text: "Routes", link: "/routes" },
       { text: "Types", link: "/types" },
       { text: "Plans", link: "/plans" },
+      { text: "Refactor Plan", link: "/plans/auth-users-venues-refactor" },
     ],
     sidebar: [
       {
@@ -27,6 +28,8 @@ export default defineConfig({
           { text: "Routes", link: "/routes" },
           { text: "Types", link: "/types" },
           { text: "Plans", link: "/plans" },
+          { text: "Auth/Users/Venues Refactor", link: "/plans/auth-users-venues-refactor" },
+          { text: "Product and Domain Notes", link: "/plans/product-notes" },
         ],
       },
     ],
