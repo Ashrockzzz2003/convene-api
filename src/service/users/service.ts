@@ -9,6 +9,8 @@ import type {
 } from "@/api/users/models";
 import { argon2id, hash } from "argon2";
 import type { UsersRepo } from "@/datarepo/users/repo";
+import { USER_TYPES } from "@/types/constants";
+import type { NotificationType, UserType } from "@/types/constants";
 import { AppError } from "@/utils/errors";
 
 export interface UsersService {
@@ -18,7 +20,7 @@ export interface UsersService {
       name: string;
       email: string;
       phone: string;
-      type: string;
+      type: UserType;
       createdAt: Date;
       updatedAt: Date;
     }>;
@@ -29,7 +31,7 @@ export interface UsersService {
     name: string;
     email: string;
     phone: string;
-    type: string;
+    type: UserType;
     isActive: boolean;
     createdAt: Date;
     updatedAt: Date;
@@ -42,7 +44,7 @@ export interface UsersService {
     name: string;
     email: string;
     phone: string;
-    type: string;
+    type: UserType;
     isActive: boolean;
     createdAt: Date;
     updatedAt: Date;
@@ -69,9 +71,9 @@ export interface UsersService {
     }>;
   }>;
   revokeUserSession(userId: string, sessionId: string): Promise<void>;
-  listUserRoles(userId: string): Promise<{ roles: string[] }>;
-  assignUserRoles(userId: string, input: AssignUserRolesBody): Promise<{ roles: string[] }>;
-  removeUserRole(userId: string, roleId: string): Promise<{ roles: string[] }>;
+  listUserRoles(userId: string): Promise<{ roles: UserType[] }>;
+  assignUserRoles(userId: string, input: AssignUserRolesBody): Promise<{ roles: UserType[] }>;
+  removeUserRole(userId: string, roleId: string): Promise<{ roles: UserType[] }>;
   setUserDepartment(
     userId: string,
     input: SetUserDepartmentBody,
@@ -82,7 +84,7 @@ export interface UsersService {
     name: string;
     email: string;
     phone: string;
-    type: string;
+    type: UserType;
     isActive: boolean;
     createdAt: Date;
     updatedAt: Date;
@@ -101,7 +103,7 @@ export interface UsersService {
       id: string;
       title: string;
       desc: string;
-      notificationType: string;
+      notificationType: NotificationType;
       venueId: string | null;
       createdAt: Date;
       updatedAt: Date;
@@ -248,7 +250,7 @@ export function createUsersService(deps: UsersServiceDeps): UsersService {
       throw new AppError("NOT_FOUND", { message: "Role not assigned to user" });
     }
 
-    const updated = await deps.usersRepo.updateUserById(userId, { type: "other" });
+    const updated = await deps.usersRepo.updateUserById(userId, { type: USER_TYPES.OTHER });
     return { roles: [updated.type] };
   };
 

@@ -4,6 +4,8 @@ import type {
   UpdateVenueBody,
 } from "@/api/venues/models";
 import type { VenuesRepo } from "@/datarepo/venues/repo";
+import type { Vertical } from "@/types/constants";
+import type { VenueMetadata } from "@/types/venue-metadata";
 import { AppError } from "@/utils/errors";
 
 export interface VenuesService {
@@ -12,8 +14,8 @@ export interface VenuesService {
       id: string;
       name: string;
       desc: string | null;
-      venueType: string;
-      meta: unknown;
+      venueType: Vertical;
+      meta: VenueMetadata | null;
       createdAt: Date;
       updatedAt: Date;
     }>;
@@ -23,8 +25,8 @@ export interface VenuesService {
     id: string;
     name: string;
     desc: string | null;
-    venueType: string;
-    meta: unknown;
+    venueType: Vertical;
+    meta: VenueMetadata | null;
     createdAt: Date;
     updatedAt: Date;
   }>;
@@ -32,8 +34,8 @@ export interface VenuesService {
     id: string;
     name: string;
     desc: string | null;
-    venueType: string;
-    meta: unknown;
+    venueType: Vertical;
+    meta: VenueMetadata | null;
     createdAt: Date;
     updatedAt: Date;
   }>;
@@ -41,8 +43,8 @@ export interface VenuesService {
     id: string;
     name: string;
     desc: string | null;
-    venueType: string;
-    meta: unknown;
+    venueType: Vertical;
+    meta: VenueMetadata | null;
     createdAt: Date;
     updatedAt: Date;
   }>;

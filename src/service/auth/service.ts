@@ -9,6 +9,7 @@ import type {
 } from "@/api/auth/models";
 import { env } from "@/config";
 import type { AuthRepo } from "@/datarepo/auth/repo";
+import type { UserType } from "@/types/constants";
 import { AppError } from "@/utils/errors";
 import { hash as hashToken } from "@/utils/hash";
 import { createAccessToken, createRefreshToken, verifyRefreshToken } from "@/utils/token";
@@ -22,7 +23,7 @@ export interface LoginResult {
     id: string;
     name: string;
     email: string;
-    type: string;
+    type: UserType;
   };
   accessToken: string;
   refreshToken: string;
@@ -40,7 +41,7 @@ export interface MeResult {
   name: string;
   email: string;
   phone: string;
-  type: string;
+  type: UserType;
 }
 
 export interface AuthService {

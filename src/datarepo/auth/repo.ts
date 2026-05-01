@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/client";
+import type { UserType } from "@/types/constants";
 import { AppError } from "@/utils/errors";
 
 interface LoginAccountRecord {
@@ -12,7 +13,7 @@ export interface LoginUserRecord {
   name: string;
   email: string;
   phone: string;
-  type: string;
+  type: UserType;
   isActive: boolean;
   accounts: LoginAccountRecord[];
 }
@@ -37,11 +38,26 @@ export interface AuthRepo {
   updateUserProfile(
     userId: string,
     input: { name?: string; phone?: string },
-  ): Promise<{ id: string; name: string; email: string; phone: string; type: string }>;
+  ): Promise<{ id: string; name: string; email: string; phone: string; type: UserType }>;
 }
 
 export class AuthDataRepo implements AuthRepo {
   constructor(private readonly prisma: PrismaClient) {}
+
+  private toLoginUserRecord(user: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string;
+    type: string;
+    isActive: boolean;
+    accounts: LoginAccountRecord[];
+  }): LoginUserRecord {
+    return {
+      ...user,
+      type: user.type as UserType,
+    };
+  }
 
   async findUserForLoginByEmail(email: string): Promise<LoginUserRecord | null> {
     return this.findUserByEmail(email);
@@ -49,7 +65,7 @@ export class AuthDataRepo implements AuthRepo {
 
   async findUserByEmail(email: string): Promise<LoginUserRecord | null> {
     try {
-      return await this.prisma.user.findUnique({
+      const user = await this.prisma.user.findUnique({
         where: { email },
         select: {
           id: true,
@@ -67,6 +83,7 @@ export class AuthDataRepo implements AuthRepo {
           },
         },
       });
+      return user ? this.toLoginUserRecord(user) : null;
     } catch (cause) {
       throw new AppError("DB_ERROR", {
         message: "Failed to fetch user by email",
@@ -77,7 +94,7 @@ export class AuthDataRepo implements AuthRepo {
 
   async findUserById(userId: string): Promise<LoginUserRecord | null> {
     try {
-      return await this.prisma.user.findUnique({
+      const user = await this.prisma.user.findUnique({
         where: { id: userId },
         select: {
           id: true,
@@ -95,6 +112,7 @@ export class AuthDataRepo implements AuthRepo {
           },
         },
       });
+      return user ? this.toLoginUserRecord(user) : null;
     } catch (cause) {
       throw new AppError("DB_ERROR", {
         message: "Failed to fetch user by id",
@@ -181,9 +199,9 @@ export class AuthDataRepo implements AuthRepo {
   async updateUserProfile(
     userId: string,
     input: { name?: string; phone?: string },
-  ): Promise<{ id: string; name: string; email: string; phone: string; type: string }> {
+  ): Promise<{ id: string; name: string; email: string; phone: string; type: UserType }> {
     try {
-      return await this.prisma.user.update({
+      const user = await this.prisma.user.update({
         where: { id: userId },
         data: {
           name: input.name,
@@ -197,6 +215,10 @@ export class AuthDataRepo implements AuthRepo {
           type: true,
         },
       });
+      return {
+        ...user,
+        type: user.type as UserType,
+      };
     } catch (cause) {
       throw new AppError("DB_ERROR", {
         message: "Failed to update user profile",

@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/client";
+import type { NotificationType, OrgName, UserType } from "@/types/constants";
 import { AppError } from "@/utils/errors";
 
 export interface UserListItem {
@@ -6,7 +7,7 @@ export interface UserListItem {
   name: string;
   email: string;
   phone: string;
-  type: string;
+  type: UserType;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -35,7 +36,7 @@ export interface UserNotificationItem {
   id: string;
   title: string;
   desc: string;
-  notificationType: string;
+  notificationType: NotificationType;
   venueId: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -47,7 +48,7 @@ export interface UsersRepo {
   findUserById(userId: string): Promise<UserListItem | null>;
   updateUserById(
     userId: string,
-    input: { name?: string; phone?: string; type?: string },
+    input: { name?: string; phone?: string; type?: UserType },
   ): Promise<UserListItem>;
   listUserSessions(userId: string): Promise<UserSessionItem[]>;
   listUserAccounts(userId: string): Promise<UserAccountItem[]>;
@@ -55,8 +56,8 @@ export interface UsersRepo {
     name: string;
     email: string;
     phone: string;
-    type: string;
-    orgName: string;
+    type: UserType;
+    orgName: OrgName;
     orgId: string;
     isMale?: boolean;
     department?: string;
@@ -87,9 +88,40 @@ export interface UsersRepo {
 export class UsersDataRepo implements UsersRepo {
   constructor(private readonly prisma: PrismaClient) {}
 
+  private toUserListItem(user: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string;
+    type: string;
+    isActive: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+  }): UserListItem {
+    return {
+      ...user,
+      type: user.type as UserType,
+    };
+  }
+
+  private toUserNotificationItem(notification: {
+    id: string;
+    title: string;
+    desc: string;
+    notificationType: string;
+    venueId: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+  }): UserNotificationItem {
+    return {
+      ...notification,
+      notificationType: notification.notificationType as NotificationType,
+    };
+  }
+
   async listUsers(input: { q?: string; limit: number; offset: number }): Promise<UserListItem[]> {
     try {
-      return await this.prisma.user.findMany({
+      const users = await this.prisma.user.findMany({
         where: input.q
           ? {
               OR: [
@@ -114,6 +146,7 @@ export class UsersDataRepo implements UsersRepo {
           updatedAt: true,
         },
       });
+      return users.map((user) => this.toUserListItem(user));
     } catch (cause) {
       throw new AppError("DB_ERROR", { message: "Failed to list users", cause });
     }
@@ -138,7 +171,7 @@ export class UsersDataRepo implements UsersRepo {
 
   async findUserById(userId: string): Promise<UserListItem | null> {
     try {
-      return await this.prisma.user.findUnique({
+      const user = await this.prisma.user.findUnique({
         where: { id: userId },
         select: {
           id: true,
@@ -151,6 +184,7 @@ export class UsersDataRepo implements UsersRepo {
           updatedAt: true,
         },
       });
+      return user ? this.toUserListItem(user) : null;
     } catch (cause) {
       throw new AppError("DB_ERROR", { message: "Failed to fetch user by id", cause });
     }
@@ -158,10 +192,10 @@ export class UsersDataRepo implements UsersRepo {
 
   async updateUserById(
     userId: string,
-    input: { name?: string; phone?: string; type?: string },
+    input: { name?: string; phone?: string; type?: UserType },
   ): Promise<UserListItem> {
     try {
-      return await this.prisma.user.update({
+      const user = await this.prisma.user.update({
         where: { id: userId },
         data: {
           name: input.name,
@@ -179,6 +213,7 @@ export class UsersDataRepo implements UsersRepo {
           updatedAt: true,
         },
       });
+      return this.toUserListItem(user);
     } catch (cause) {
       throw new AppError("DB_ERROR", { message: "Failed to update user", cause });
     }
@@ -227,14 +262,14 @@ export class UsersDataRepo implements UsersRepo {
     name: string;
     email: string;
     phone: string;
-    type: string;
-    orgName: string;
+    type: UserType;
+    orgName: OrgName;
     orgId: string;
     isMale?: boolean;
     department?: string;
   }): Promise<UserListItem> {
     try {
-      return await this.prisma.user.create({
+      const user = await this.prisma.user.create({
         data: {
           name: input.name,
           email: input.email,
@@ -257,6 +292,7 @@ export class UsersDataRepo implements UsersRepo {
           updatedAt: true,
         },
       });
+      return this.toUserListItem(user);
     } catch (cause) {
       throw new AppError("DB_ERROR", { message: "Failed to create user", cause });
     }
@@ -324,7 +360,7 @@ export class UsersDataRepo implements UsersRepo {
 
   async listUserNotifications(userId: string): Promise<UserNotificationItem[]> {
     try {
-      return await this.prisma.notification.findMany({
+      const notifications = await this.prisma.notification.findMany({
         where: { whoId: userId },
         orderBy: { createdAt: "desc" },
         select: {
@@ -337,6 +373,7 @@ export class UsersDataRepo implements UsersRepo {
           updatedAt: true,
         },
       });
+      return notifications.map((notification) => this.toUserNotificationItem(notification));
     } catch (cause) {
       throw new AppError("DB_ERROR", { message: "Failed to list user notifications", cause });
     }

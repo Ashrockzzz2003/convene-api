@@ -1,12 +1,14 @@
 import { Prisma, type PrismaClient } from "@/generated/client";
+import type { Vertical } from "@/types/constants";
+import type { VenueMetadata } from "@/types/venue-metadata";
 import { AppError } from "@/utils/errors";
 
 export interface VenueItem {
   id: string;
   name: string;
   desc: string | null;
-  venueType: string;
-  meta: unknown;
+  venueType: Vertical;
+  meta: VenueMetadata | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -18,16 +20,16 @@ export interface VenuesRepo {
   createVenue(input: {
     name: string;
     desc?: string;
-    venueType: string;
-    meta?: unknown;
+    venueType: Vertical;
+    meta?: VenueMetadata;
   }): Promise<VenueItem>;
   updateVenueById(
     venueId: string,
     input: {
       name?: string;
       desc?: string | null;
-      venueType?: string;
-      meta?: unknown;
+      venueType?: Vertical;
+      meta?: VenueMetadata | null;
     },
   ): Promise<VenueItem>;
   deleteVenueById(venueId: string): Promise<void>;
@@ -36,13 +38,29 @@ export interface VenuesRepo {
 export class VenuesDataRepo implements VenuesRepo {
   constructor(private readonly prisma: PrismaClient) {}
 
-  private toPrismaJson(meta: unknown): Prisma.InputJsonValue {
+  private toPrismaJson(meta: VenueMetadata): Prisma.InputJsonValue {
     return meta as Prisma.InputJsonValue;
+  }
+
+  private toVenueItem(venue: {
+    id: string;
+    name: string;
+    desc: string | null;
+    venueType: string;
+    meta: Prisma.JsonValue;
+    createdAt: Date;
+    updatedAt: Date;
+  }): VenueItem {
+    return {
+      ...venue,
+      venueType: venue.venueType as Vertical,
+      meta: venue.meta as VenueMetadata | null,
+    };
   }
 
   async listVenues(input: { q?: string; limit: number; offset: number }): Promise<VenueItem[]> {
     try {
-      return await this.prisma.venue.findMany({
+      const venues = await this.prisma.venue.findMany({
         where: input.q
           ? {
               OR: [
@@ -64,6 +82,7 @@ export class VenuesDataRepo implements VenuesRepo {
           updatedAt: true,
         },
       });
+      return venues.map((venue) => this.toVenueItem(venue));
     } catch (cause) {
       throw new AppError("DB_ERROR", { message: "Failed to list venues", cause });
     }
@@ -88,7 +107,7 @@ export class VenuesDataRepo implements VenuesRepo {
 
   async findVenueById(venueId: string): Promise<VenueItem | null> {
     try {
-      return await this.prisma.venue.findUnique({
+      const venue = await this.prisma.venue.findUnique({
         where: { id: venueId },
         select: {
           id: true,
@@ -100,6 +119,7 @@ export class VenuesDataRepo implements VenuesRepo {
           updatedAt: true,
         },
       });
+      return venue ? this.toVenueItem(venue) : null;
     } catch (cause) {
       throw new AppError("DB_ERROR", { message: "Failed to fetch venue by id", cause });
     }
@@ -108,11 +128,11 @@ export class VenuesDataRepo implements VenuesRepo {
   async createVenue(input: {
     name: string;
     desc?: string;
-    venueType: string;
-    meta?: unknown;
+    venueType: Vertical;
+    meta?: VenueMetadata;
   }): Promise<VenueItem> {
     try {
-      return await this.prisma.venue.create({
+      const venue = await this.prisma.venue.create({
         data: {
           name: input.name,
           desc: input.desc,
@@ -129,6 +149,7 @@ export class VenuesDataRepo implements VenuesRepo {
           updatedAt: true,
         },
       });
+      return this.toVenueItem(venue);
     } catch (cause) {
       throw new AppError("DB_ERROR", { message: "Failed to create venue", cause });
     }
@@ -139,12 +160,12 @@ export class VenuesDataRepo implements VenuesRepo {
     input: {
       name?: string;
       desc?: string | null;
-      venueType?: string;
-      meta?: unknown;
+      venueType?: Vertical;
+      meta?: VenueMetadata | null;
     },
   ): Promise<VenueItem> {
     try {
-      return await this.prisma.venue.update({
+      const venue = await this.prisma.venue.update({
         where: { id: venueId },
         data: {
           name: input.name,
@@ -167,6 +188,7 @@ export class VenuesDataRepo implements VenuesRepo {
           updatedAt: true,
         },
       });
+      return this.toVenueItem(venue);
     } catch (cause) {
       throw new AppError("DB_ERROR", { message: "Failed to update venue", cause });
     }
