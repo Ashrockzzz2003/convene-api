@@ -8,25 +8,33 @@ Base prefix: `/api/v1`
 
 ## Auth
 
-- `POST /auth/register` - Create a new user account.
 - `POST /auth/login` - Authenticate user and issue session/tokens.
 - `POST /auth/logout` - Invalidate current session/tokens.
 - `POST /auth/refresh` - Rotate/refresh access credentials.
-- `POST /auth/verify-email` - Mark email as verified using verification input.
-- `POST /auth/request-otp` - Generate and send an OTP for verification or login.
-- `POST /auth/verify-otp` - Validate OTP and complete verification flow.
 - `POST /auth/forgot-password` - Start password reset flow.
-- `POST /auth/reset-password` - Complete password reset with token/OTP.
+- `POST /auth/reset-password` - Complete password reset with reset token.
+- `POST /auth/change-password` - Change password for currently authenticated user.
+- `GET /auth/roles` - List available roles and capabilities.
 - `GET /auth/me` - Get currently authenticated user profile.
 - `PATCH /auth/me` - Update current user profile fields.
 
 ## Users
 
-- `GET /users` - List users with optional filtering/pagination.
-- `POST /users` - Create a user (admin flow).
+Note: Department values are stored as plain strings and validated against application-configured allowed values (not a database enum/table).
+
+- `GET /users` - List users with optional filtering/pagination (scope-aware by role/department).
+- `POST /users` - Create a user (super-admin/admin flow with role + department scope).
 - `GET /users/:userId` - Fetch a single user by id.
-- `PATCH /users/:userId` - Update user details and metadata.
-- `DELETE /users/:userId` - Soft/hard delete a user based on policy.
+- `PATCH /users/:userId` - Update user profile, role assignments, and scope metadata.
+- `POST /users/:userId/activate` - Activate a provisioned/deactivated user account.
+- `POST /users/:userId/deactivate` - Deactivate a user account without deleting history.
+- `POST /users/:userId/reset-password` - Trigger admin-initiated password reset flow.
+- `POST /users/:userId/unlock` - Unlock a locked user account.
+- `GET /users/:userId/roles` - List roles assigned to user.
+- `POST /users/:userId/roles` - Assign role(s) to user (policy-controlled by caller role).
+- `DELETE /users/:userId/roles/:roleId` - Remove role assignment from user.
+- `PUT /users/:userId/department` - Set/replace user's department (string value validated in app layer).
+- `DELETE /users/:userId/department` - Clear user's department association.
 - `GET /users/:userId/accounts` - List linked account/provider records.
 - `POST /users/:userId/accounts` - Link/create an account record for user.
 - `GET /users/:userId/sessions` - List active sessions for a user.
