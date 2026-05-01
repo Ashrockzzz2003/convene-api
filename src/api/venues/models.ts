@@ -7,10 +7,7 @@ const venueTypeSchema = z.enum(VERTICALS);
 const venueMetadataSchema = z.object({
   special_note: z.string().min(1).max(1000).optional(),
   menu_by_day: z
-    .record(
-      z.string(),
-      z.partialRecord(z.enum(MEAL_SLOTS), z.array(z.string().min(1).max(200))),
-    )
+    .record(z.string(), z.partialRecord(z.enum(MEAL_SLOTS), z.array(z.string().min(1).max(200))))
     .optional(),
 });
 

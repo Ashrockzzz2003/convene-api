@@ -31,7 +31,9 @@ export interface AuthRepo {
   findUserByEmail(email: string): Promise<LoginUserRecord | null>;
   findUserById(userId: string): Promise<LoginUserRecord | null>;
   createSession(input: CreateSessionInput): Promise<void>;
-  findSessionByToken(token: string): Promise<{ id: string; userId: string; expiresAt: Date } | null>;
+  findSessionByToken(
+    token: string,
+  ): Promise<{ id: string; userId: string; expiresAt: Date } | null>;
   deleteSessionByToken(token: string): Promise<void>;
   deleteSessionsByUserId(userId: string): Promise<void>;
   updateAccountPasswordByAccountId(accountId: string, passwordHash: string): Promise<void>;

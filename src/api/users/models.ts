@@ -45,7 +45,10 @@ export const setUserDepartmentRequestValidator = z.object({
 
 export const createUserRequestValidator = z.object({
   name: z.string().min(1).max(100),
-  email: z.email().max(320).transform((value) => value.toLowerCase().trim()),
+  email: z
+    .email()
+    .max(320)
+    .transform((value) => value.toLowerCase().trim()),
   phone: z.string().min(7).max(20),
   type: userTypeSchema,
   orgName: orgNameSchema,

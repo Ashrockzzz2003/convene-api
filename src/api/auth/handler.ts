@@ -87,7 +87,8 @@ export function createAuthHandlers(deps: AuthHandlerDeps) {
   const refreshHandler = async (c: Context) => {
     try {
       const body = (c as RefreshContext).body;
-      const refreshToken = body?.refreshToken ?? readCookieValue(c, REFRESH_COOKIE_NAME) ?? undefined;
+      const refreshToken =
+        body?.refreshToken ?? readCookieValue(c, REFRESH_COOKIE_NAME) ?? undefined;
 
       const result = await deps.authService.refresh(
         {

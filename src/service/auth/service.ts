@@ -144,7 +144,10 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     };
   };
 
-  const refresh = async (input: RefreshBody, metadata: LoginMetadata = {}): Promise<RefreshResult> => {
+  const refresh = async (
+    input: RefreshBody,
+    metadata: LoginMetadata = {},
+  ): Promise<RefreshResult> => {
     const refreshToken = input?.refreshToken;
     if (!refreshToken) {
       throw new AppError("UNAUTHORIZED", { message: "Missing refresh token" });
@@ -208,9 +211,11 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
   };
 
   const logout = async (input: { refreshToken: string; allSessions?: boolean }): Promise<void> => {
-    const payload = await verifyRefreshToken<Record<string, unknown>>(input.refreshToken).catch(() => {
-      throw new AppError("UNAUTHORIZED", { message: "Invalid refresh token" });
-    });
+    const payload = await verifyRefreshToken<Record<string, unknown>>(input.refreshToken).catch(
+      () => {
+        throw new AppError("UNAUTHORIZED", { message: "Invalid refresh token" });
+      },
+    );
 
     if (input.allSessions) {
       await deps.authRepo.deleteSessionsByUserId(String(payload.sub));

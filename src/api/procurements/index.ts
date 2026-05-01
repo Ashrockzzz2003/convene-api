@@ -28,7 +28,13 @@ router.post("/:procurementId/approvals", createProcurementApprovalHandler);
 router.post("/:procurementId/approvals/:approvalId/approve", approveProcurementApprovalHandler);
 router.post("/:procurementId/approvals/:approvalId/reject", rejectProcurementApprovalHandler);
 router.get("/:procurementId/finance-ledgers", listProcurementFinanceLedgersHandler);
-router.post("/:procurementId/finance-ledgers/:ledgerId/link", upsertProcurementFinanceLedgerLinkHandler);
-router.delete("/:procurementId/finance-ledgers/:ledgerId/link", deleteProcurementFinanceLedgerLinkHandler);
+router.post(
+  "/:procurementId/finance-ledgers/:ledgerId/link",
+  upsertProcurementFinanceLedgerLinkHandler,
+);
+router.delete(
+  "/:procurementId/finance-ledgers/:ledgerId/link",
+  deleteProcurementFinanceLedgerLinkHandler,
+);
 
 export { router as procurementsRouter };

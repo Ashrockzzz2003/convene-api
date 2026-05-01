@@ -89,8 +89,7 @@ export const TRANSPORT_CAR_TYPES = {
   OTHER: "OTHER",
 } as const;
 
-export type TransportCarType =
-  (typeof TRANSPORT_CAR_TYPES)[keyof typeof TRANSPORT_CAR_TYPES];
+export type TransportCarType = (typeof TRANSPORT_CAR_TYPES)[keyof typeof TRANSPORT_CAR_TYPES];
 
 export const TRANSPORT_PICKUP_LOCATIONS = {
   AIRPORT: "AIRPORT",

@@ -89,7 +89,10 @@ export interface UsersService {
     createdAt: Date;
     updatedAt: Date;
   }>;
-  createUserAccount(userId: string, input: CreateUserAccountBody): Promise<{
+  createUserAccount(
+    userId: string,
+    input: CreateUserAccountBody,
+  ): Promise<{
     id: string;
     userId: string;
     providerId: string;
@@ -211,7 +214,9 @@ export function createUsersService(deps: UsersServiceDeps): UsersService {
 
   const createUserAccount = async (userId: string, input: CreateUserAccountBody) => {
     await getUser(userId);
-    const passwordHash = input.password ? await hash(input.password, { type: argon2id }) : undefined;
+    const passwordHash = input.password
+      ? await hash(input.password, { type: argon2id })
+      : undefined;
 
     return deps.usersRepo.createUserAccount({
       userId,

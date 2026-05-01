@@ -1,8 +1,4 @@
-import type {
-  CreateVenueBody,
-  ListVenuesQuery,
-  UpdateVenueBody,
-} from "@/api/venues/models";
+import type { CreateVenueBody, ListVenuesQuery, UpdateVenueBody } from "@/api/venues/models";
 import type { VenuesRepo } from "@/datarepo/venues/repo";
 import type { Vertical } from "@/types/constants";
 import type { VenueMetadata } from "@/types/venue-metadata";
@@ -39,7 +35,10 @@ export interface VenuesService {
     createdAt: Date;
     updatedAt: Date;
   }>;
-  updateVenue(venueId: string, input: UpdateVenueBody): Promise<{
+  updateVenue(
+    venueId: string,
+    input: UpdateVenueBody,
+  ): Promise<{
     id: string;
     name: string;
     desc: string | null;
