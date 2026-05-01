@@ -9,7 +9,7 @@ import {
   refreshHandler,
   resetPasswordHandler,
   updateMeHandler,
-} from "@/api/auth/service";
+} from "@/api/auth/handler";
 
 const router = new Elysia({
   prefix: "/auth",

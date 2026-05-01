@@ -18,7 +18,7 @@ import {
   setUserDepartmentHandler,
   unlockUserHandler,
   updateUserHandler,
-} from "@/api/users/service";
+} from "@/api/users/handler";
 
 const router = new Elysia({
   prefix: "/users",

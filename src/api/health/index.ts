@@ -1,5 +1,5 @@
 import { Elysia } from "elysia";
-import { healthHandler } from "@/api/health/service";
+import { healthHandler } from "@/api/health/handler";
 
 const router = new Elysia({
   prefix: "/health",
