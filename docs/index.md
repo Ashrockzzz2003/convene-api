@@ -2,4 +2,13 @@
 
 Welcome to the Convene docs.
 
-Use the sidebar to get started.
+## Start Here
+
+- [Getting Started](/guide/getting-started)
+- [API Overview](/api-overview)
+
+## Reference
+
+- [Routes](/routes)
+- [Types](/types)
+- [Plans](/plans)

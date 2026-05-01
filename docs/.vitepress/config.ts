@@ -9,6 +9,9 @@ export default defineConfig({
     nav: [
       { text: "Guide", link: "/guide/getting-started" },
       { text: "API", link: "/api-overview" },
+      { text: "Routes", link: "/routes" },
+      { text: "Types", link: "/types" },
+      { text: "Plans", link: "/plans" },
     ],
     sidebar: [
       {
@@ -16,6 +19,14 @@ export default defineConfig({
         items: [
           { text: "Getting Started", link: "/guide/getting-started" },
           { text: "API Overview", link: "/api-overview" },
+        ],
+      },
+      {
+        text: "Reference",
+        items: [
+          { text: "Routes", link: "/routes" },
+          { text: "Types", link: "/types" },
+          { text: "Plans", link: "/plans" },
         ],
       },
     ],
