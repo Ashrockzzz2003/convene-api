@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 export const idSchema = z.string().min(1);
-export const emailSchema = z.email().max(320).transform((value) => value.toLowerCase().trim());
+export const emailSchema = z
+  .email()
+  .max(320)
+  .transform((value) => value.toLowerCase().trim());
 export const passwordSchema = z.string().min(8).max(128);
 
 export const loginRequestValidator = z.object({
