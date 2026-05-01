@@ -4,13 +4,13 @@ import {
   assignUserRolesRequestValidator,
   createUserAccountRequestValidator,
   createUserRequestValidator,
-  listUsersQuerySchema,
+  listUsersRequestQueryValidator,
   resetUserPasswordRequestValidator,
-  roleIdParamsSchema,
-  sessionIdParamsSchema,
+  roleIdRequestParamsValidator,
+  sessionIdRequestParamsValidator,
   setUserDepartmentRequestValidator,
   updateUserRequestValidator,
-  userIdParamsSchema,
+  userIdRequestParamsValidator,
 } from "@/api/users/models";
 import { deps } from "@/app/registry";
 import { createUsersRepo } from "@/datarepo/users/repo";
@@ -25,60 +25,60 @@ const router = new Elysia({
 });
 
 router.get("", handlers.listUsersHandler, {
-  query: listUsersQuerySchema,
+  query: listUsersRequestQueryValidator,
 });
 router.post("", handlers.createUserHandler, {
   body: createUserRequestValidator,
 });
 router.get("/:userId", handlers.getUserHandler, {
-  params: userIdParamsSchema,
+  params: userIdRequestParamsValidator,
 });
 router.patch("/:userId", handlers.updateUserHandler, {
-  params: userIdParamsSchema,
+  params: userIdRequestParamsValidator,
   body: updateUserRequestValidator,
 });
 router.post("/:userId/activate", handlers.activateUserHandler, {
-  params: userIdParamsSchema,
+  params: userIdRequestParamsValidator,
 });
 router.post("/:userId/deactivate", handlers.deactivateUserHandler, {
-  params: userIdParamsSchema,
+  params: userIdRequestParamsValidator,
 });
 router.post("/:userId/reset-password", handlers.resetUserPasswordHandler, {
-  params: userIdParamsSchema,
+  params: userIdRequestParamsValidator,
   body: resetUserPasswordRequestValidator,
 });
 router.get("/:userId/roles", handlers.listUserRolesHandler, {
-  params: userIdParamsSchema,
+  params: userIdRequestParamsValidator,
 });
 router.post("/:userId/roles", handlers.assignUserRolesHandler, {
-  params: userIdParamsSchema,
+  params: userIdRequestParamsValidator,
   body: assignUserRolesRequestValidator,
 });
 router.delete("/:userId/roles/:roleId", handlers.removeUserRoleHandler, {
-  params: roleIdParamsSchema,
+  params: roleIdRequestParamsValidator,
 });
 router.put("/:userId/department", handlers.setUserDepartmentHandler, {
-  params: userIdParamsSchema,
+  params: userIdRequestParamsValidator,
   body: setUserDepartmentRequestValidator,
 });
 router.delete("/:userId/department", handlers.clearUserDepartmentHandler, {
-  params: userIdParamsSchema,
+  params: userIdRequestParamsValidator,
 });
 router.get("/:userId/accounts", handlers.listUserAccountsHandler, {
-  params: userIdParamsSchema,
+  params: userIdRequestParamsValidator,
 });
 router.post("/:userId/accounts", handlers.createUserAccountHandler, {
-  params: userIdParamsSchema,
+  params: userIdRequestParamsValidator,
   body: createUserAccountRequestValidator,
 });
 router.get("/:userId/sessions", handlers.listUserSessionsHandler, {
-  params: userIdParamsSchema,
+  params: userIdRequestParamsValidator,
 });
 router.delete("/:userId/sessions/:sessionId", handlers.revokeUserSessionHandler, {
-  params: sessionIdParamsSchema,
+  params: sessionIdRequestParamsValidator,
 });
 router.get("/:userId/notifications", handlers.listUserNotificationsHandler, {
-  params: userIdParamsSchema,
+  params: userIdRequestParamsValidator,
 });
 
 export { router as usersRouter };

@@ -2,21 +2,21 @@ import { z } from "zod";
 
 export const idSchema = z.string().min(1);
 
-export const userIdParamsSchema = z.object({
+export const userIdRequestParamsValidator = z.object({
   userId: idSchema,
 });
 
-export const sessionIdParamsSchema = z.object({
+export const sessionIdRequestParamsValidator = z.object({
   userId: idSchema,
   sessionId: idSchema,
 });
 
-export const roleIdParamsSchema = z.object({
+export const roleIdRequestParamsValidator = z.object({
   userId: idSchema,
   roleId: idSchema,
 });
 
-export const listUsersQuerySchema = z.object({
+export const listUsersRequestQueryValidator = z.object({
   q: z.string().min(1).max(100).optional(),
   limit: z.string().optional(),
   offset: z.string().optional(),
@@ -68,10 +68,10 @@ export const resetUserPasswordRequestValidator = z
     message: "Passwords do not match",
   });
 
-export type UserIdParams = z.infer<typeof userIdParamsSchema>;
-export type SessionIdParams = z.infer<typeof sessionIdParamsSchema>;
-export type RoleIdParams = z.infer<typeof roleIdParamsSchema>;
-export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
+export type UserIdParams = z.infer<typeof userIdRequestParamsValidator>;
+export type SessionIdParams = z.infer<typeof sessionIdRequestParamsValidator>;
+export type RoleIdParams = z.infer<typeof roleIdRequestParamsValidator>;
+export type ListUsersQuery = z.infer<typeof listUsersRequestQueryValidator>;
 export type UpdateUserBody = z.infer<typeof updateUserRequestValidator>;
 export type AssignUserRolesBody = z.infer<typeof assignUserRolesRequestValidator>;
 export type SetUserDepartmentBody = z.infer<typeof setUserDepartmentRequestValidator>;
