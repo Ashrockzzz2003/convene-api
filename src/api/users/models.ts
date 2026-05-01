@@ -1,6 +1,9 @@
 import { z } from "zod";
+import { ORG_NAME_VALUES, USER_TYPE_VALUES } from "@/types/constants";
 
 export const idSchema = z.string().min(1);
+const userTypeSchema = z.enum(USER_TYPE_VALUES);
+const orgNameSchema = z.enum(ORG_NAME_VALUES);
 
 export const userIdRequestParamsValidator = z.object({
   userId: idSchema,
@@ -26,14 +29,14 @@ export const updateUserRequestValidator = z
   .object({
     name: z.string().min(1).max(100).optional(),
     phone: z.string().min(7).max(20).optional(),
-    type: z.string().min(1).max(50).optional(),
+    type: userTypeSchema.optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: "At least one field must be provided",
   });
 
 export const assignUserRolesRequestValidator = z.object({
-  roles: z.array(z.string().min(1).max(50)).min(1),
+  roles: z.array(userTypeSchema).min(1),
 });
 
 export const setUserDepartmentRequestValidator = z.object({
@@ -44,8 +47,8 @@ export const createUserRequestValidator = z.object({
   name: z.string().min(1).max(100),
   email: z.email().max(320).transform((value) => value.toLowerCase().trim()),
   phone: z.string().min(7).max(20),
-  type: z.string().min(1).max(50),
-  orgName: z.string().min(1).max(100),
+  type: userTypeSchema,
+  orgName: orgNameSchema,
   orgId: z.string().min(1).max(100),
   isMale: z.boolean().optional(),
   department: z.string().min(1).max(100).optional(),
