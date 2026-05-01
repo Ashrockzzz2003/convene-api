@@ -20,6 +20,7 @@ Base prefix: `/api/v1`
 ## Users
 
 Note: Department values are stored as plain strings and validated against application-configured allowed values (not a database enum/table).
+Note: User activation state is controlled via `isActive`; deactivated users are blocked from login/refresh and existing sessions are revoked on deactivation.
 
 - `GET /users` - List users with optional filtering/pagination (scope-aware by role/department).
 - `POST /users` - Create a user (super-admin/admin flow with role + department scope).
@@ -28,7 +29,6 @@ Note: Department values are stored as plain strings and validated against applic
 - `POST /users/:userId/activate` - Activate a provisioned/deactivated user account.
 - `POST /users/:userId/deactivate` - Deactivate a user account without deleting history.
 - `POST /users/:userId/reset-password` - Trigger admin-initiated password reset flow.
-- `POST /users/:userId/unlock` - Unlock a locked user account.
 - `GET /users/:userId/roles` - List roles assigned to user.
 - `POST /users/:userId/roles` - Assign role(s) to user (policy-controlled by caller role).
 - `DELETE /users/:userId/roles/:roleId` - Remove role assignment from user.
