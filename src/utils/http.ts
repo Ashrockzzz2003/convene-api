@@ -60,3 +60,7 @@ export function ensureAppError(error: unknown): AppError {
   return new AppError("INTERNAL_ERROR", { message: "Internal Server Error", cause: error });
 }
 
+export function notImplemented(c: Context): { message: string } {
+  c.set.status = 501;
+  return { message: "status-not-implemented" };
+}
