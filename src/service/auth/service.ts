@@ -50,7 +50,6 @@ export interface AuthService {
   forgotPassword(input: ForgotPasswordBody): Promise<ForgotPasswordResult>;
   resetPassword(input: ResetPasswordBody): Promise<void>;
   changePassword(userId: string, input: ChangePasswordBody): Promise<void>;
-  listRoles(): Promise<{ roles: string[] }>;
   me(userId: string): Promise<MeResult>;
   updateMe(userId: string, input: UpdateMeBody): Promise<MeResult>;
 }
@@ -278,10 +277,6 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     await deps.authRepo.deleteSessionsByUserId(user.id);
   };
 
-  const listRoles = async (): Promise<{ roles: string[] }> => {
-    return { roles: ["admin", "in-charge", "volunteer", "reviewer"] };
-  };
-
   const me = async (userId: string): Promise<MeResult> => {
     const user = await deps.authRepo.findUserById(userId);
     if (!user) {
@@ -319,7 +314,6 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     forgotPassword,
     resetPassword,
     changePassword,
-    listRoles,
     me,
     updateMe,
   };

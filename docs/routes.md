@@ -14,7 +14,6 @@ Base prefix: `/api/v1`
 - `POST /auth/forgot-password` - Start password reset flow.
 - `POST /auth/reset-password` - Complete password reset with reset token.
 - `POST /auth/change-password` - Change password for currently authenticated user.
-- `GET /auth/roles` - List available roles and capabilities.
 - `GET /auth/me` - Get currently authenticated user profile.
 - `PATCH /auth/me` - Update current user profile fields.
 

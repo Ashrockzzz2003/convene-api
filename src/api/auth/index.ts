@@ -3,7 +3,6 @@ import { createAuthHandlers } from "@/api/auth/handler";
 import {
   changePasswordRequestValidator,
   forgotPasswordRequestValidator,
-  listRolesQuerySchema,
   loginRequestValidator,
   logoutRequestValidator,
   refreshRequestValidator,
@@ -44,10 +43,6 @@ router.post("/reset-password", handlers.resetPasswordHandler, {
 
 router.post("/change-password", handlers.changePasswordHandler, {
   body: changePasswordRequestValidator,
-});
-
-router.get("/roles", handlers.listRolesHandler, {
-  query: listRolesQuerySchema,
 });
 
 router.get("/me", handlers.meHandler);

@@ -51,10 +51,6 @@ export const changePasswordRequestValidator = z
     message: "Passwords do not match",
   });
 
-export const listRolesQuerySchema = z.object({
-  includeDisabled: z.enum(["true", "false"]).optional(),
-});
-
 export const updateMeRequestValidator = z
   .object({
     name: z.string().min(1).max(100).optional(),
@@ -75,5 +71,4 @@ export type RefreshBody = z.infer<typeof refreshRequestValidator>;
 export type ForgotPasswordBody = z.infer<typeof forgotPasswordRequestValidator>;
 export type ResetPasswordBody = z.infer<typeof resetPasswordRequestValidator>;
 export type ChangePasswordBody = z.infer<typeof changePasswordRequestValidator>;
-export type ListRolesQuery = z.infer<typeof listRolesQuerySchema>;
 export type UpdateMeBody = z.infer<typeof updateMeRequestValidator>;

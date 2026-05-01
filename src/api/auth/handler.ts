@@ -2,7 +2,6 @@ import { type Context } from "elysia";
 import type {
   ChangePasswordBody,
   ForgotPasswordBody,
-  ListRolesQuery,
   LoginBody,
   LogoutBody,
   RefreshBody,
@@ -35,7 +34,6 @@ type LogoutContext = Context & { body: LogoutBody };
 type ForgotPasswordContext = Context & { body: ForgotPasswordBody };
 type ResetPasswordContext = Context & { body: ResetPasswordBody };
 type ChangePasswordContext = Context & { body: ChangePasswordBody };
-type ListRolesContext = Context & { query: ListRolesQuery };
 type UpdateMeContext = Context & { body: UpdateMeBody };
 
 function metadataFromContext(c: Context): { ipAddress?: string; userAgent?: string } {
@@ -169,17 +167,6 @@ export function createAuthHandlers(deps: AuthHandlerDeps) {
     }
   };
 
-  const listRolesHandler = async (c: Context) => {
-    try {
-      const _query = (c as ListRolesContext).query;
-      const result = await deps.authService.listRoles();
-      c.set.status = 200;
-      return result;
-    } catch (error) {
-      return sendHttpError(c, error);
-    }
-  };
-
   const meHandler = async (c: Context) => {
     try {
       const userId = await requireUserIdFromAccessToken(c);
@@ -210,7 +197,6 @@ export function createAuthHandlers(deps: AuthHandlerDeps) {
     forgotPasswordHandler,
     resetPasswordHandler,
     changePasswordHandler,
-    listRolesHandler,
     meHandler,
     updateMeHandler,
     notImplemented,

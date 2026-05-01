@@ -12,6 +12,7 @@ model User {
   name          String
   email         String   @unique
   emailVerified Boolean
+  isActive      Boolean  @default(true)
   phone         String
   department    String?
   orgName       String
