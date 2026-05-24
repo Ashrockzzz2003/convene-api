@@ -1,0 +1,23 @@
+root = "."
+testdata_dir = "testdata"
+tmp_dir = "tmp/server"
+
+[build]
+  # Target the server main.go and output a server-specific binary
+  cmd = "go build -o ./tmp/server/main ./cmd/server/main.go"
+  bin = "./tmp/server/main"
+  
+  # Watch internal code changes and server-specific changes
+  include_ext = ["go", "tpl", "tmpl", "html"]
+  exclude_dir = ["assets", "tmp", "vendor", "cmd/worker"]
+  include_dir = ["cmd/server", "internal"]
+  
+  delay = 1000
+  stop_on_error = true
+  log = "air.log"
+
+[color]
+  main = "magenta"
+  watcher = "cyan"
+  build = "yellow"
+  runner = "green"
