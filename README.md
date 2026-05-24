@@ -1,19 +1,10 @@
-# convene
+# Convene: Backend APIs and Workers 
 
-To install dependencies:
+## Requirements
+Have the following tools installed and you should be good.
+1. [Goose: DB Migration Tool](https://github.com/pressly/goose)
+2. [sqlc: Transpiler for SQL to Go](https://github.com/sqlc-dev/sqlc)
+3. [just: Better command runner than Make](https://github.com/casey/just)
+4. [Conar: Better DBeaver alternative](https://conar.app/)
+5. [Redis-Insight: GUI for Redis](https://redis.io/insight/)
 
-```bash
-bun install
-```
-
-To run:
-
-```bash
-bun run index.ts
-```
-
-This project was created using `bun init` in bun v1.3.11. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
-
-## Team
-
-`IAmRiteshKoushik` & `Ashrockzzz2003`
