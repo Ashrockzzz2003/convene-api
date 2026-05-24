@@ -1,7 +1,9 @@
 -- +goose Up
 CREATE EXTENSION pg_uuidv7;
 
--- 1. CORE USER MANAGEMENT, ACCESS CONTROLS
+---
+--- 1. CORE USER MANAGEMENT, ACCESS CONTROLS
+---
 CREATE TABLE IF NOT EXISTS "User"(
   "id" UUID PRIMARY KEY DEFAULT uuidv7(),
   "name" TEXT NOT NULL,
@@ -70,9 +72,79 @@ CREATE TABLE IF NOT EXISTS "UserRoleAssignment" (
 );
 CREATE INDEX "idx_user_role_assignment_userid" ON "UserRoleAssignment"("userId");
 
+---
+--- 2. ACCOMMODATION AND BOOKINGS
+---
+CREATE TABLE IF NOT EXISTS "AccommodationLocation" (
+  "id" UUID PRIMARY KEY DEFAULT uuidv7(),
+  "name" TEXT NOT NULL, -- eg: Savitri Hostel, Guest House
+  "address_url" TEXT, -- eg: GoogleMaps URL
+  "genderPolicy" TEXT NOT NULL DEFAULT 'MIXED', -- MALE_ONLY, FEMALE_ONLY, MIXED
+  "isActive" BOOLEAN NOT NULL DEFAULT TRUE,
+  "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS "AccommodationRoom" (
+  "id" UUID PRIMARY KEY DEFAULT uuidv7(),
+  "locationId" UUID NOT NULL REFERENCES "AccommodationLocation"("id") ON DELETE RESTRICT,
+  "roomNumber" TEXT NOT NULL, -- eg: A-105 (Block A, 1st Floor, 5th Room)
+  "roomType" TEXT NOT NULL, -- eg: 1_SHARING, 2_SHARING, 3_SHARING, 4_SHARING
+  "genderRestriction" TEXT NOT NULL DEFAULT 'ANY', -- eg: MALE, FEMALE, ANY
+  "capacity" INTEGER NOT NULL DEFAULT 1,
+  "currentOccupancy" INTEGER NOT NULL DEFAULT 0,
+  "isActive" BOOLEAN NOT NULL DEFAULT TRUE,
+  "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  CONSTRAINT "check_room_capacity" CHECK ("currentOccupancy" <= "capacity"),
+  CONSTRAINT "check_positive_occupancy" CHECK ("currentOccupancy" >= 0),
+
+  CONSTRAINT "unique_room_location" UNIQUE("locationId", "roomNumber")
+);
+
+CREATE TABLE IF NOT EXISTS "AccommodationStay" (
+  "id" UUID PRIMARY KEY DEFAULT uuidv7(),
+  "userId" UUID NOT NULL REFERENCES "User"("id") ON DELETE CASCADE,
+  "roomId" UUID NOT NULL REFERENCES "AccommodationRoom"("id") ON DELETE RESTRICT,
+  "checkInAt" TIMESTAMP WITH TIME ZONE,
+  "checkOutAt" TIMESTAMP WITH TIME ZONE,
+  "notes" TEXT, -- optional remarks
+  "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+---
+--- 3. SUPPORT TICKET SYSTEM
+---
+CREATE TABLE IF NOT EXISTS "SupportTicket" (
+  "id" UUID PRIMARY KEY DEFAULT uuidv7(),
+  "creatorId" UUID NOT NULL REFERENCES "User"("id") ON DELETE CASCADE,
+  "assigneeId"
+  "title" TEXT NOT NULL,
+  "category" TEXT NOT NULL,
+  "status" TEXT NOT NULL DEFAULT 'OPEN', -- OPEN, IN_PROGRESS, RESOLVED, CLOSED
+);
+
+CREATE TABLE IF NOT EXISTS "TicketAttachment" (
+  "id" UUID PRIMARY KEY DEFAULT uuidv7(),
+  "ticketId" UUID NOT NULL REFERENCES "SupportTicket"("id") ON DELETE CASCADE,
+  "fileName" TEXT NOT NULL,
+  "fileType" TEXT NOT NULL,
+  "storageKey" TEXT NOT NULL UNIQUE,
+  "fileSizeInBytes" BIGINT NOT NULL,
+  "uploadedById" UUID NOT NULL REFERENCES "User"("id") ON DELETE CASCADE,
+  "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- +goose Down
 DROP EXTENSION pg_uuidv7;
 
+DROP TABLE "AccommodationStay";
+DROP TABLE "AccommodationRoom";
+DROP TABLE "AccommodationLocation";
+
+DROP TABLE "UserRoleAssignment";
 DROP TABLE "UserPermissionOverride";
 DROP TABLE "RolePermission";
 DROP TABLE "Role";
