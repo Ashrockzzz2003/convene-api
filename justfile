@@ -1,8 +1,9 @@
-import_env := dotenv(".env") # eg: .env.local, .env.dev, etc
+set dotenv-filename := ".env"
+set dotenv-load := true
 
 GOOSE_DRIVER := "postgres"
 GOOSE_MIGRATION_DIR := "internal/db/migrations/"
-GOOSE_DBSTRING := $DATABASE_URL
+GOOSE_DBSTRING := env("DATABASE_URL")
 
 # --- Database Related Commands
 # For creating new migrations
