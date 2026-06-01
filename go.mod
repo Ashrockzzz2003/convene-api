@@ -3,6 +3,7 @@ module github.com/IAmRiteshKoushik/convene-platform
 go 1.26.1
 
 require (
+	github.com/go-chi/chi/v5 v5.3.0
 	github.com/go-playground/validator/v10 v10.30.2
 	github.com/knadh/koanf/providers/env v1.1.0
 	github.com/knadh/koanf/v2 v2.3.4
