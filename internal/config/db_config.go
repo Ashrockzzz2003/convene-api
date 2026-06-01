@@ -1,6 +1,7 @@
 package config
 
 type DatabaseConfig struct {
+	Enabled      bool   `koanf:"enabled"`
 	URL          string `koanf:"url" validate:"required,url"`
 	PoolMaxConns int    `koanf:"pool_max_conns" validate:"required,gt=0"`
 	PoolMinConns int    `koanf:"pool_min_conns" validate:"gte=0"`
