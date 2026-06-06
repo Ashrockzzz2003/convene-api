@@ -9,7 +9,7 @@ const (
 	SubsystemAnalytics   Subsystem = "database_olap" // pg_duckdb enabled
 	SubsystemCache       Subsystem = "cache"
 	SubsystemRatelimiter Subsystem = "ratelimiter"
-	SubsystemStorage     Subsystem = "storage"
+	SubsystemStorage     Subsystem = "file_storage"
 )
 
 var ErrSubsystemNotFound = errors.New("requested subsystem health checker not found")
