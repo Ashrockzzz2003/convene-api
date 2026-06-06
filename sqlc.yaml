@@ -12,7 +12,6 @@ sql:
         emit_exact_table_names: true
         emit_params_struct_pointers: true
         emit_result_struct_pointers: true
-        emit_interface: true
         omit_unused_structs: true
 
         package: "dbgen"
