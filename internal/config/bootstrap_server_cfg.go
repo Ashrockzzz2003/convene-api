@@ -9,9 +9,9 @@ import (
 )
 
 type ServerConfig struct {
-	Database DatabaseConfig `koanf:"database" validate:"required"`
-	Redis    RedisConfig    `koanf:"redis" validate:"required"`
-	RustFS   RustFSConfig   `koanf:"rustfs" validate:"required"`
+	Db        DbConfig      `koanf:"database" validate:"required"`
+	Cache     CacheConfig   `koanf:"redis" validate:"required"`
+	FileStore StorageConfig `koanf:"rustfs" validate:"required"`
 }
 
 func LoadServerConfig() (*ServerConfig, error) {

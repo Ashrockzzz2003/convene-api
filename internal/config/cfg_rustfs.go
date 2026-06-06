@@ -7,3 +7,11 @@ type RustFSConfig struct {
 	SecretKey      string `koanf:"secret_key" validate:"required"`
 	RequestTimeout string `koanf:"request_timeout" validate:"required"`
 }
+
+func (r *RustFSConfig) IsEnabled() bool {
+	return r.Enabled
+}
+
+func (r *RustFSConfig) GetEndpoint() string {
+	return r.Endpoint
+}
