@@ -3,7 +3,7 @@ set dotenv-load := true
 
 GOOSE_DRIVER := "postgres"
 GOOSE_MIGRATION_DIR := "internal/db/migrations/"
-GOOSE_DBSTRING := env("DATABASE_URL")
+GOOSE_DBSTRING := env("DATABASE__URL")
 
 # --- Database Related Commands
 # For creating new migrations
