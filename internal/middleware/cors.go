@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -12,17 +11,22 @@ import (
 // Returns a middleware that writes the configured CORS resposne headers and
 // short-circuits OPTIONS preflight requests to a 200
 func SetCORSHeaders(opts config.CORSConfig) func(http.Handler) http.Handler {
-	fallbackMethods := fmt.Sprintf("%s,%s,%s,%s,%s",
+	fallbackMethodsArr := []string{
 		http.MethodGet,
 		http.MethodPost,
 		http.MethodPut,
 		http.MethodDelete,
 		http.MethodOptions,
-	)
+	}
 
-	allowOrigins := joinOrFallback(opts.AllowedOrigins, "*")
+	// Defaults
+	fallbackMethods := strings.Join(fallbackMethodsArr, ", ")
+	fallbackOrigin := "*"
+	fallbackHeaders := "*"
+
+	allowOrigins := joinOrFallback(opts.AllowedOrigins, fallbackOrigin)
 	allowMethods := joinOrFallback(opts.AllowedMethods, fallbackMethods)
-	allowHeaders := joinOrFallback(opts.AllowedHeaders, "*")
+	allowHeaders := joinOrFallback(opts.AllowedHeaders, fallbackHeaders)
 	exposeHeaders := strings.Join(opts.ExposeHeaders, ", ")
 	maxAge := strconv.Itoa(opts.MaxAgeSeconds)
 
@@ -48,9 +52,8 @@ func SetCORSHeaders(opts config.CORSConfig) func(http.Handler) http.Handler {
 }
 
 func joinOrFallback(values []string, fallback string) string {
-	out := strings.Join(values, ",")
-	if out == "" {
+	if len(values) == 0 {
 		return fallback
 	}
-	return out
+	return strings.Join(values, ", ")
 }
