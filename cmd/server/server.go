@@ -8,8 +8,8 @@ import (
 	"syscall"
 	"time"
 
+	httpserver "github.com/IAmRiteshKoushik/convene-platform/internal/http-server"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
-	httpserver "github.com/IAmRiteshKoushik/convene-platform/internal/server"
 )
 
 func Serve(appID string) {
