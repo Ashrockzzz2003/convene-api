@@ -20,16 +20,6 @@ type config struct {
 
 type options func(*config) error
 
-var defaultLogger *Logger
-
-func init() {
-	var err error
-	defaultLogger, err = NewLogger()
-	if err != nil {
-		panic(err)
-	}
-}
-
 func parseLevelString(level string) zapcore.Level {
 	switch strings.ToLower(level) {
 	case "debug":
