@@ -31,13 +31,9 @@ func AppendFieldsToContext(ctx context.Context, fields ...Field) context.Context
 	return context.WithValue(ctx, LoggerCtxFieldKey, newLogFields)
 }
 
-func GetFieldValueFromContext(ctx context.Context, FieldName string) string {
-	if f, ok := ctx.Value(LoggerCtxFieldKey).([]Field); ok {
-		for _, field := range f {
-			if field.Key == FieldName {
-				return field.String
-			}
-		}
+func GetFieldsFromContext(ctx context.Context) []Field {
+	if fields, ok := ctx.Value(LoggerCtxFieldKey).([]Field); ok {
+		return fields
 	}
-	return ""
+	return nil
 }
