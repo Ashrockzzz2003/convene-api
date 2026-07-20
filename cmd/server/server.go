@@ -13,8 +13,11 @@ import (
 )
 
 func Serve(appID string) {
-	log := logger.New(appID)
-	defer log.Close()
+	log, err := logger.New(appID)
+	if err != nil {
+		panic(err)
+	}
+	defer log.Sync()
 
 	// A singal ctx which is cancelled on both SIGINT/SIGTERM and propagates
 	// through every downstream call
