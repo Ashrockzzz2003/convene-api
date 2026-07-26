@@ -1,0 +1,47 @@
+package infra
+
+import (
+	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/db"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/kv"
+)
+
+// Resource represents an infrastructure component with a managed lifecycle.
+// These are started during application initialization and shutdown in the
+// reverse order during application termination.
+type Resource interface {
+	Startup() error
+	Shutdown() error
+}
+
+// Infra contains the infrastructure dependencies required by the application.
+type Infra struct {
+	// resources trakcs infrastructure components that require orderly shutdown.
+	resources []Resource
+
+	DB *db.Client
+	KV *kv.Client
+
+	// Stream  cdc.Config
+	// Storage storage.Config
+	// Audit   audit.Config
+}
+
+// setCleanup registers a resource to participate in application shutdown.
+func (i *Infra) setCleanup(r Resource) {
+	i.resources = append(i.resources, r)
+}
+
+// Shutdown gracefully shuts down all registered resources in reverse order.
+// Shutdown continues even if a resource returns an error, and the first error
+// encountered is returned to the caller.
+func (i *Infra) Shutdown() error {
+	var firstError error
+
+	// Closing in the reverse order of setup
+	for idx := len(i.resources) - 1; idx >= 0; idx-- {
+		if err := i.resources[idx].Shutdown(); err != nil && firstError == nil {
+			firstError = err
+		}
+	}
+	return firstError
+}
