@@ -1,0 +1,11 @@
+[routes]
+prefix="api/v3"
+
+[routes.services]
+auth = true
+status = true
+permissions = true
+files = true
+accommodation = true
+finance = true
+transport = true
