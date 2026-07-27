@@ -39,6 +39,7 @@ apihot:
   @air -c .air.server.toml
 # For running API server in production
 api: build-api
+  @APP_ID = "api"
   @./bin/server
 
 # --- Worker Related Commands
