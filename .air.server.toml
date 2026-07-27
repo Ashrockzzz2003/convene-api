@@ -4,7 +4,7 @@ tmp_dir = "tmp/server"
 
 [build]
   # Target the server main.go and output a server-specific binary
-  cmd = "go run ./cmd/server/"
+  cmd = "APP_ID=convene-api go run ./cmd/server/"
   
   # Watch internal code changes and server-specific changes
   include_ext = ["go", "tpl", "tmpl", "html"]
