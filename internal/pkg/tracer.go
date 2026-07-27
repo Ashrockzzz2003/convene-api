@@ -1,4 +1,4 @@
-package tracer
+package pkg
 
 import (
 	"context"
@@ -19,9 +19,8 @@ func AddTraceID(ctx context.Context, traceKey, traceID string) context.Context {
 	return context.WithValue(ctx, traceKey, traceID)
 }
 
-func TraceFromCtx(ctx context.Context, key ...string) string {
-	if len(key) != 0 {
-
-	}
-	if id, ok := ctx.Value()
-}
+// func TraceFromCtx(ctx context.Context, key ...string) string {
+// 	if len(key) != 0 {
+//
+// 	}
+// }
