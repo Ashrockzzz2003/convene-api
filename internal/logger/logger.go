@@ -40,6 +40,7 @@ func New(appId, level string) (*Logger, error) {
 			MessageKey:    "message",
 			StacktraceKey: "stacktrace",
 			EncodeLevel:   zapcore.LowercaseLevelEncoder,
+			EncodeTime:    zapcore.RFC3339TimeEncoder,
 		},
 	}
 
@@ -101,31 +102,31 @@ func (l *Logger) Sync() error {
 }
 
 func (l *Logger) Debug(ctx context.Context, msg string, fields ...Field) {
-	fields = append(GetFieldsFromContext(ctx), fields...)
+	fields = GetFieldsFromContext(ctx, fields)
 	l.log.Debug(msg, fields...)
 }
 
 func (l *Logger) Info(ctx context.Context, msg string, fields ...Field) {
-	fields = append(GetFieldsFromContext(ctx), fields...)
+	fields = GetFieldsFromContext(ctx, fields)
 	l.log.Info(msg, fields...)
 }
 
 func (l *Logger) Warn(ctx context.Context, msg string, fields ...Field) {
-	fields = append(GetFieldsFromContext(ctx), fields...)
+	fields = GetFieldsFromContext(ctx, fields)
 	l.log.Warn(msg, fields...)
 }
 
 func (l *Logger) Error(ctx context.Context, msg string, fields ...Field) {
-	fields = append(GetFieldsFromContext(ctx), fields...)
+	fields = GetFieldsFromContext(ctx, fields)
 	l.log.Error(msg, fields...)
 }
 
 func (l *Logger) Fatal(ctx context.Context, msg string, fields ...Field) {
-	fields = append(GetFieldsFromContext(ctx), fields...)
+	fields = GetFieldsFromContext(ctx, fields)
 	l.log.Fatal(msg, fields...)
 }
 
 func (l *Logger) Panic(ctx context.Context, msg string, fields ...Field) {
-	fields = append(GetFieldsFromContext(ctx), fields...)
+	fields = GetFieldsFromContext(ctx, fields)
 	l.log.Panic(msg, fields...)
 }

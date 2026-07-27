@@ -31,9 +31,10 @@ func AppendFieldsToContext(ctx context.Context, fields ...Field) context.Context
 	return context.WithValue(ctx, LoggerCtxFieldKey, newLogFields)
 }
 
-func GetFieldsFromContext(ctx context.Context) []Field {
-	if fields, ok := ctx.Value(LoggerCtxFieldKey).([]Field); ok {
-		return fields
+func GetFieldsFromContext(ctx context.Context, fields []Field) []Field {
+	if ctxField, ok := ctx.Value(LoggerCtxFieldKey).([]Field); ok {
+		fields = append(fields, ctxField...)
 	}
-	return nil
+
+	return fields
 }
