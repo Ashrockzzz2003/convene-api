@@ -12,7 +12,17 @@ const (
 )
 
 const (
+	RouterAuth        Namespace = "router.auth"
+	RouterPerms       Namespace = "router.perms"
+	RouterStatus      Namespace = "router.status"
+	RouterProcurement Namespace = "router.procurement"
+	RouterFinance     Namespace = "router.finance"
+	RouterVenue       Namespace = "router.venue"
+)
+
+const (
 	ServiceAuth          Namespace = "service.auth"
+	ServiceStatus        Namespace = "service.status"
 	ServicePerms         Namespace = "service.perms"
 	ServiceProcurement   Namespace = "service.procurement"
 	ServiceFinance       Namespace = "service.finance"
@@ -23,6 +33,7 @@ const (
 const (
 	RepoAuth          Namespace = "datarepo.auth"
 	RepoPerms         Namespace = "datarepo.perms"
+	RepoStatus        Namespace = "datarepo.status"
 	RepoProcurement   Namespace = "datarepo.procurement"
 	RepoFinance       Namespace = "datarepo.finance"
 	RepoAccommodation Namespace = "datarepo.accommodation"
