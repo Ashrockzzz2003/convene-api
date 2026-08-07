@@ -10,6 +10,10 @@ import (
 	"go.uber.org/zap/zapcore"
 )
 
+// Optionally, log to a file. This is not preferred as all logs should be sent
+// to STDOUT or STDERR when running apps.
+const logFilePath = "app.log"
+
 // In some cases, a Logger interface would be introduced but that is not done
 // for this application because a reusable logging library is not being written
 // where the logger itself would be mocked away or substitued with other packages
@@ -24,15 +28,41 @@ type Logger struct {
 	level zap.AtomicLevel
 }
 
-func New(appId, level string) (*Logger, error) {
+func New(appId, env, level string, file bool) (*Logger, error) {
 	atomicLevel := parseLevelString(level)
+
+	outputPaths := []string{"stdout"}
+	errOutputPaths := []string{"stdout"}
+
+	if file {
+		outputPaths = append(outputPaths, logFilePath)
+		errOutputPaths = append(errOutputPaths, logFilePath)
+	}
+
+	if env == "dev" {
+		cfg := zap.NewDevelopmentConfig()
+		cfg.Level = atomicLevel
+		cfg.OutputPaths = outputPaths
+		cfg.ErrorOutputPaths = errOutputPaths
+		cfg.EncoderConfig.EncodeLevel = zapcore.CapitalColorLevelEncoder
+
+		return &Logger{
+			log: zap.Must(cfg.Build(
+				zap.AddCaller(),
+				zap.AddCallerSkip(1),
+				zap.AddStacktrace(zapcore.InvalidLevel),
+				zap.Fields(zap.String("app_id", appId)),
+			)),
+			level: atomicLevel,
+		}, nil
+	}
 
 	cfg := zap.Config{
 		Level:            atomicLevel,
 		Development:      false,
 		Encoding:         "json",
-		OutputPaths:      []string{"stdout"},
-		ErrorOutputPaths: []string{"stdout"},
+		OutputPaths:      outputPaths,
+		ErrorOutputPaths: errOutputPaths,
 		EncoderConfig: zapcore.EncoderConfig{
 			TimeKey:       "timestamp",
 			LevelKey:      "level",
@@ -46,6 +76,7 @@ func New(appId, level string) (*Logger, error) {
 
 	zl, err := cfg.Build(
 		zap.AddCaller(),
+		zap.AddCallerSkip(1),
 		zap.Fields(
 			zap.String("app_id", appId),
 		),
