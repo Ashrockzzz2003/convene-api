@@ -4,13 +4,11 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-
-	"github.com/IAmRiteshKoushik/convene-platform/internal/config"
 )
 
 // Returns a middleware that writes the configured CORS resposne headers and
 // short-circuits OPTIONS preflight requests to a 200
-func SetCORSHeaders(opts config.CORSConfig) func(http.Handler) http.Handler {
+func SetCORSHeaders(opts CORSConfig) func(http.Handler) http.Handler {
 	fallbackMethodsArr := []string{
 		http.MethodGet,
 		http.MethodPost,
