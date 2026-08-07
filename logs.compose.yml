@@ -1,0 +1,17 @@
+services:
+  app-log:
+    image: alpine
+    container_name: slipstream-logs
+    command: tail -F /logs/app.log
+    volumes:
+      - ./app.log:/logs/app.log:ro
+    network_mode: none
+    restart: unless-stopped
+
+  dozzle:
+    image: amir20/dozzle:latest
+    container_name: slipstream-dozzle
+    ports:
+      - "8888:8080"
+    volumes:
+      - /run/user/1000/podman/podman.sock:/var/run/docker.sock
