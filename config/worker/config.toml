@@ -1,0 +1,7 @@
+[routes]
+prefix="api/v1"
+
+[routes.services]
+auth = true
+status = true
+permissions = true

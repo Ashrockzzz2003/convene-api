@@ -1,0 +1,42 @@
+app_id = "convene-dev-api"
+
+[http]
+port = "9000"
+read_header_timeout_seconds = 10
+read_timeout_seconds = 30
+write_timeout_seconds = 30
+idle_timeout_seconds = 120
+shutdown_timeout_seconds = 10
+
+[cors]
+allowed_origins = [
+  "http://localhost:3000",
+  "http://localhost:5173",
+]
+allowed_methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+allowed_headers = ["Authorization", "Content-Type"]
+expose_headers = ["Content-Length"]
+max_age_seconds = 3600
+
+[database]
+enabled = true
+url = "postgres://postgres:postgres@localhost:5432/slipstream"
+pool_max_conns = 10
+pool_min_conns = 2
+pool_max_idle_seconds = 300
+pool_max_life_seconds = 3600
+ping_timeout_seconds = 30
+
+[kv]
+enabled = true
+url = "redis://localhost:6379"
+pool_max_conns = 50
+pool_min_idle = 10
+
+[routes]
+prefix="/api/v1"
+
+[routes.services] # ENABLED, MAINTAINANCE, DISABLED
+auth = "DISABLED"
+status = "ENABLED"
+permissions = "DISABLED"
