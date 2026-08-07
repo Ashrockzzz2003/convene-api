@@ -1,15 +1,14 @@
 package main
 
 import (
-	"strings"
 	"sync"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/db"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/kv"
-	"github.com/go-viper/mapstructure/v2"
-	"github.com/knadh/koanf/providers/env"
 	"github.com/knadh/koanf/v2"
 )
+
+const apiConfigPath = "./config/api/config.toml"
 
 type (
 	HTTPServerConfig struct {
@@ -18,22 +17,14 @@ type (
 		WriteTimeoutSeconds      int    `koanf:"write_timeout_seconds"`
 		IdleTimeoutSeconds       int    `koanf:"idle_timeout_seconds"`
 		ShutdownTimeoutSeconds   int    `koanf:"shutdown_timeout_seconds"`
-		HealthzPath              string `koanf:"healthz_path"`
 		Port                     string `koanf:"port"`
 	}
 
-	CORSConfig struct {
-		AllowedOrigins []string `koanf:"allowed_origins"`
-		AllowedMethods []string `koanf:"allowed_methods"`
-		AllowedHeaders []string `koanf:"allowed_headers"`
-		ExposeHeaders  []string `koanf:"expose_headers"`
-		MaxAgeSeconds  int      `koanf:"max_age_seconds"`
-	}
-
 	AppConfig struct {
-		AppID      string           `koanf:"app_id"`
-		HTTPServer HTTPServerConfig `koanf:"http"`
-		CORS       CORSConfig       `koanf:"cors"`
+		AppID      string                `koanf:"app_id"`
+		HTTPServer HTTPServerConfig      `koanf:"http"`
+		CORS       middleware.CORSConfig `koanf:"cors"`
+		Routes     *api.RouteConfig
 
 		// Each infra component owns it's config
 		DB db.Config `koanf:"database"`
@@ -54,27 +45,18 @@ func GetAppConfig() (*AppConfig, error) {
 func loadAppConfig() (*AppConfig, error) {
 	k := koanf.New(".")
 
-	// Transformation into nested hierarchy when using .env
-	// eg: DATABASE__URL -> database.url
-	err := k.Load(env.Provider("", ".", func(s string) string {
-		return strings.ReplaceAll(s, "__", ".")
-	}), nil)
+	err := k.Load(file.Provider(apiConfigPath), toml.Parser())
 	if err != nil {
 		return nil, err
 	}
 
 	var cfg AppConfig
-
-	if err := k.UnmarshalWithConf("", &cfg, koanf.UnmarshalConf{
-		DecoderConfig: &mapstructure.DecoderConfig{
-			TagName: "koanf",
-			DecodeHook: mapstructure.ComposeDecodeHookFunc(
-				mapstructure.StringToSliceHookFunc(","),
-			),
-		},
-	}); err != nil {
+	if err := k.Unmarshal("", &cfg); err != nil {
 		return nil, err
 	}
+
+	// Use for DEBUGGING purposes
+	// pkg.PrettyPrint(cfg)
 
 	return &cfg, nil
 }
