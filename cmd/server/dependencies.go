@@ -9,9 +9,9 @@ import (
 )
 
 type ApiDependencies struct {
-	Config *AppConfig
-	Logger *logger.Logger
-	Infra  *infra.Infra
+	AppConfig *AppConfig
+	Logger    *logger.Logger
+	Infra     *infra.Infra
 }
 
 func (a ApiDependencies) Close() {
@@ -23,18 +23,18 @@ func initDependencies(ctx context.Context, log *logger.Logger) (ApiDependencies,
 
 	cfg, err := GetAppConfig()
 	if err != nil {
-		return dep, fmt.Errorf("read app config: %w", err)
+		return dep, fmt.Errorf("app config fetch failed: %w", err)
 	}
-	dep.Config = cfg
+	dep.AppConfig = cfg
 
 	log.Info(ctx, "initialize shared dependencies")
 
-	appInfra, err := infra.New().
+	appInfra, err := infra.New(log).
 		WithDB(cfg.DB).
 		WithKV(cfg.KV).
 		Build()
 	if err != nil {
-		return dep, fmt.Errorf("initialize infra: %w", err)
+		return dep, fmt.Errorf("infra init failed: %w", err)
 	}
 
 	dep.Logger = log

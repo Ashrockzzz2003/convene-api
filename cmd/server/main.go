@@ -4,17 +4,19 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
+	"github.com/IAmRiteshKoushik/convene-platform/internal/api"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg"
 )
 
-func Serve(appID string) {
-	// TODO: Find out a better way to setup log level
-	log, err := logger.New(appID, "info")
+func Serve(appID, env string) {
+	// TODO: Find out a better way to setup log-level and file-path
+	// than reading from env.
+	log, err := logger.New(appID, env, "info", true)
 	if err != nil {
 		panic(err)
 	}
@@ -25,18 +27,21 @@ func Serve(appID string) {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	log.Info(ctx, "initialize api dependencies")
-	dep, err := initDependencies(ctx, log)
+	log.Info(ctx, "init api dependencies")
+	deps, err := initDependencies(ctx, log)
 	if err != nil {
-		log.Fatal(ctx, "initialize dependencies", logger.Err(err))
+		log.Fatal(ctx, "init api dependencies failed", logger.Err(err))
+		return
 	}
-	defer dep.Close()
+	defer deps.Close()
+
+	handler := api.BootstrapApi(deps.AppConfig.Routes, deps.Infra, log)
 
 	log.Info(ctx, "initializing HTTP server")
 	httpSrv := NewServer(&Options{
-		Config: &dep.Config.HTTPServer,
+		Config: &deps.AppConfig.HTTPServer,
 		Logger: log,
-	})
+	}, handler)
 
 	serverErr := make(chan error, 1)
 	go func() {
@@ -55,7 +60,7 @@ func Serve(appID string) {
 
 	shutdownCtx, cancel := context.WithTimeout(
 		context.Background(),
-		time.Duration(dep.Config.HTTPServer.ShutdownTimeoutSeconds)*time.Second,
+		time.Duration(deps.AppConfig.HTTPServer.ShutdownTimeoutSeconds)*time.Second,
 	)
 	defer cancel()
 	if err := httpSrv.Stop(shutdownCtx); err != nil {
@@ -66,6 +71,7 @@ func Serve(appID string) {
 }
 
 func main() {
-	appID := os.Getenv("APP_ID")
-	Serve(appID)
+	appID := pkg.GetAppID() // can panic
+	env := pkg.GetEnv()     // can panic
+	Serve(appID, env)
 }

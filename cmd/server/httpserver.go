@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
-	"github.com/IAmRiteshKoushik/convene-platform/internal/route"
 )
 
 type Options struct {
@@ -23,19 +22,19 @@ type Server struct {
 
 // Wires the routes, applies middlewarea and returns a Server ready to Start().
 // It does not bind the listening socket; that happes inside Start()
-func NewServer(ops *Options) *Server {
+func NewServer(ops *Options, h http.Handler) *Server {
 	return &Server{
 		ops:    ops,
-		server: buildHttpServer(ops),
+		server: buildHttpServer(ops, h),
 	}
 }
 
-func buildHttpServer(ops *Options) *http.Server {
+func buildHttpServer(ops *Options, h http.Handler) *http.Server {
 	cfg := ops.Config
 
 	return &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           route.NewRouter(),
+		Handler:           h,
 		ReadHeaderTimeout: time.Duration(cfg.ReadHeaderTimeoutSeconds) * time.Second,
 		ReadTimeout:       time.Duration(cfg.ReadTimeoutSeconds) * time.Second,
 		WriteTimeout:      time.Duration(cfg.WriteTimeoutSeconds) * time.Second,
