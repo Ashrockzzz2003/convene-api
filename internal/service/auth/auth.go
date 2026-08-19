@@ -1,6 +1,10 @@
 package auth
 
-import "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo"
+import (
+	"github.com/IAmRiteshKoushik/convene-platform/internal/datarepo"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/literals"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
+)
 
 type serviceImpl struct {
 	store *datarepo.DataStore
