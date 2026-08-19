@@ -9,7 +9,6 @@ import (
 // These are started during application initialization and shutdown in the
 // reverse order during application termination.
 type Resource interface {
-	Startup() error
 	Shutdown() error
 }
 

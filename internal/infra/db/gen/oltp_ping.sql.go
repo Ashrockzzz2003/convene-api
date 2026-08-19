@@ -3,7 +3,7 @@
 //   sqlc v1.31.1
 // source: oltp_ping.sql
 
-package dbgen
+package dbqueries
 
 import (
 	"context"

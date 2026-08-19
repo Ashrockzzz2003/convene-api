@@ -1,1 +1,3 @@
-package venue
+package venuerepo
+
+type DataRepo interface{}

@@ -12,16 +12,18 @@ import (
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/db"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/kv"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 )
 
 func (b *builder) WithDB(cfg db.Config) *builder {
 	if b.err != nil {
+		b.log.Error(context.Background(), "halting db init due to existing error", logger.Err(b.err))
 		return b
 	}
 
-	client, err := db.New(context.Background(), cfg)
+	client, err := db.New(context.Background(), cfg, b.log)
 	if err != nil {
-		b.err = err
+		b.err = fmt.Errorf("db error: %w", err)
 		return b
 	}
 
@@ -33,12 +35,13 @@ func (b *builder) WithDB(cfg db.Config) *builder {
 
 func (b *builder) WithKV(cfg kv.Config) *builder {
 	if b.err != nil {
+		b.log.Error(context.Background(), "halting kv init due to existing error", logger.Err(b.err))
 		return b
 	}
 
-	client, err := kv.New(context.Background(), cfg)
+	client, err := kv.New(context.Background(), cfg, b.log)
 	if err != nil {
-		b.err = err
+		b.err = fmt.Errorf("kv error: %w", err)
 		return b
 	}
 

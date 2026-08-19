@@ -33,4 +33,5 @@ type RouteEntry struct {
 	Name     string
 	Path     string
 	Register func() http.Handler
+	Status   RouteState
 }

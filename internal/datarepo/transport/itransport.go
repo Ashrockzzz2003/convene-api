@@ -1,1 +1,3 @@
-package transport
+package transportrepo
+
+type DataRepo interface{}

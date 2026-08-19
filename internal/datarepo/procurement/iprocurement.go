@@ -1,1 +1,3 @@
-package procurement
+package procurementrepo
+
+type DataRepo interface{}

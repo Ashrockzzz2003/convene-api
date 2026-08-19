@@ -1,1 +1,3 @@
-package staff
+package staffrepo
+
+type DataRepo interface{}
