@@ -3,10 +3,14 @@
 // source inputs: All files matching ./config/errors/err_code_*.yaml
 package custerr
 
-{{- if .ErrorCodes }}
+{{- if .ErrorDomains }}
 var (
-{{- range .ErrorCodes }}
+{{- range .ErrorDomains }}
+	// {{ .Name }}
+  {{- range .ErrorCodes }}
 	{{ .AppErrorName }} = NewBasicAppError({{ .ConstantName }}, {{ .KindConstantName }})
-{{- end }}
+  {{- end }}
+
+{{ end }}
 )
 {{- end }}
