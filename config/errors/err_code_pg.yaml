@@ -1,0 +1,10 @@
+domain: "PostgresErrors"
+
+codes:
+  - name: pg_connect
+    app_error_name: PgConnectError
+    kind: database
+
+  - name: pg_query
+    app_error_name: PgQueryError
+    kind: database

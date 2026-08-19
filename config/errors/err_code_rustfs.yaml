@@ -1,0 +1,10 @@
+domain: "RustfsErrors"
+
+codes:
+  - name: rustfs_not_found
+    app_error_name: RustfsNotFoundError
+    kind: not_exist
+
+  - name: rustfs_upload
+    app_error_name: RustfsUploadError
+    kind: io
