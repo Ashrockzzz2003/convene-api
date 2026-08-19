@@ -37,6 +37,11 @@ pool_min_idle = 10
 prefix="/api/v1"
 
 [routes.services] # ENABLED, MAINTAINANCE, DISABLED
-auth = "DISABLED"
+auth = "ENABLED"
 status = "ENABLED"
 permissions = "DISABLED"
+procurement = "DISABLED"
+finance = "DISABLED"
+transportation = "DISABLED"
+accommodation = "DISABLED"
+events = "DISABLED"
