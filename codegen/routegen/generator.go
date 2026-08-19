@@ -2,10 +2,8 @@ package main
 
 import (
 	"bytes"
-	"flag"
 	"fmt"
 	"go/format"
-	"log"
 	"os"
 	"sort"
 	"strings"
@@ -16,17 +14,17 @@ import (
 	"github.com/knadh/koanf/v2"
 )
 
-type RouteGen struct {
+type Route struct {
 	Name   string
 	Path   string
 	Status string
 }
 
-type TemplateData struct {
-	Routes []RouteGen
+type RouteTreeTemplateData struct {
+	Routes []Route
 }
 
-func loadRoutes(configPath string) ([]RouteGen, error) {
+func loadRoutes(configPath string) ([]Route, error) {
 	k := koanf.New(".")
 
 	if err := k.Load(file.Provider(configPath), toml.Parser()); err != nil {
@@ -34,12 +32,12 @@ func loadRoutes(configPath string) ([]RouteGen, error) {
 	}
 
 	services := k.StringMap("routes.services")
-	routes := make([]RouteGen, 0, len(services))
+	routes := make([]Route, 0, len(services))
 	for name, state := range services {
 		if strings.EqualFold(state, "DISABLED") {
 			continue
 		}
-		routes = append(routes, RouteGen{
+		routes = append(routes, Route{
 			Name:   name,
 			Path:   "/" + name,
 			Status: state,
@@ -66,7 +64,7 @@ func loadTemplate(templatePath string) (*template.Template, error) {
 	return tmpl, nil
 }
 
-func generate(templatePath string, data TemplateData) ([]byte, error) {
+func generate(templatePath string, data RouteTreeTemplateData) ([]byte, error) {
 	tmpl, err := loadTemplate(templatePath)
 	if err != nil {
 		return nil, err
@@ -101,7 +99,7 @@ func GenerateRoutes(configPath, templatePath, outputPath string) error {
 	if err != nil {
 		return err
 	}
-	source, err := generate(templatePath, TemplateData{
+	source, err := generate(templatePath, RouteTreeTemplateData{
 		Routes: routes,
 	})
 	if err != nil {
@@ -112,17 +110,4 @@ func GenerateRoutes(configPath, templatePath, outputPath string) error {
 		return err
 	}
 	return nil
-}
-
-func main() {
-	configPath := flag.String("config", "./config/api/config.toml", "path to config")
-	templatePath := flag.String("template", "./codegen/templates/route_tree.gen.go.tmpl", "path to routes template")
-	outputPath := flag.String("output", "internal/api/routeTree.gen.go", "path to generated Go file")
-
-	flag.Parse()
-
-	if err := GenerateRoutes(*configPath, *templatePath, *outputPath); err != nil {
-		log.Fatal(err)
-	}
-	log.Printf("generated %s", *outputPath)
 }
