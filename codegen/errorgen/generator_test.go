@@ -66,12 +66,14 @@ func TestLoadErrorCodesRejectsDuplicateNames(t *testing.T) {
 	configDir := t.TempDir()
 	firstConfigPath := filepath.Join(configDir, "err_code_app.yaml")
 	secondConfigPath := filepath.Join(configDir, "err_code_redis.yaml")
-	firstConfig := `codes:
+	firstConfig := `domain: AppErrors
+codes:
   - name: json_marshal
     app_error_name: ReqMarshalError
     kind: internal
 `
-	secondConfig := `codes:
+	secondConfig := `domain: RedisErrors
+codes:
   - name: json_marshal
     app_error_name: RedisMarshalError
     kind: internal
@@ -100,7 +102,8 @@ func TestLoadErrorCodesRejectsDuplicateNames(t *testing.T) {
 func TestLoadErrorCodesRejectsUndefinedKind(t *testing.T) {
 	configDir := t.TempDir()
 	configPath := filepath.Join(configDir, "err_code_app.yaml")
-	config := `codes:
+	config := `domain: AppErrors
+codes:
   - name: json_marshal
     app_error_name: ReqMarshalError
     kind: serialization

@@ -4,6 +4,7 @@
 package custerr
 
 var (
+	// AppErrors
 	ReqMarshalError       = NewBasicAppError(ERR_CODE_JSON_MARSHAL, ERR_KIND_INTERNAL)
 	ResourceNotFoundError = NewBasicAppError(ERR_CODE_RESOURCE_NOT_FOUND, ERR_KIND_NOT_EXIST)
 	DefInternalError      = NewBasicAppError(ERR_CODE_DEF_INTERNAL, ERR_KIND_INTERNAL)
@@ -17,4 +18,16 @@ var (
 	MapParseError         = NewBasicAppError(ERR_CODE_MAP_PARSE, ERR_KIND_INVALID)
 	CreatePublicKeyError  = NewBasicAppError(ERR_CODE_CREATE_PUBLIC_KEY, ERR_KIND_INTERNAL)
 	CreatePrivateKeyError = NewBasicAppError(ERR_CODE_CREATE_PRIVATE_KEY, ERR_KIND_INTERNAL)
+
+	// PostgresErrors
+	PgConnectError = NewBasicAppError(ERR_CODE_PG_CONNECT, ERR_KIND_DATABASE)
+	PgQueryError   = NewBasicAppError(ERR_CODE_PG_QUERY, ERR_KIND_DATABASE)
+
+	// RedisErrors
+	RedisGetError = NewBasicAppError(ERR_CODE_REDIS_GET, ERR_KIND_IO)
+	RedisSetError = NewBasicAppError(ERR_CODE_REDIS_SET, ERR_KIND_IO)
+
+	// RustfsErrors
+	RustfsNotFoundError = NewBasicAppError(ERR_CODE_RUSTFS_NOT_FOUND, ERR_KIND_NOT_EXIST)
+	RustfsUploadError   = NewBasicAppError(ERR_CODE_RUSTFS_UPLOAD, ERR_KIND_IO)
 )

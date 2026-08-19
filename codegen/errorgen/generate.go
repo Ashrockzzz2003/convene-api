@@ -32,8 +32,9 @@ func Generate(options GenerateOptions) error {
 	}
 
 	model := GenerationModel{
-		ErrorKinds: errorKinds,
-		ErrorCodes: errorCodes,
+		ErrorKinds:   errorKinds,
+		ErrorCodes:   errorCodes,
+		ErrorDomains: groupErrorCodes(errorCodes),
 	}
 	files, err := renderAll(model, []RenderTarget{
 		{TemplatePath: options.KindTemplatePath, OutputPath: options.KindOutputPath},

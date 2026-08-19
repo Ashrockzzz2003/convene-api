@@ -20,6 +20,7 @@ type ErrorCodeConfig struct {
 	Name         string `koanf:"name"`
 	AppErrorName string `koanf:"app_error_name"`
 	Kind         string `koanf:"kind"`
+	Domain       string
 	SourcePath   string
 }
 
@@ -57,6 +58,7 @@ func loadErrorCodeConfigs(configDir string) ([]ErrorCodeConfig, error) {
 			return nil, fmt.Errorf("decode error codes from %s: %w", configPath, err)
 		}
 		for index := range configs {
+			configs[index].Domain = k.String("domain")
 			configs[index].SourcePath = configPath
 		}
 		errorCodes = append(errorCodes, configs...)

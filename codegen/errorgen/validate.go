@@ -21,11 +21,18 @@ type ErrorCode struct {
 	ConstantName     string
 	AppErrorName     string
 	KindConstantName string
+	Domain           string
+}
+
+type ErrorDomain struct {
+	Name       string
+	ErrorCodes []ErrorCode
 }
 
 type GenerationModel struct {
-	ErrorKinds []ErrorKind
-	ErrorCodes []ErrorCode
+	ErrorKinds   []ErrorKind
+	ErrorCodes   []ErrorCode
+	ErrorDomains []ErrorDomain
 }
 
 // validateErrorKinds verifies error-kind configuration and creates render-ready kinds.
@@ -72,6 +79,9 @@ func validateErrorCodes(configs []ErrorCodeConfig, errorKinds []ErrorKind) ([]Er
 		if !errorNamePattern.MatchString(config.Name) {
 			return nil, fmt.Errorf("invalid error code name %q in %s", config.Name, config.SourcePath)
 		}
+		if config.Domain == "" {
+			return nil, fmt.Errorf("missing domain for error code %q in %s", config.Name, config.SourcePath)
+		}
 		if firstPath, exists := seenNames[config.Name]; exists {
 			return nil, fmt.Errorf("duplicate error code name %q in %s and %s", config.Name, firstPath, config.SourcePath)
 		}
@@ -89,8 +99,26 @@ func validateErrorCodes(configs []ErrorCodeConfig, errorKinds []ErrorKind) ([]Er
 			ConstantName:     "ERR_CODE_" + strings.ToUpper(config.Name),
 			AppErrorName:     config.AppErrorName,
 			KindConstantName: kindConstantName,
+			Domain:           config.Domain,
 		})
 	}
 
 	return errorCodes, nil
+}
+
+// groupErrorCodes collects validated codes by domain while preserving config-file order.
+func groupErrorCodes(errorCodes []ErrorCode) []ErrorDomain {
+	domainIndexes := make(map[string]int)
+	var domains []ErrorDomain
+	for _, errorCode := range errorCodes {
+		index, exists := domainIndexes[errorCode.Domain]
+		if !exists {
+			index = len(domains)
+			domainIndexes[errorCode.Domain] = index
+			domains = append(domains, ErrorDomain{Name: errorCode.Domain})
+		}
+		domains[index].ErrorCodes = append(domains[index].ErrorCodes, errorCode)
+	}
+
+	return domains
 }
