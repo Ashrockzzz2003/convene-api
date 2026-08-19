@@ -1,7 +1,5 @@
 package custerr
 
-import "strconv"
-
 type AppErrOption func(*AppError)
 
 type AppError struct {
@@ -25,8 +23,8 @@ func (e AppError) Error() string {
 		return e.Message
 	case e.Err != nil:
 		return e.Err.Error()
-	case e.Code != 0:
-		return strconv.Itoa(int(e.Code))
+	case e.Code != "":
+		return string(e.Code)
 	case e.Kind != "":
 		return string(e.Kind)
 	default:

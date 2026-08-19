@@ -1,0 +1,54 @@
+version: 1
+
+codes:
+  - name: json_marshal
+    app_error_name: ReqMarshalError
+    kind: internal
+
+  - name: resource_not_found
+    app_error_name: ResourceNotFoundError
+    kind: not_exist
+
+  - name: def_internal
+    app_error_name: DefInternalError
+    kind: internal
+
+  - name: invalid_trace
+    app_error_name: InvalidTraceError
+    kind: invalid
+
+  - name: incompatible_type
+    app_error_name: IncompatibleTypeError
+    kind: invalid
+
+  - name: req_body_read
+    app_error_name: ReqBodyReadError
+    kind: io
+
+  - name: decode_string
+    app_error_name: DecodeStringError
+    kind: invalid
+
+  - name: empty_req
+    app_error_name: EmptyReqError
+    kind: invalid_request
+
+  - name: encrypt_body
+    app_error_name: EncryptBodyError
+    kind: internal
+
+  - name: decrypt_body
+    app_error_name: DecryptBodyError
+    kind: internal
+
+  - name: map_parse
+    app_error_name: MapParseError
+    kind: invalid
+
+  - name: create_public_key
+    app_error_name: CreatePublicKeyError
+    kind: internal
+
+  - name: create_private_key
+    app_error_name: CreatePrivateKeyError
+    kind: internal
