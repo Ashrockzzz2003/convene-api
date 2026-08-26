@@ -9,4 +9,7 @@ go = "1.27.0"
 "aqua:casey/just" = "latest"
 
 [env]
-_.file = ".env"
+DATABASE_URL = "postgres://postgres:postgres@localhost:5432/convene?sslmode=disable"
+ATLAS_DEV_DATABASE_URL = "postgres://postgres:postgres@localhost:5432/convene-dev?sslmode=disable"
+REDIS_URL = "redis://localhost:6379"
+ATLAS_NO_ANON_TELEMETRY = "true"
