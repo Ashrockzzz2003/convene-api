@@ -6,7 +6,12 @@ Have the following tools installed and you should be good.
 
 ```bash
 mise install
-# Installs all tools in mise.toml at project root
+# Installs all dev tools in mise.toml at project root. 
+
+# Make sure to add the equivalent eval of this to your .bashrc/.zshrc
+# This is necessary for picking up .env for other tools
+eval $(mise activate zsh)
+
 ```
 
 2. [Conar: Better DBeaver alternative](https://conar.app/)
