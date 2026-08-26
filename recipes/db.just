@@ -1,27 +1,27 @@
-# For creating new migrations
+# For creating a migration from the desired schema
 [group("db")]
 newmig name:
-    @goose -dir "{{GOOSE_MIGRATION_DIR}}" "{{GOOSE_DRIVER}}" "{{GOOSE_DBSTRING}}" create {{name}} sql
+    @atlas migrate diff {{name}} --env "{{ATLAS_ENV}}"
 
-# Incrementally applying migrations by {version} (default=all)
+# Applying migrations through {version} (default=all)
 [group("db")]
-up version="":
+migup version="":
     @if [ -z "{{version}}" ]; then \
-        goose -dir "{{GOOSE_MIGRATION_DIR}}" {{GOOSE_DRIVER}} "{{GOOSE_DBSTRING}}" up; \
+        atlas migrate apply --env "{{ATLAS_ENV}}"; \
     else \
-        goose -dir "{{GOOSE_MIGRATION_DIR}}" {{GOOSE_DRIVER}} "{{GOOSE_DBSTRING}}" up-to {{version}}; \
+        atlas migrate apply --env "{{ATLAS_ENV}}" --to-version {{version}}; \
     fi
 
-# Removing migrations
+# Reverting migrations through {version} (default=the latest migration)
 [group("db")]
-down version="":
+migdown version="":
     @if [ -z "{{version}}" ]; then \
-        goose -dir "{{GOOSE_MIGRATION_DIR}}" {{GOOSE_DRIVER}} "{{GOOSE_DBSTRING}}" down; \
+        atlas migrate down --env "{{ATLAS_ENV}}"; \
     else \
-        goose -dir "{{GOOSE_MIGRATION_DIR}}" {{GOOSE_DRIVER}} "{{GOOSE_DBSTRING}}" down-to {{version}}; \
+        atlas migrate down --env "{{ATLAS_ENV}}" --to-version {{version}}; \
     fi
 
 # Checking migration status
 [group("db")]
 migstat:
-    @goose -dir "{{GOOSE_MIGRATION_DIR}}" {{GOOSE_DRIVER}} "{{GOOSE_DBSTRING}}" status
+    @atlas migrate status --env "{{ATLAS_ENV}}"

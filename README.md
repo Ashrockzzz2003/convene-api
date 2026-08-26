@@ -16,4 +16,4 @@ eval $(mise activate zsh)
 
 2. [Conar: Better DBeaver alternative](https://conar.app/)
 3. [Redis-Insight: GUI for Redis](https://redis.io/insight/)
-
+4. [Docker](https://www.docker.com/) or [Podman](https://podman.io/)
