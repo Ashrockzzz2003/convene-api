@@ -13,6 +13,12 @@ export default defineConfig({
           items: [{ label: 'API routes', slug: 'api-reference' }],
         },
         {
+          label: 'Priority',
+          items: [
+            { label: "Ritesh's Speedrun", slug: 'wishlist/ritesh' },
+          ],
+        },
+        {
           label: 'Wishlist',
           items: [
             { label: "Kiran's Wishes", slug: 'wishlist/kiran' },
