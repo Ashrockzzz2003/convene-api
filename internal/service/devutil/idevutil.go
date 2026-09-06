@@ -1,4 +1,4 @@
-package status
+package devutil
 
 import "context"
 
