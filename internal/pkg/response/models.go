@@ -4,6 +4,8 @@ type (
 	ErrRespOption func(*ErrResponse)
 )
 
+type H map[string]any
+
 type ApiResponse struct {
 	Data  any          `json:"data"`  // endpoint specific data object
 	Error *ErrResponse `json:"error"` // list of error objects
