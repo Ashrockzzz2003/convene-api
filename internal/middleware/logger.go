@@ -9,7 +9,7 @@ import (
 )
 
 // For every API request, all the metadata of the API will be logged
-func Logger(log *logger.Logger) func(http.Handler) http.Handler {
+func LoggerHandler(log *logger.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 
 		fn := func(w http.ResponseWriter, r *http.Request) {
