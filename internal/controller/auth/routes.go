@@ -8,15 +8,14 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func (c *Controller) ConfigRouter(appID string) *router.ServiceRouter {
+func (c *Controller) ConfigRouter() {
 	routes := &router.ServiceRouter{
-		AppID: appID,
 		Middlewares: chi.Middlewares{
 			// middlewares applicable to all endpoints
-			middleware.RecoverHandler(c.logger),
-			middleware.TraceHandler(c.logger),
-			middleware.LoggerHandler(c.logger),
-			middleware.ContentTypeValidator(c.logger, c.response, "application/json"),
+			middleware.RecoverHandler(c.log),
+			middleware.TraceHandler(c.log),
+			middleware.LoggerHandler(c.log),
+			middleware.ContentTypeValidator(c.log, c.resp, "application/json"),
 		},
 		Routes: []router.CommonRouter{
 			{
@@ -34,5 +33,5 @@ func (c *Controller) ConfigRouter(appID string) *router.ServiceRouter {
 		},
 	}
 
-	return routes
+	c.Router = routes
 }

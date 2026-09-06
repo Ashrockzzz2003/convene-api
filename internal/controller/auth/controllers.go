@@ -8,18 +8,15 @@ import (
 )
 
 type Controller struct {
-	router *router.ServiceRouter
+	Router *router.ServiceRouter
 	log    *logger.Logger
 	resp   *response.Response
 	srv    auth.Service
 }
 
-type ControllerInit struct {
-}
-
-func NewController(log *logger.Logger, srv auth.Service, resp *response.Response) *Controller {
+func NewController(log *logger.Logger, srv auth.Service) *Controller {
 	return &Controller{
-		resp: resp,
+		resp: response.NewResponse(log),
 		srv:  srv,
 		log:  log,
 	}
