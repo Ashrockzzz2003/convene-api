@@ -23,8 +23,6 @@ func BootstrapApi(rc *RouteConfig, i *infra.Infra, log *logger.Logger) http.Hand
 		switch RouteState(state) {
 		case RouteEnabled:
 			root.Mount(rc.Prefix+route.Path, route.Register())
-		case RouteMaintainance:
-			// TODO: Setup maintainance middleware
 		default:
 		}
 	}
