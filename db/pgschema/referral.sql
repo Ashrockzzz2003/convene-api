@@ -1,5 +1,5 @@
 CREATE TABLE "referral_flow" (
-  "id" TEXT PRIMARY KEY NOT NULL,
+  "id" UUID PRIMARY KEY NOT NULL,
   "name" TEXT NOT NULL,
   "version" INTEGER NOT NULL,
   "is_active" BOOLEAN DEFAULT FALSE NOT NULL,
@@ -9,8 +9,8 @@ CREATE TABLE "referral_flow" (
 );
 
 CREATE TABLE "referral_flow_step" (
-  "id" TEXT PRIMARY KEY NOT NULL,
-  "referral_flow_id" TEXT NOT NULL,
+  "id" UUID PRIMARY KEY NOT NULL,
+  "referral_flow_id" UUID NOT NULL,
   "requirement" TEXT NOT NULL,
   "sequence" INTEGER NOT NULL,
   "created_at" TIMESTAMP NOT NULL,
@@ -22,10 +22,10 @@ CREATE TABLE "referral_flow_step" (
 );
 
 CREATE TABLE "referral_code" (
-  "id" TEXT PRIMARY KEY NOT NULL,
-  "user_id" TEXT NOT NULL UNIQUE,
+  "id" UUID PRIMARY KEY NOT NULL,
+  "user_id" UUID NOT NULL UNIQUE,
   "code" TEXT NOT NULL UNIQUE,
-  "referral_flow_id" TEXT NOT NULL,
+  "referral_flow_id" UUID NOT NULL,
   "created_at" timestamp DEFAULT now() NOT NULL,
 
   FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE NO ACTION,
@@ -33,11 +33,11 @@ CREATE TABLE "referral_code" (
 );
 
 CREATE TABLE "referrals" (
-  "id" TEXT PRIMARY KEY NOT NULL,
-  "referrer_user_id" TEXT NOT NULL,
-  "referred_user_id" TEXT NOT NULL UNIQUE,
-  "referral_code_id" TEXT NOT NULL,
-  "referral_flow_id" TEXT NOT NULL,
+  "id" UUID PRIMARY KEY NOT NULL,
+  "referrer_user_id" UUID NOT NULL,
+  "referred_user_id" UUID NOT NULL UNIQUE,
+  "referral_code_id" UUID NOT NULL,
+  "referral_flow_id" UUID NOT NULL,
   "status" TEXT DEFAULT 'pending' NOT NULL,
   "completed_at" TIMESTAMP,
   "created_at" TIMESTAMP DEFAULT now() NOT NULL,
@@ -52,8 +52,8 @@ CREATE INDEX "referrals__referred_user_id__idx" ON "referrals" ("referred_user_i
 CREATE INDEX "referrals__referral_flow_id__idx" ON "referrals" ("referral_flow_id");
 
 CREATE TABLE "referral_step_completion" (
-  "id" TEXT PRIMARY KEY NOT NULL,
-  "referral_id" TEXT NOT NULL,
+  "id" UUID PRIMARY KEY NOT NULL,
+  "referral_id" UUID NOT NULL,
   "step" TEXT NOT NULL,
   "completion_key" TEXT NOT NULL UNIQUE,
   "metadata" JSONB,

@@ -1,5 +1,5 @@
 CREATE TABLE "user" (
-  "id" TEXT PRIMARY KEY NOT NULL,
+  "id" UUID PRIMARY KEY NOT NULL,
   "name" TEXT NOT NULL,
   "email" TEXT NOT NULL,
   "email_verified" boolean DEFAULT false NOT NULL,
@@ -21,7 +21,7 @@ CREATE TABLE "user" (
 -- Password-reset link/token: reset-password:<token>
 -- Phone-number OTP:          +919876543210
 CREATE TABLE "verification" (
-  "id" TEXT PRIMARY KEY NOT NULL,
+  "id" UUID PRIMARY KEY NOT NULL,
   "identifier" TEXT NOT NULL,
   "value" TEXT NOT NULL,
   "expires_at" TIMESTAMP NOT NULL,
@@ -32,14 +32,14 @@ CREATE INDEX IF NOT EXISTS "verification__identifier__idx" ON "verification" ("i
 
 -- Move to Redis if plugged-in
 CREATE TABLE "session" (
-  "id" TEXT PRIMARY KEY NOT NULL,
-  "user_id" TEXT NOT NULL,
+  "id" UUID PRIMARY KEY NOT NULL,
+  "user_id" UUID NOT NULL,
   "identifier" TEXT NOT NULL,
   "token" TEXT NOT NULL UNIQUE,
   "audience" TEXT NOT NULL, -- web, web:admin, web:admin:impersonation, mobile, mobile:admin, etc...
   "ip_address" TEXT,
   "user_agent" TEXT,
-  "parent_session_id" TEXT, -- Session-lineage flows related to audit/revocation
+  "parent_session_id" UUID, -- Session-lineage flows related to audit/revocation
   "impersonated_by" TEXT,
   "expires_at" TIMESTAMP NOT NULL,
   "created_at" TIMESTAMP DEFAULT now() NOT NULL,
@@ -56,8 +56,8 @@ CREATE INDEX IF NOT EXISTS "session__parent_session_id__idx" ON "session" ("pare
 -- 'google'            -> Google OAuth
 -- 'github'            -> GitHub OAuth
 CREATE TABLE "auth_identity" (
-	"id" TEXT NOT NULL PRIMARY KEY,
-	"user_id" TEXT NOT NULL,
+	"id" UUID NOT NULL PRIMARY KEY,
+	"user_id" UUID NOT NULL,
 	"issuer" TEXT NOT NULL,
 	"account_id" TEXT NOT NULL,
 	"provider_id" TEXT NOT NULL,
