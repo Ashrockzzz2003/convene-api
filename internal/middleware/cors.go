@@ -6,6 +6,14 @@ import (
 	"strings"
 )
 
+type CORSConfig struct {
+	AllowedOrigins []string `koanf:"allowed_origins"`
+	AllowedMethods []string `koanf:"allowed_methods"`
+	AllowedHeaders []string `koanf:"allowed_headers"`
+	ExposeHeaders  []string `koanf:"expose_headers"`
+	MaxAgeSeconds  int      `koanf:"max_age_seconds"`
+}
+
 // Returns a middleware that writes the configured CORS resposne headers and
 // short-circuits OPTIONS preflight requests to a 200
 func SetCORSHeaders(opts CORSConfig) func(http.Handler) http.Handler {
