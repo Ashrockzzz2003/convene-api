@@ -1,11 +1,11 @@
 info:
-  name: db-status
+  name: db-health
   type: http
   seq: 2
 
 http:
   method: GET
-  url: "{{baseUrl}}:{{port}}/devutil/db"
+  url: "{{baseUrl}}:{{port}}{{prefix}}/devutil/db-health"
   auth: inherit
 
 settings:
