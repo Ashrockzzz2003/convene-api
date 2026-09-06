@@ -14,7 +14,7 @@ const (
 const (
 	RouterAuth        Namespace = "router.auth"
 	RouterPerms       Namespace = "router.perms"
-	RouterStatus      Namespace = "router.status"
+	RouterDevutil     Namespace = "router.devutil"
 	RouterProcurement Namespace = "router.procurement"
 	RouterFinance     Namespace = "router.finance"
 	RouterVenue       Namespace = "router.venue"
@@ -22,7 +22,7 @@ const (
 
 const (
 	ServiceAuth          Namespace = "service.auth"
-	ServiceStatus        Namespace = "service.status"
+	ServiceDevutil       Namespace = "service.devutil"
 	ServicePerms         Namespace = "service.perms"
 	ServiceProcurement   Namespace = "service.procurement"
 	ServiceFinance       Namespace = "service.finance"
@@ -33,7 +33,7 @@ const (
 const (
 	RepoAuth          Namespace = "datarepo.auth"
 	RepoPerms         Namespace = "datarepo.perms"
-	RepoStatus        Namespace = "datarepo.status"
+	RepoDevutil       Namespace = "datarepo.devutil"
 	RepoProcurement   Namespace = "datarepo.procurement"
 	RepoFinance       Namespace = "datarepo.finance"
 	RepoAccommodation Namespace = "datarepo.accommodation"

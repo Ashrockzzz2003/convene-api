@@ -10,6 +10,10 @@ const (
 	TimestampFormat             = "02-01-2006 15:04:05"
 )
 
+const (
+	HeaderErrorCode = "error-code"
+)
+
 const DefJsonErrResponse = `{
 	"error": {
 		"type": "ERR_KIND_INTERNAL",
