@@ -1,32 +1,36 @@
-package pkg
+package request
 
 import (
-	"github.com/go-chi/render"
+	"context"
+	"fmt"
 	"net/http"
+
+	"github.com/IAmRiteshKoushik/convene-platform/internal/literals"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/response"
+	"github.com/go-chi/render"
 )
 
 type Validatable interface {
 	Validate() error
 }
 
-func ValidateRequest[T Validatable](w http.ResponseWriter, r *http.Request) (*T, bool) {
+func Validate[T Validatable](w http.ResponseWriter, r *http.Request, ctx context.Context, log *logger.Logger, resp *response.Response) (*T, error) {
 	var req T
 
 	if err := render.DecodeJSON(r.Body, &req); err != nil {
-		render.Status(r, http.StatusBadRequest)
-		render.JSON(w, r, map[string]string{
-			"message": "The request is malformed",
-		})
-		return nil, false
+		log.Error(ctx, fmt.Sprintf("validateRequest(DecodeJSON) errored"), logger.Err(err))
+		// appErr := custerr.ReqMarshalError.Unwrap()
+		resp.HTTPFail(r, w, literals.FailedToDecodeReq, appErr)
+		return nil, appErr
 	}
 
 	if err := req.Validate(); err != nil {
-		render.Status(r, http.StatusBadRequest)
-		render.JSON(w, r, map[string]string{
-			"message": "The request has invalid params",
-		})
-		return nil, false
+		log.Error(ctx, fmt.Sprintf("validateRequest(Validate) errored"), logger.Err(err))
+		// appErr := custerr.In
+		resp.HTTPFail(r, w, literals.FailedToValidateReq, appErr)
+		return nil, appErr
 	}
 
-	return &req, true
+	return &req, nil
 }
