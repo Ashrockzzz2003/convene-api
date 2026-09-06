@@ -13,6 +13,7 @@ var (
 	ReqBodyReadError      = NewBasicAppError(ERR_CODE_REQ_BODY_READ, ERR_KIND_IO)
 	DecodeStringError     = NewBasicAppError(ERR_CODE_DECODE_STRING, ERR_KIND_INVALID)
 	EmptyReqError         = NewBasicAppError(ERR_CODE_EMPTY_REQ, ERR_KIND_INVALID_REQUEST)
+	InvalidReqError       = NewBasicAppError(ERR_CODE_INVALID_REQ, ERR_KIND_INVALID_REQUEST)
 	EncryptBodyError      = NewBasicAppError(ERR_CODE_ENCRYPT_BODY, ERR_KIND_INTERNAL)
 	DecryptBodyError      = NewBasicAppError(ERR_CODE_DECRYPT_BODY, ERR_KIND_INTERNAL)
 	MapParseError         = NewBasicAppError(ERR_CODE_MAP_PARSE, ERR_KIND_INVALID)

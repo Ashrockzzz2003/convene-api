@@ -1,7 +1,7 @@
 app_id = "convene-dev-api"
 
 [http]
-port = "9000"
+port = "8080"
 read_header_timeout_seconds = 10
 read_timeout_seconds = 30
 write_timeout_seconds = 30
@@ -20,7 +20,7 @@ max_age_seconds = 3600
 
 [database]
 enabled = true
-url = "postgres://postgres:postgres@localhost:5432/slipstream"
+url = "postgres://postgres:postgres@localhost:5432/convene"
 pool_max_conns = 10
 pool_min_conns = 2
 pool_max_idle_seconds = 300
