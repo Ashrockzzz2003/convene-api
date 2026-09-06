@@ -6,12 +6,12 @@ package api
 import (
 	"net/http"
 
+	authctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/auth"
+	devutilctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/devutil"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/datarepo"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/auth"
-	authhttp "github.com/IAmRiteshKoushik/convene-platform/internal/service/auth/http"
-	"github.com/IAmRiteshKoushik/convene-platform/internal/service/status"
-	statushttp "github.com/IAmRiteshKoushik/convene-platform/internal/service/status/http"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/devutil"
 )
 
 // createRouteTree constructs the list of enabled API routes and their handlers.
@@ -21,17 +21,23 @@ func createRouteTree(ds *datarepo.DataStore, log *logger.Logger) []RouteEntry {
 			Name: "auth",
 			Path: "/auth",
 			Register: func() http.Handler {
-				svc := auth.NewService(ds, log)
-				return authhttp.Router(svc, log)
+				srv := auth.NewService(ds, log)
+				ctrl := authctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
 			},
 			Status: RouteState("ENABLED"),
 		},
 		{
-			Name: "status",
-			Path: "/status",
+			Name: "devutil",
+			Path: "/devutil",
 			Register: func() http.Handler {
-				svc := status.NewService(ds, log)
-				return statushttp.Router(svc, log)
+				srv := devutil.NewService(ds, log)
+				ctrl := devutilctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
 			},
 			Status: RouteState("ENABLED"),
 		},

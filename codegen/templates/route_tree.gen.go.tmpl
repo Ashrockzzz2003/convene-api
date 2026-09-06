@@ -10,7 +10,7 @@ import(
   "github.com/IAmRiteshKoushik/convene-platform/internal/logger"
   {{- range .Routes }}
   "github.com/IAmRiteshKoushik/convene-platform/internal/service/{{ .Name }}"
-  {{ .Name }}http "github.com/IAmRiteshKoushik/convene-platform/internal/service/{{ .Name }}/http"
+  {{ .Name }}ctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/{{ .Name }}"
   {{- end}}
 )
 
@@ -22,8 +22,11 @@ func createRouteTree(ds *datarepo.DataStore, log *logger.Logger) []RouteEntry {
       Name: "{{ .Name }}",
       Path: "{{ .Path }}",
       Register: func() http.Handler {
-          svc := {{ .Name }}.NewService(ds, log)
-          return {{ .Name }}http.Router(svc, log)
+          srv := {{ .Name }}.NewService(ds, log)
+          ctrl := {{ .Name }}ctrl.NewController(log, srv)
+          ctrl.ConfigRouter()
+
+          return ctrl.Router.Handler(log)
         },
       Status: RouteState("{{ .Status }}"),
     },
