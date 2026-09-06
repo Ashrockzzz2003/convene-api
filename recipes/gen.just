@@ -1,9 +1,9 @@
 # Generate route tree from config
 [group("codegen")]
-route:
+routegen:
   @go run ./codegen/routegen
 
 # Generate custom error kinds from config
 [group("codegen")]
-error:
+errorgen:
   @go run ./codegen/errorgen
