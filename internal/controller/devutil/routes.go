@@ -14,7 +14,7 @@ func (c *Controller) ConfigRouter() {
 		},
 		Routes: []router.CommonRouter{
 			{
-				Endpoint: "db-health",
+				Endpoint: "/db-health",
 				Method:   http.MethodGet,
 				Handler:  c.CheckDbStatus,
 			},
