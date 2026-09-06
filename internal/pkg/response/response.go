@@ -19,11 +19,11 @@ type Response struct {
 
 func NewResponse(
 	logger *logger.Logger,
-	sessionToken sessionutils.SessionToken,
+	// sessionToken sessionutils.SessionToken,
 ) *Response {
 	return &Response{
-		Logger:       logger,
-		SessionToken: sessionToken,
+		Logger: logger,
+		// SessionToken: sessionToken,
 	}
 }
 
