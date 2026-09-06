@@ -6,14 +6,14 @@ import (
 	"strings"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/literals"
-	"github.com/google/uuid"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/idutils"
 )
 
 // Generates a new trace-id without the hyphens. A 32-character trace-id is
 // better compliant and optimized for storage across monitoring and
 // observability tools
 func NewTraceID() string {
-	uid := uuid.New().String()
+	uid := idutils.NewUUID().String()
 	return strings.ReplaceAll(uid, "-", "")
 }
 

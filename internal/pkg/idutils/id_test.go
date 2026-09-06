@@ -1,4 +1,4 @@
-package uuidutils
+package idutils
 
 import "testing"
 
