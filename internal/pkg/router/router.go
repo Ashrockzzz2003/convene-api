@@ -25,7 +25,7 @@ type CommonRouter struct {
 func (s *ServiceRouter) Handler(log *logger.Logger) http.Handler {
 	mux := chi.NewRouter()
 
-	mux.Route("", func(r chi.Router) {
+	mux.Route("/", func(r chi.Router) {
 		// Setup health endpoint
 		health := &healthService{
 			check: s.HealthChecks,
