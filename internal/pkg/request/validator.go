@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/literals"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/response"
@@ -20,14 +21,14 @@ func Validate[T Validatable](w http.ResponseWriter, r *http.Request, ctx context
 
 	if err := render.DecodeJSON(r.Body, &req); err != nil {
 		log.Error(ctx, fmt.Sprintf("validateRequest(DecodeJSON) errored"), logger.Err(err))
-		// appErr := custerr.ReqMarshalError.Unwrap()
+		appErr := custerr.ReqBodyReadError.SetCustAppError(custerr.SetErr(err))
 		resp.HTTPFail(r, w, literals.FailedToDecodeReq, appErr)
 		return nil, appErr
 	}
 
 	if err := req.Validate(); err != nil {
 		log.Error(ctx, fmt.Sprintf("validateRequest(Validate) errored"), logger.Err(err))
-		// appErr := custerr.In
+		appErr := custerr.InvalidReqError.SetCustAppError(custerr.SetErr(err))
 		resp.HTTPFail(r, w, literals.FailedToValidateReq, appErr)
 		return nil, appErr
 	}
