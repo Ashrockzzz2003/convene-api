@@ -33,6 +33,10 @@ codes:
     app_error_name: EmptyReqError
     kind: invalid_request
 
+  - name: invalid_req
+    app_error_name: InvalidReqError
+    kind: invalid_request
+
   - name: encrypt_body
     app_error_name: EncryptBodyError
     kind: internal
