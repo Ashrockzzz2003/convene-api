@@ -12,7 +12,7 @@ func (c *Controller) ConfigRouter() {
 	routes := &router.ServiceRouter{
 		Middlewares: chi.Middlewares{
 			// middlewares applicable to all endpoints
-			middleware.RecoverHandler(c.log),
+			middleware.RecoverHandler(c.log, c.resp),
 			middleware.TraceHandler(c.log),
 			middleware.LoggerHandler(c.log),
 			middleware.ContentTypeValidator(c.log, c.resp, "application/json"),
