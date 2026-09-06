@@ -10,12 +10,14 @@ const (
 	Location  = contextKey("Location")
 	Longitude = contextKey("Longitude")
 	Latitude  = contextKey("Latitude")
+	PublicKey = contextKey("Public-Key")
 
 	// Need to keep these as strings as they would be used as HTTP headers
 	ContextKeyRequestID    = "x-request-id"
-	ContextKeyTraceID      = "x-trace-id"
-	ContextKeySpanID       = "x-span-id"
-	ContextKeyParentSpanID = "x-parent-span-id"
+	ContextKeyTraceID      = "x-b3-traceid"
+	ContextKeySpanID       = "x-b3-spanid"
+	ContextKeyParentSpanID = "x-b3-parentspanid"
+	ContextKeyTraceParent  = "traceparent"
 )
 
 // content type literals
