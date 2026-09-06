@@ -1,4 +1,4 @@
-package statusrepo
+package devutil
 
 import "context"
 

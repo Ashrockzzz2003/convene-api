@@ -4,14 +4,14 @@
 package datarepo
 
 import (
-	statusrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/status"
-	userrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/user"
+	devutil "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/devutil"
+	user "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/user"
 )
 
-func (s *DataStore) GetStatusRepo() statusrepo.DataRepo {
-	return statusrepo.NewRepo(s.db, s.kv, s.log)
+func (s *DataStore) GetStatusRepo() devutil.DataRepo {
+	return devutil.NewRepo(s.db, s.kv, s.log)
 }
 
-func (s *DataStore) GetUserRepo() userrepo.DataRepo {
-	return userrepo.NewRepo(s.db, s.kv, s.log)
+func (s *DataStore) GetUserRepo() user.DataRepo {
+	return user.NewRepo(s.db, s.kv, s.log)
 }

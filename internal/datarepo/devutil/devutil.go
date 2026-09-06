@@ -1,4 +1,4 @@
-package statusrepo
+package devutil
 
 import (
 	"context"
@@ -22,7 +22,7 @@ func NewRepo(db *db.Client, kv *kv.Client, log *logger.Logger) DataRepo {
 	return &repoImpl{
 		db:  db,
 		kv:  kv,
-		log: log.Named(literals.RepoStatus),
+		log: log.Named(literals.RepoDevutil),
 	}
 }
 
@@ -34,10 +34,9 @@ func (r *repoImpl) PingDb(ctx context.Context) (bool, error) {
 
 	_, err := q.PingDatabase(repoCtx, r.db.Pg)
 	if err != nil {
-		r.log.Error(ctx, "failed to ping db", logger.Err(err))
+		r.log.Error(ctx, "PingDatabase(pg) failed", logger.Err(err))
 		return false, err
 	}
-	r.log.Info(ctx, "pinged db successfully")
 	return true, nil
 }
 
@@ -49,9 +48,8 @@ func (r *repoImpl) PingKv(ctx context.Context) (bool, error) {
 
 	_, err := q.PingKv(repoCtx, r.kv.Redis)
 	if err != nil {
-		r.log.Error(ctx, "failed to ping kv", logger.Err(err))
+		r.log.Error(ctx, "PingKv(redis) failed", logger.Err(err))
 		return false, err
 	}
-	r.log.Info(ctx, "pinged kv successfully")
 	return true, nil
 }
