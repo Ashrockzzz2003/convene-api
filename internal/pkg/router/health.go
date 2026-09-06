@@ -20,7 +20,10 @@ const (
 )
 
 const defaultHealthResp = `{
-	"status": "%s"
+	"data": {
+		"status": "%s"
+	},
+	"error": null
 }`
 
 type healthService struct {
