@@ -26,6 +26,9 @@ func (s *ServiceRouter) Handler(log *logger.Logger) http.Handler {
 	mux := chi.NewRouter()
 
 	mux.Route("/", func(r chi.Router) {
+		// Apply service-wide middlewares
+		r.Use(s.Middlewares...)
+
 		// Setup health endpoint
 		health := &healthService{
 			check: s.HealthChecks,
