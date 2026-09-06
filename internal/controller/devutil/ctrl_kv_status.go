@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/response"
 )
 
 func (c *Controller) CheckKvStatus(w http.ResponseWriter, r *http.Request) {
@@ -19,5 +20,7 @@ func (c *Controller) CheckKvStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	c.resp.HTTPSuccess(r, w, http.StatusOK, nil)
+	c.resp.HTTPSuccess(r, w, http.StatusOK, response.H{
+		"status": "ok",
+	})
 }
