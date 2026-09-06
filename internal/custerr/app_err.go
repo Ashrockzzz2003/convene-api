@@ -44,8 +44,8 @@ func (e AppError) Error() string {
 	}
 }
 
-func (e AppError) Unwrap() error {
-	return e.Err
+func (e AppError) GetMessage() string {
+	return e.Message
 }
 
 func (e AppError) GetTitle() string {
