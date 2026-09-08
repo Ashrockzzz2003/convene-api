@@ -1,0 +1,41 @@
+# Repository guide
+
+This guide applies across the repository. Before editing under `docs/`, read `docs/AGENTS.md`. More specific `AGENTS.md` files override this one.
+
+The normal local API flow is:
+
+```sh
+just podup
+just migup
+just api dev
+```
+
+## Code and generated files
+
+Application entry points live in `cmd/`. Most application code lives in `internal/`. Configuration lives in `config/`.
+
+Do not edit generated files by hand. This includes:
+
+- `internal/api/routeTree.gen.go`
+- `internal/custerr/*.gen.go`
+- `internal/infra/db/gen/*.go`
+
+Regenerate them with the owning command:
+
+```sh
+just routegen
+just errorgen
+sqlc generate
+```
+
+## Database work
+
+Edit `db/pgschema/` first. Generate migrations with:
+
+```sh
+just newmig describe_the_change
+```
+
+Read generated SQL in `db/migrations/` before applying it. `just migup` and `just migdown` change database state. Do not run them just to check recipe syntax. Use `just migstat` or `just --dry-run <recipe>` for inspection.
+
+Run `sqlc generate` after changing queries or query result shapes.
