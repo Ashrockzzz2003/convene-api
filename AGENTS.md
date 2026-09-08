@@ -4,6 +4,9 @@ This guide applies across the repository. Before editing under `docs/`, read `do
 
 ## Do's and Don'ts
 
+- The `./.agents/` directory is yours. If you would like to dump docs, context notes etc, then 
+they should all belong there and not in the `docs/` directory. The `docs/` is for humans not 
+agents, you can READ it's contents if you need context but you cannot WRITE to it!
 - Do not make any massive changes. No single diff or pull request should be more than 500 lines.
 - Do not make commits by yourself unless explicitly told to do so.
 
