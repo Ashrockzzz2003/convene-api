@@ -2,7 +2,12 @@
 
 This guide applies across the repository. Before editing under `docs/`, read `docs/AGENTS.md`. More specific `AGENTS.md` files override this one.
 
-The normal local API flow is:
+## Do's and Don'ts
+
+- Do not make any massive changes. No single diff or pull request should be more than 500 lines.
+- Do not make commits by yourself unless explicitly told to do so.
+
+## API Flow
 
 ```sh
 just podup
