@@ -6,6 +6,9 @@ info:
 http:
   method: GET
   url: "{{baseUrl}}:{{port}}{{prefix}}/devutil/health"
+  body:
+    type: json
+    data: ""
   auth: inherit
 
 settings:
@@ -13,3 +16,36 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+examples:
+  - name: "200"
+    request:
+      url: "{{baseUrl}}:{{port}}{{prefix}}/devutil/health"
+      method: GET
+      body:
+        type: json
+        data: ""
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: content-security-policy
+          value: default-src 'self'
+        - name: content-type
+          value: application/json
+        - name: strict-transport-security
+          value: max-age=31536000; includeSubDomains
+        - name: date
+          value: Mon, 14 Sep 2026 16:20:08 GMT
+        - name: content-length
+          value: "50"
+      body:
+        type: json
+        data: |-
+          {
+            "data": {
+              "status": "ok"
+            },
+            "error": null
+          }

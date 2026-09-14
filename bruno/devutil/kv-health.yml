@@ -13,3 +13,33 @@ settings:
   timeout: 0
   followRedirects: true
   maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+examples:
+  - name: "200"
+    request:
+      url: "{{baseUrl}}:{{port}}{{prefix}}/devutil/kv-health"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: content-security-policy
+          value: default-src 'self'
+        - name: content-type
+          value: application/json
+        - name: strict-transport-security
+          value: max-age=31536000; includeSubDomains
+        - name: date
+          value: Mon, 14 Sep 2026 16:18:14 GMT
+        - name: content-length
+          value: "54"
+      body:
+        type: json
+        data: |-
+          {
+            "data": {
+              "status": "postgres is alive!"
+            },
+            "error": null
+          }
