@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}:{{port}}{{prefix}}/devutil/db-health"
+  url: "{{baseUrl}}{{prefix}}/devutil/db-health"
   auth: inherit
 
 settings:
@@ -16,9 +16,9 @@ settings:
   forwardAuthorizationHeader: true
 
 examples:
-  - name: "200"
+  - name: devutil-db-200
     request:
-      url: "{{baseUrl}}:{{port}}{{prefix}}/devutil/db-health"
+      url: "{{baseUrl}}{{prefix}}/devutil/db-health"
       method: GET
     response:
       status: 200

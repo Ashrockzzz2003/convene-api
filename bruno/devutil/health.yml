@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}:{{port}}{{prefix}}/devutil/health"
+  url: "{{baseUrl}}{{prefix}}/devutil/health"
   body:
     type: json
     data: ""
@@ -19,9 +19,9 @@ settings:
   forwardAuthorizationHeader: true
 
 examples:
-  - name: "200"
+  - name: devutil-health-200
     request:
-      url: "{{baseUrl}}:{{port}}{{prefix}}/devutil/health"
+      url: "{{baseUrl}}{{prefix}}/devutil/health"
       method: GET
       body:
         type: json
@@ -37,7 +37,7 @@ examples:
         - name: strict-transport-security
           value: max-age=31536000; includeSubDomains
         - name: date
-          value: Mon, 14 Sep 2026 16:20:08 GMT
+          value: Mon, 14 Sep 2026 16:28:40 GMT
         - name: content-length
           value: "50"
       body:
