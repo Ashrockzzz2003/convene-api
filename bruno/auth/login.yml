@@ -4,7 +4,7 @@ info:
   seq: 2
 
 http:
-  method: GET
+  method: POST
   url: "{{baseUrl}}{{prefix}}/auth/login"
   auth: inherit
 
@@ -19,7 +19,7 @@ examples:
   - name: login-200
     request:
       url: "{{baseUrl}}{{prefix}}/auth/login"
-      method: GET
+      method: POST
       body:
         type: json
         data: |-
@@ -35,7 +35,7 @@ examples:
         data: |-
           {
             "data": {
-              "message": "Login successful"
+              "message": "Login successful",
             },
             "error": null
           }
