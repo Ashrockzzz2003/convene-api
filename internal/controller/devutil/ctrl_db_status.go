@@ -21,6 +21,6 @@ func (c *Controller) CheckDbStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	c.resp.HTTPSuccess(r, w, http.StatusOK, response.H{
-		"status": "redis is alive!",
+		"status": "postgres is alive!",
 	})
 }
