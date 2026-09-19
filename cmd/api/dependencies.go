@@ -32,6 +32,7 @@ func initDependencies(ctx context.Context, log *logger.Logger) (ApiDependencies,
 	appInfra, err := infra.New(log).
 		WithDB(cfg.DB).
 		WithKV(cfg.KV).
+		WithAMQP(cfg.AMQP).
 		Build()
 	if err != nil {
 		return dep, fmt.Errorf("infra init failed: %w", err)
