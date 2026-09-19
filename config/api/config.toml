@@ -41,6 +41,16 @@ publisher_workers = 2
 publisher_queue_capacity = 256
 shutdown_drain_timeout_seconds = 5
 
+[rustfs]
+enabled = true
+endpoint = "http://localhost:9000"
+access_key_id = "rustfsadmin"
+secret_access_key = "rustfsadmin"
+region = "us-east-1"
+bucket = "convene-devutil"
+presign_expiry_seconds = 300
+request_timeout_seconds = 5
+
 [routes]
 prefix="/api/v1"
 
