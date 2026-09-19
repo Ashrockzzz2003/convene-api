@@ -8,38 +8,19 @@ import (
 )
 
 const (
-	ChallengeIdentifierMagicLink = "magic_link"
+	ChallengeIdentifierMagicLink = "email_challenge.magic_link"
+	ChallengeIdentifierOtp       = "email_challenge.otp"
 	ChallengePurposeVerification = "email_verification"
+	SessionAudienceMobile        = "mobile"
+	SessionAudienceWeb           = "web"
 )
-
-type Registration struct {
-	UserID          uuid.UUID
-	IdentityID      uuid.UUID
-	Name            string
-	Email           string
-	NormalizedEmail string
-	PasswordHash    string
-	Challenge       VerificationChallenge
-}
-
-type VerificationChallenge struct {
-	ID         uuid.UUID
-	Identifier string
-	Purpose    string
-	Value      string
-	ExpiresAt  time.Time
-}
-
-type ResendResult struct {
-	UserID          uuid.UUID
-	Email           string
-	NormalizedEmail string
-	Eligible        bool
-}
 
 type DataRepo interface {
 	Register(ctx context.Context, registration Registration) error
 	GetResendEligibility(ctx context.Context, normalizedEmail string) (ResendResult, error)
 	ReplaceEmailVerificationChallenge(ctx context.Context, userID uuid.UUID, normalizedEmail string, challenge VerificationChallenge, replacedAt time.Time) error
 	ConsumeEmailVerification(ctx context.Context, challenge VerificationChallenge, consumedAt time.Time) (uuid.UUID, error)
+	GetPasswordLoginCandidate(ctx context.Context, normalizedEmail string) (PasswordLoginCandidate, error)
+	CreateInitialSession(ctx context.Context, session InitialSession, issuedAt time.Time) error
+	GetActiveSessionByTokenHash(ctx context.Context, tokenHash string, now time.Time) (ActiveSession, error)
 }
