@@ -50,7 +50,6 @@ func New(appId, env, level string, file bool) (*Logger, error) {
 			log: zap.Must(cfg.Build(
 				zap.AddCaller(),
 				zap.AddCallerSkip(1),
-				zap.AddStacktrace(zapcore.InvalidLevel),
 				zap.Fields(zap.String("app_id", appId)),
 			)),
 			level: atomicLevel,
@@ -64,13 +63,12 @@ func New(appId, env, level string, file bool) (*Logger, error) {
 		OutputPaths:      outputPaths,
 		ErrorOutputPaths: errOutputPaths,
 		EncoderConfig: zapcore.EncoderConfig{
-			TimeKey:       "timestamp",
-			LevelKey:      "level",
-			NameKey:       "logger",
-			MessageKey:    "message",
-			StacktraceKey: "stacktrace",
-			EncodeLevel:   zapcore.LowercaseLevelEncoder,
-			EncodeTime:    zapcore.RFC3339TimeEncoder,
+			TimeKey:     "timestamp",
+			LevelKey:    "level",
+			NameKey:     "logger",
+			MessageKey:  "message",
+			EncodeLevel: zapcore.LowercaseLevelEncoder,
+			EncodeTime:  zapcore.RFC3339TimeEncoder,
 		},
 	}
 
