@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/db"
 	dbqueries "github.com/IAmRiteshKoushik/convene-platform/internal/infra/db/gen"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/kv"
 	kvqueries "github.com/IAmRiteshKoushik/convene-platform/internal/infra/kv/queries"
@@ -13,16 +12,16 @@ import (
 )
 
 type repoImpl struct {
-	db  *db.Client
-	kv  *kv.Client
-	log *logger.Logger
+	dbtx dbqueries.DBTX
+	kv   *kv.Client
+	log  *logger.Logger
 }
 
-func NewRepo(db *db.Client, kv *kv.Client, log *logger.Logger) DataRepo {
+func NewRepo(dbtx dbqueries.DBTX, kv *kv.Client, log *logger.Logger) DataRepo {
 	return &repoImpl{
-		db:  db,
-		kv:  kv,
-		log: log.Named(literals.RepoDevutil),
+		dbtx: dbtx,
+		kv:   kv,
+		log:  log.Named(literals.RepoDevutil),
 	}
 }
 
@@ -32,7 +31,7 @@ func (r *repoImpl) PingDb(ctx context.Context) (bool, error) {
 	repoCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	_, err := q.PingDatabase(repoCtx, r.db.Pg)
+	_, err := q.PingDatabase(repoCtx, r.dbtx)
 	if err != nil {
 		r.log.Error(ctx, "PingDatabase(pg) failed", logger.Err(err))
 		return false, err

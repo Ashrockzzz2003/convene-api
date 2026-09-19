@@ -1,8 +1,8 @@
 package infra
 
 import (
-	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/db"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/kv"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Resource represents an infrastructure component with a managed lifecycle.
@@ -17,7 +17,7 @@ type Infra struct {
 	// resources trakcs infrastructure components that require orderly shutdown.
 	resources []Resource
 
-	DB *db.Client
+	DB *pgxpool.Pool
 	KV *kv.Client
 
 	// Stream  cdc.Config
@@ -28,6 +28,12 @@ type Infra struct {
 // setCleanup registers a resource to participate in application shutdown.
 func (i *Infra) setCleanup(r Resource) {
 	i.resources = append(i.resources, r)
+}
+
+type resourceFunc func() error
+
+func (f resourceFunc) Shutdown() error {
+	return f()
 }
 
 // Shutdown gracefully shuts down all registered resources in reverse order.

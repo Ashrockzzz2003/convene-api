@@ -10,11 +10,11 @@ import (
 )
 
 func (s *DataStore) GetStatusRepo() devutil.DataRepo {
-	return devutil.NewRepo(s.db, s.kv, s.log)
+	return devutil.NewRepo(s.dbtx(), s.kv, s.log)
 }
 
 func (s *DataStore) GetUserRepo() user.DataRepo {
-	return user.NewRepo(s.db, s.kv, s.log)
+	return user.NewRepo(s.dbtx(), s.kv, s.log)
 }
 
 func (s *DataStore) GetAuthRepo() auth.DataRepo {

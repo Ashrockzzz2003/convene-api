@@ -22,14 +22,17 @@ func (b *builder) WithDB(cfg db.Config) *builder {
 		return b
 	}
 
-	client, err := db.New(context.Background(), cfg, b.log)
+	pool, err := db.New(context.Background(), cfg, b.log)
 	if err != nil {
 		b.err = fmt.Errorf("db error: %w", err)
 		return b
 	}
 
-	b.infra.DB = client
-	b.infra.setCleanup(client)
+	b.infra.DB = pool
+	b.infra.setCleanup(resourceFunc(func() error {
+		pool.Close()
+		return nil
+	}))
 
 	return b
 }
