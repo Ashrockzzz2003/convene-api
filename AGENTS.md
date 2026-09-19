@@ -48,3 +48,9 @@ just newmig describe_the_change
 Read generated SQL in `db/migrations/` before applying it. `just migup` and `just migdown` change database state. Do not run them just to check recipe syntax. Use `just migstat` or `just --dry-run <recipe>` for inspection.
 
 Run `sqlc generate` after changing queries or query result shapes.
+
+Format handwritten SQL queries consistently:
+
+- List `SELECT` expressions one per line. Do not use `*` in application queries.
+- Put `JOIN` conditions on an indented `ON` line.
+- Put each `SET` assignment on its own line.

@@ -4,11 +4,13 @@ CREATE TABLE "user" (
   "email" TEXT NOT NULL,
   "email_verified" boolean DEFAULT false NOT NULL,
   "avatar_url" TEXT,
+  "state" TEXT NOT NULL DEFAULT 'active',
+  "suspended_at" TIMESTAMP,
+  "suspension_reason" TEXT,
+  "suspended_by" UUID,
   "created_at" TIMESTAMP DEFAULT now() NOT NULL,
   "updated_at" TIMESTAMP DEFAULT now() NOT NULL,
-  "banned" boolean DEFAULT false,
-  "ban_reason" TEXT,
-  "ban_expires" TIMESTAMP
+  FOREIGN KEY ("suspended_by") REFERENCES "user"("id") ON DELETE SET NULL
 );
 
 -- !Move to Redis if plugged-in
@@ -50,27 +52,22 @@ CREATE TABLE "session" (
 CREATE INDEX IF NOT EXISTS "session__user_id__idx" ON "session" ("user_id");
 CREATE INDEX IF NOT EXISTS "session__parent_session_id__idx" ON "session" ("parent_session_id");
 
--- Possible values for auth_identity.provider_id
--- =============================================
--- 'credential'        -> Email + password
--- 'google'            -> Google OAuth
--- 'github'            -> GitHub OAuth
 CREATE TABLE "auth_identity" (
-	"id" UUID NOT NULL PRIMARY KEY,
-	"user_id" UUID NOT NULL,
-	"issuer" TEXT NOT NULL,
-	"account_id" TEXT NOT NULL,
-	"provider_id" TEXT NOT NULL,
+	"id" UUID PRIMARY KEY NOT NULL,
+	"user_id" UUID NOT NULL UNIQUE,
+	"issuer" TEXT,
+	"account_id" TEXT,
+	"provider_id" TEXT,
 	"access_token" TEXT,
 	"refresh_token" TEXT,
 	"access_token_expires_at" TIMESTAMPTZ,
 	"refresh_token_expires_at" TIMESTAMPTZ,
 	"scope" TEXT,
 	"id_token" TEXT,
-	"password" TEXT,
-	"created_at" TIMESTAMPTZ NOT NULL,
-	"updated_at" TIMESTAMPTZ NOT NULL,
+	"email_normalized" TEXT UNIQUE,
+	"password_hash" TEXT,
+	"created_at" TIMESTAMP NOT NULL DEFAULT now(),
+	"updated_at" TIMESTAMP NOT NULL DEFAULT now(),
 
-	FOREIGN KEY ("user_id") REFERENCES "user" ("id") ON DELETE NO ACTION
+	FOREIGN KEY ("user_id") REFERENCES "user" ("id") ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS "auth_identity__user_id__idx" ON "auth_identity" ("user_id");
