@@ -6,10 +6,11 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/datarepo"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
+	mw "github.com/IAmRiteshKoushik/convene-platform/internal/middleware"
 	"github.com/go-chi/chi/v5"
 )
 
-func BootstrapApi(rc *RouteConfig, i *infra.Infra, log *logger.Logger) http.Handler {
+func BootstrapApi(rc *RouteConfig, cors mw.CORSConfig, i *infra.Infra, log *logger.Logger) http.Handler {
 	ds := datarepo.NewStore(i, log)
 	routes := createRouteTree(ds, log)
 	root := chi.NewRouter()
@@ -27,5 +28,5 @@ func BootstrapApi(rc *RouteConfig, i *infra.Infra, log *logger.Logger) http.Hand
 		}
 	}
 
-	return root
+	return mw.SetCORSHeaders(cors)(root)
 }
