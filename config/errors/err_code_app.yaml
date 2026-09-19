@@ -1,4 +1,4 @@
-domain: "AppErrors"
+domain: "GenericAppErrors"
 
 codes:
   - name: json_marshal
