@@ -9,6 +9,9 @@ import (
 type Service interface {
 	Stop() error
 
+	Register(ctx context.Context, req *models.RegisterRequest) (models.RegisterResponse, error)
+	ResendEmailVerification(ctx context.Context, req *models.ResendEmailVerificationRequest) (models.ResendEmailVerificationResponse, error)
+	VerifyEmail(ctx context.Context, req *models.VerifyEmailRequest) (models.VerifyEmailResponse, error)
 	LoginWithEmailPassword(ctx context.Context, req *models.LoginRequest) (models.LoginResponse, error)
 	Logout(ctx context.Context, req *models.LogoutRequest) (models.LogoutResponse, error)
 }
