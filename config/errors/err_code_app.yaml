@@ -37,6 +37,10 @@ codes:
     app_error_name: InvalidReqError
     kind: invalid_request
 
+  - name: invalid_credentials
+    app_error_name: InvalidCredentialsError
+    kind: auth_failed
+
   - name: encrypt_body
     app_error_name: EncryptBodyError
     kind: internal

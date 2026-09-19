@@ -17,6 +17,7 @@ allowed_methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 allowed_headers = ["Authorization", "Content-Type"]
 expose_headers = ["Content-Length"]
 max_age_seconds = 3600
+allow_credentials = true
 
 [database]
 enabled = true
