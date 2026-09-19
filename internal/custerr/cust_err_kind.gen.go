@@ -39,7 +39,7 @@ var errKindToStatus = map[ErrorKind]int{
 	ERR_KIND_NOT_ACTIVE:          http.StatusUnprocessableEntity,
 	ERR_KIND_UNAUTHORIZED:        http.StatusUnauthorized,
 	ERR_KIND_FORBIDDEN:           http.StatusForbidden,
-	ERR_KIND_AUTH_FAILED:         http.StatusBadRequest,
+	ERR_KIND_AUTH_FAILED:         http.StatusUnauthorized,
 	ERR_KIND_SERVICE_UNAVAILABLE: http.StatusServiceUnavailable,
 	ERR_KIND_TIMEOUT:             http.StatusGatewayTimeout,
 }
