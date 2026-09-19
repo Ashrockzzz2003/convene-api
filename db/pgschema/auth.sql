@@ -4,6 +4,7 @@ CREATE TABLE "user" (
   "email" TEXT NOT NULL,
   "email_verified" boolean DEFAULT false NOT NULL,
   "avatar_url" TEXT,
+  "is_platform_administrator" BOOLEAN NOT NULL DEFAULT false,
   "state" TEXT NOT NULL DEFAULT 'active',
   "suspended_at" TIMESTAMP,
   "suspension_reason" TEXT,

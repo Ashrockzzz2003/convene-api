@@ -58,7 +58,7 @@ func (q *Queries) CreateEmailPasswordIdentity(ctx context.Context, db DBTX, arg 
 const createUserAccount = `-- name: CreateUserAccount :one
 INSERT INTO "user" (id, name, email)
 VALUES ($1, $2, $3)
-RETURNING id, name, email, email_verified, avatar_url, state, suspended_at, suspension_reason, suspended_by, created_at, updated_at
+RETURNING id, name, email, email_verified, avatar_url, is_platform_administrator, state, suspended_at, suspension_reason, suspended_by, created_at, updated_at
 `
 
 type CreateUserAccountParams struct {
@@ -76,6 +76,7 @@ func (q *Queries) CreateUserAccount(ctx context.Context, db DBTX, arg *CreateUse
 		&i.Email,
 		&i.EmailVerified,
 		&i.AvatarUrl,
+		&i.IsPlatformAdministrator,
 		&i.State,
 		&i.SuspendedAt,
 		&i.SuspensionReason,
