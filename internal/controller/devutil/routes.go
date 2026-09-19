@@ -18,6 +18,11 @@ func (c *Controller) ConfigRouter() {
 		},
 		Routes: []router.CommonRouter{
 			{
+				Endpoint: "/amqp-health",
+				Method:   http.MethodGet,
+				Handler:  c.CheckAMQPQueueStatus,
+			},
+			{
 				Endpoint: "/db-health",
 				Method:   http.MethodGet,
 				Handler:  c.CheckDbStatus,
@@ -26,6 +31,11 @@ func (c *Controller) ConfigRouter() {
 				Endpoint: "/kv-health",
 				Method:   http.MethodGet,
 				Handler:  c.CheckKvStatus,
+			},
+			{
+				Endpoint: "/amqp-notif",
+				Method:   http.MethodPost,
+				Handler:  c.AddNotification,
 			},
 		},
 	}
