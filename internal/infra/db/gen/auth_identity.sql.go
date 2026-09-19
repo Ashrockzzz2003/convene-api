@@ -56,24 +56,24 @@ func (q *Queries) CreateEmailPasswordIdentity(ctx context.Context, db DBTX, arg 
 }
 
 const createUserAccount = `-- name: CreateUserAccount :one
-INSERT INTO "user" (id, name, email)
+INSERT INTO "user" (id, name, email_normalized)
 VALUES ($1, $2, $3)
-RETURNING id, name, email, email_verified, avatar_url, is_platform_administrator, state, suspended_at, suspension_reason, suspended_by, created_at, updated_at
+RETURNING id, name, email_normalized, email_verified, avatar_url, is_platform_administrator, state, suspended_at, suspension_reason, suspended_by, created_at, updated_at
 `
 
 type CreateUserAccountParams struct {
-	ID    uuid.UUID `db:"id" json:"id"`
-	Name  string    `db:"name" json:"name"`
-	Email string    `db:"email" json:"email"`
+	ID              uuid.UUID `db:"id" json:"id"`
+	Name            string    `db:"name" json:"name"`
+	EmailNormalized string    `db:"email_normalized" json:"email_normalized"`
 }
 
 func (q *Queries) CreateUserAccount(ctx context.Context, db DBTX, arg *CreateUserAccountParams) (*User, error) {
-	row := db.QueryRow(ctx, createUserAccount, arg.ID, arg.Name, arg.Email)
+	row := db.QueryRow(ctx, createUserAccount, arg.ID, arg.Name, arg.EmailNormalized)
 	var i User
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.Email,
+		&i.EmailNormalized,
 		&i.EmailVerified,
 		&i.AvatarUrl,
 		&i.IsPlatformAdministrator,
@@ -87,11 +87,10 @@ func (q *Queries) CreateUserAccount(ctx context.Context, db DBTX, arg *CreateUse
 	return &i, err
 }
 
-const getUserForEmailVerificationResendByNormalizedEmail = `-- name: GetUserForEmailVerificationResendByNormalizedEmail :one
+const getUserForEmailVerificationResend = `-- name: GetUserForEmailVerificationResend :one
 SELECT
   ai.user_id,
   ai.email_normalized,
-  u.email,
   u.email_verified,
   u.state
 FROM auth_identity AS ai
@@ -101,28 +100,26 @@ WHERE ai.email_normalized = $1
 FOR UPDATE OF u
 `
 
-type GetUserForEmailVerificationResendByNormalizedEmailRow struct {
+type GetUserForEmailVerificationResendRow struct {
 	UserID          uuid.UUID   `db:"user_id" json:"user_id"`
 	EmailNormalized pgtype.Text `db:"email_normalized" json:"email_normalized"`
-	Email           string      `db:"email" json:"email"`
 	EmailVerified   bool        `db:"email_verified" json:"email_verified"`
 	State           string      `db:"state" json:"state"`
 }
 
-func (q *Queries) GetUserForEmailVerificationResendByNormalizedEmail(ctx context.Context, db DBTX, emailNormalized pgtype.Text) (*GetUserForEmailVerificationResendByNormalizedEmailRow, error) {
-	row := db.QueryRow(ctx, getUserForEmailVerificationResendByNormalizedEmail, emailNormalized)
-	var i GetUserForEmailVerificationResendByNormalizedEmailRow
+func (q *Queries) GetUserForEmailVerificationResend(ctx context.Context, db DBTX, emailNormalized pgtype.Text) (*GetUserForEmailVerificationResendRow, error) {
+	row := db.QueryRow(ctx, getUserForEmailVerificationResend, emailNormalized)
+	var i GetUserForEmailVerificationResendRow
 	err := row.Scan(
 		&i.UserID,
 		&i.EmailNormalized,
-		&i.Email,
 		&i.EmailVerified,
 		&i.State,
 	)
 	return &i, err
 }
 
-const getUserForPasswordLoginByNormalizedEmail = `-- name: GetUserForPasswordLoginByNormalizedEmail :one
+const getUserForPasswordLogin = `-- name: GetUserForPasswordLogin :one
 SELECT
   ai.id,
   ai.user_id,
@@ -131,7 +128,6 @@ SELECT
   ai.created_at,
   ai.updated_at,
   u.name,
-  u.email,
   u.email_verified,
   u.state,
   u.suspended_at
@@ -139,9 +135,10 @@ FROM auth_identity AS ai
 JOIN "user" AS u
   ON u.id = ai.user_id
 WHERE ai.email_normalized = $1
+FOR UPDATE OF u
 `
 
-type GetUserForPasswordLoginByNormalizedEmailRow struct {
+type GetUserForPasswordLoginRow struct {
 	ID              uuid.UUID        `db:"id" json:"id"`
 	UserID          uuid.UUID        `db:"user_id" json:"user_id"`
 	EmailNormalized pgtype.Text      `db:"email_normalized" json:"email_normalized"`
@@ -149,15 +146,14 @@ type GetUserForPasswordLoginByNormalizedEmailRow struct {
 	CreatedAt       pgtype.Timestamp `db:"created_at" json:"created_at"`
 	UpdatedAt       pgtype.Timestamp `db:"updated_at" json:"updated_at"`
 	Name            string           `db:"name" json:"name"`
-	Email           string           `db:"email" json:"email"`
 	EmailVerified   bool             `db:"email_verified" json:"email_verified"`
 	State           string           `db:"state" json:"state"`
 	SuspendedAt     pgtype.Timestamp `db:"suspended_at" json:"suspended_at"`
 }
 
-func (q *Queries) GetUserForPasswordLoginByNormalizedEmail(ctx context.Context, db DBTX, emailNormalized pgtype.Text) (*GetUserForPasswordLoginByNormalizedEmailRow, error) {
-	row := db.QueryRow(ctx, getUserForPasswordLoginByNormalizedEmail, emailNormalized)
-	var i GetUserForPasswordLoginByNormalizedEmailRow
+func (q *Queries) GetUserForPasswordLogin(ctx context.Context, db DBTX, emailNormalized pgtype.Text) (*GetUserForPasswordLoginRow, error) {
+	row := db.QueryRow(ctx, getUserForPasswordLogin, emailNormalized)
+	var i GetUserForPasswordLoginRow
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
@@ -166,7 +162,6 @@ func (q *Queries) GetUserForPasswordLoginByNormalizedEmail(ctx context.Context, 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Name,
-		&i.Email,
 		&i.EmailVerified,
 		&i.State,
 		&i.SuspendedAt,
