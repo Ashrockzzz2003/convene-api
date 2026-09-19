@@ -1,6 +1,7 @@
 # Repository guide
 
-This guide applies across the repository. Before editing under `docs/`, read `docs/AGENTS.md`. More specific `AGENTS.md` files override this one.
+This guide applies across the repository. Before editing under `docs/`, read 
+`docs/AGENTS.md`. More specific `AGENTS.md` files override this one.
 
 ## Do's and Don'ts
 
@@ -38,13 +39,18 @@ sqlc generate
 
 ## Database work
 
-Edit `db/pgschema/` first. Generate migrations with:
+Edit `db/pgschema/` first and get confirmation from the user before generating migrations.
+
+Generate migrations with:
 
 ```sh
 just newmig describe_the_change
 ```
 
-Read generated SQL in `db/migrations/` before applying it. `just migup` and `just migdown` change database state. Do not run them just to check recipe syntax. Use `just migstat` or `just --dry-run <recipe>` for inspection.
+Read generated SQL in `db/migrations/` and get user confirmation before applying 
+it against the database. `just migup` and `just migdown` change database state. 
+Do not run them just to check recipe syntax. Use `just migstat` or 
+`just --dry-run <recipe>` for inspection.
 
 Run `sqlc generate` after changing queries or query result shapes.
 
