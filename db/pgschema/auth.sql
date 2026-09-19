@@ -1,7 +1,7 @@
 CREATE TABLE "user" (
   "id" UUID PRIMARY KEY NOT NULL,
   "name" TEXT NOT NULL,
-  "email" TEXT NOT NULL,
+  "email_normalized" TEXT NOT NULL,
   "email_verified" boolean DEFAULT false NOT NULL,
   "avatar_url" TEXT,
   "is_platform_administrator" BOOLEAN NOT NULL DEFAULT false,
@@ -80,7 +80,6 @@ CREATE TABLE "auth_identity" (
 	"refresh_token_expires_at" TIMESTAMPTZ,
 	"scope" TEXT,
 	"id_token" TEXT,
-	"email_normalized" TEXT UNIQUE,
 	"password_hash" TEXT,
 	"created_at" TIMESTAMP NOT NULL DEFAULT now(),
 	"updated_at" TIMESTAMP NOT NULL DEFAULT now(),

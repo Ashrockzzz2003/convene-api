@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/amqp"
 	dbqueries "github.com/IAmRiteshKoushik/convene-platform/internal/infra/db/gen"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/kv"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
@@ -11,17 +12,19 @@ import (
 )
 
 type DataStore struct {
-	db  *pgxpool.Pool
-	kv  *kv.Client
-	log *logger.Logger
-	tx  dbqueries.DBTX
+	db   *pgxpool.Pool
+	kv   *kv.Client
+	amqp *amqp.Client
+	log  *logger.Logger
+	tx   dbqueries.DBTX
 }
 
 func NewStore(i *infra.Infra, log *logger.Logger) *DataStore {
 	return &DataStore{
-		db:  i.DB,
-		kv:  i.KV,
-		log: log,
+		db:   i.DB,
+		kv:   i.KV,
+		amqp: i.AMQP,
+		log:  log,
 	}
 }
 
@@ -37,10 +40,11 @@ func (d *DataStore) InTx(ctx context.Context, callback func(*DataStore) error) e
 	}()
 
 	txStore := &DataStore{
-		db:  d.db,
-		kv:  d.kv,
-		log: d.log,
-		tx:  tx,
+		db:   d.db,
+		kv:   d.kv,
+		amqp: d.amqp,
+		log:  d.log,
+		tx:   tx,
 	}
 	if err = callback(txStore); err != nil {
 		return err

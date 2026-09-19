@@ -35,7 +35,7 @@ func Serve(appID, env string) {
 	}
 	defer deps.Close()
 
-	handler := api.BootstrapApi(deps.AppConfig.Routes, deps.Infra, log)
+	handler := api.BootstrapApi(deps.AppConfig.Routes, deps.AppConfig.CORS, deps.Infra, log)
 
 	log.Info(ctx, "initializing HTTP server")
 	httpSrv := NewServer(&Options{

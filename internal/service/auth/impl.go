@@ -1,11 +1,16 @@
-package devutil
+package auth
 
 import (
-	"context"
-
 	"github.com/IAmRiteshKoushik/convene-platform/internal/datarepo"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/literals"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
+	"time"
+)
+
+const (
+	verificationChallengeLifetime = 15 * time.Minute
+	sessionIdleLifetime           = 12 * time.Hour
+	sessionAbsoluteLifetime       = 30 * 24 * time.Hour
 )
 
 type impl struct {
@@ -16,14 +21,12 @@ type impl struct {
 func NewService(store *datarepo.DataStore, log *logger.Logger) Service {
 	return &impl{
 		store: store,
-		log:   log.Named(literals.ServiceDevutil),
+		log:   log.Named(literals.ServiceAuth),
 	}
 }
 
-func (s *impl) GetDbStatus(ctx context.Context) (bool, error) {
-	return s.store.GetStatusRepo().PingDb(ctx)
-}
-
-func (s *impl) GetKvStatus(ctx context.Context) (bool, error) {
-	return s.store.GetStatusRepo().PingKv(ctx)
+// TODO: Setup graceful shutdown for the service if it is used indepdently as a
+// microservice, for now not needed.
+func (s *impl) Stop() error {
+	return nil
 }

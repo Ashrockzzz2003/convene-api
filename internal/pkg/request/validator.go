@@ -28,7 +28,10 @@ func Validate[T Validatable](w http.ResponseWriter, r *http.Request, ctx context
 
 	if err := req.Validate(); err != nil {
 		log.Error(ctx, fmt.Sprintf("validateRequest(Validate) errored"), logger.Err(err))
-		appErr := custerr.InvalidReqError.SetCustAppError(custerr.SetErr(err))
+		appErr := custerr.InvalidReqError.SetCustAppError(
+			custerr.SetErr(err),
+			custerr.SetMessage(err.Error()),
+		)
 		resp.HTTPFail(r, w, literals.FailedToValidateReq, appErr)
 		return nil, appErr
 	}

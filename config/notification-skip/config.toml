@@ -1,0 +1,4 @@
+[amqp]
+enabled = true
+url = "amqp://convene:convene@localhost:5672/"
+queue = "convene.notification-skip"

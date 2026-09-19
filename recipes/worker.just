@@ -12,3 +12,13 @@ workerhot:
 [group("worker")]
 worker: build-worker
   @./bin/worker
+
+# For building the dev-only notification sink
+[group("worker")]
+build-skipnotif:
+  @go build -o bin/notification-skip ./cmd/notification-skip
+
+# For running the dev-only notification sink
+[group("worker")]
+skipnotif env="dev": build-skipnotif
+  @APP_ID="convene-{{env}}-notification-skip" ENVIRONMENT="{{env}}" ./bin/notification-skip

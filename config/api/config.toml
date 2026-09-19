@@ -17,6 +17,7 @@ allowed_methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 allowed_headers = ["Authorization", "Content-Type"]
 expose_headers = ["Content-Length"]
 max_age_seconds = 3600
+allow_credentials = true
 
 [database]
 enabled = true
@@ -32,6 +33,23 @@ enabled = true
 url = "redis://localhost:6379"
 pool_max_conns = 50
 pool_min_idle = 10
+
+[amqp]
+enabled = true
+url = "amqp://convene:convene@localhost:5672/"
+publisher_workers = 2
+publisher_queue_capacity = 256
+shutdown_drain_timeout_seconds = 5
+
+[rustfs]
+enabled = true
+endpoint = "http://localhost:9000"
+access_key_id = "rustfsadmin"
+secret_access_key = "rustfsadmin"
+region = "us-east-1"
+bucket = "convene-devutil"
+presign_expiry_seconds = 300
+request_timeout_seconds = 5
 
 [routes]
 prefix="/api/v1"

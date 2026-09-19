@@ -30,7 +30,7 @@ type AuthIdentity struct {
 type User struct {
 	ID                      uuid.UUID        `db:"id" json:"id"`
 	Name                    string           `db:"name" json:"name"`
-	Email                   string           `db:"email" json:"email"`
+	EmailNormalized         string           `db:"email_normalized" json:"email_normalized"`
 	EmailVerified           bool             `db:"email_verified" json:"email_verified"`
 	AvatarUrl               pgtype.Text      `db:"avatar_url" json:"avatar_url"`
 	IsPlatformAdministrator bool             `db:"is_platform_administrator" json:"is_platform_administrator"`

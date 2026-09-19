@@ -55,7 +55,7 @@ kinds:
     description: Insufficient privileges for the requested resource.
 
   - name: auth_failed
-    http_status: http.StatusBadRequest
+    http_status: http.StatusUnauthorized
     description: Password or OTP authentication failed.
 
   - name: service_unavailable

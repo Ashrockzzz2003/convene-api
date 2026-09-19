@@ -2,6 +2,7 @@ package pkg
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
@@ -13,11 +14,12 @@ import (
 
 // Current OWASP recommendations.
 const (
-	argon2Time    = 1         // Number of iterations over memory
-	argon2Memory  = 64 * 1024 // 64 MB of memory
-	argon2Threads = 4         // Match against your CPU cores
-	saltLength    = 16        // 128-bit salt
-	keyLength     = 32        // 256-bit derived key
+	argon2Time        = 1         // Number of iterations over memory
+	argon2Memory      = 64 * 1024 // 64 MB of memory
+	argon2Threads     = 4         // Match against your CPU cores
+	saltLength        = 16        // 128-bit salt
+	keyLength         = 32        // 256-bit derived key
+	opaqueTokenLength = 32
 )
 
 var (
@@ -89,10 +91,10 @@ func VerifyHash(unhashedString, hashedString string) (bool, error) {
 	}
 
 	// Verifying version, time, memory and threads
-	if _, err := fmt.Scanf(parts[2], "v=%d", &version); err != nil {
+	if _, err := fmt.Sscanf(parts[2], "v=%d", &version); err != nil {
 		return false, err
 	}
-	if _, err := fmt.Scanf(parts[3], "m=%d,t=%d,p=%d", &memory, &time, &threads); err != nil {
+	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &memory, &time, &threads); err != nil {
 		return false, err
 	}
 
@@ -114,4 +116,18 @@ func VerifyHash(unhashedString, hashedString string) (bool, error) {
 
 	return false, nil
 
+}
+
+func GenerateOpaqueToken() (string, error) {
+	rawToken := make([]byte, opaqueTokenLength)
+	if _, err := rand.Read(rawToken); err != nil {
+		return "", err
+	}
+
+	return base64.RawURLEncoding.EncodeToString(rawToken), nil
+}
+
+func HashOpaqueToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
 }

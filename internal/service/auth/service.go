@@ -13,5 +13,6 @@ type Service interface {
 	ResendEmailVerification(ctx context.Context, req *models.ResendEmailVerificationRequest) (models.ResendEmailVerificationResponse, error)
 	VerifyEmail(ctx context.Context, req *models.VerifyEmailRequest) (models.VerifyEmailResponse, error)
 	LoginWithEmailPassword(ctx context.Context, req *models.LoginRequest) (models.LoginResponse, error)
+	ValidateSession(ctx context.Context, token string) (models.AuthenticatedPrincipal, error)
 	Logout(ctx context.Context, req *models.LogoutRequest) (models.LogoutResponse, error)
 }

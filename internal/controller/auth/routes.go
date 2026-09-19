@@ -19,16 +19,24 @@ func (c *Controller) ConfigRouter() {
 		},
 		Routes: []router.CommonRouter{
 			{
+				Endpoint: "/register",
+				Method:   http.MethodPost,
+				Handler:  c.register,
+			},
+			{
+				Endpoint: "/email-verification/resend",
+				Method:   http.MethodPost,
+				Handler:  c.resendEmailVerification,
+			},
+			{
+				Endpoint: "/email-verification/consume",
+				Method:   http.MethodPost,
+				Handler:  c.verifyEmail,
+			},
+			{
 				Endpoint: "/login",
 				Method:   http.MethodPost,
 				Handler:  c.login,
-				// Middlewares: c.setMiddleware(),
-			},
-			{
-				Endpoint: "/logout",
-				Method:   http.MethodPost,
-				Handler:  c.logout,
-				// Middlewares: c.setMiddleware(),
 			},
 		},
 	}

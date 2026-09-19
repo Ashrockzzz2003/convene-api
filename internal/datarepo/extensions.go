@@ -10,7 +10,7 @@ import (
 )
 
 func (s *DataStore) GetStatusRepo() devutil.DataRepo {
-	return devutil.NewRepo(s.dbtx(), s.kv, s.log)
+	return devutil.NewRepo(s.dbtx(), s.kv, s.amqp, s.log)
 }
 
 func (s *DataStore) GetUserRepo() user.DataRepo {
