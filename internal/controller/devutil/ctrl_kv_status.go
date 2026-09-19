@@ -21,6 +21,6 @@ func (c *Controller) CheckKvStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	c.resp.HTTPSuccess(r, w, http.StatusOK, response.H{
-		"status": "postgres is alive!",
+		"status": "redis is alive!",
 	})
 }

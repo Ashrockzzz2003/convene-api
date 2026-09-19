@@ -1,8 +1,0 @@
-name: local
-variables:
-  - name: baseUrl
-    value: http://localhost
-  - name: port
-    value: "8080"
-  - name: prefix
-    value: /api/v1

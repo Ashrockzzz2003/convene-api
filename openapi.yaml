@@ -1,0 +1,202 @@
+openapi: 3.0.0
+info:
+  title: openapi
+  version: 1.0.0
+paths:
+  /auth/health:
+    get:
+      summary: health
+      operationId: home_rk_dev_convene_server_bruno_auth_health_yml
+      description: ''
+      tags:
+        - auth
+      responses:
+        '200':
+          description: ''
+  /auth/login:
+    post:
+      summary: login
+      operationId: home_rk_dev_convene_server_bruno_auth_login_yml
+      description: ''
+      tags:
+        - auth
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                  error:
+                    type: string
+                    nullable: true
+              example:
+                data:
+                  message: Login successful
+                error: null
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: string
+                    nullable: true
+                  error:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+              examples:
+                400-invalid-email:
+                  value:
+                    data: null
+                    error:
+                      message: Email is invalid
+                  summary: 400-invalid-email
+                  description: OK
+                400-missing-email:
+                  value:
+                    data: null
+                    error:
+                      message: Email is missing
+                  summary: 400-missing-email
+                  description: OK
+                400-missing-pass:
+                  value:
+                    data: null
+                    error:
+                      message: Password is missing
+                  summary: 400-missing-pass
+                  description: OK
+      parameters:
+        - name: Prefer
+          in: header
+          description: ''
+          required: true
+          schema:
+            type: string
+            enum:
+              - code=200
+              - code=400, example=400-invalid-email
+              - code=400, example=400-missing-email
+              - code=400, example=400-missing-pass
+      requestBody:
+        $ref: '#/components/requestBodies/login'
+  /devutil/db-health:
+    get:
+      summary: db-health
+      operationId: home_rk_dev_convene_server_bruno_devutil_db-health_yml
+      description: ''
+      tags:
+        - devutil
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                  error:
+                    type: string
+                    nullable: true
+              example:
+                data:
+                  status: redis is alive!
+                error: null
+  /devutil/kv-health:
+    get:
+      summary: kv-health
+      operationId: home_rk_dev_convene_server_bruno_devutil_kv-health_yml
+      description: ''
+      tags:
+        - devutil
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                  error:
+                    type: string
+                    nullable: true
+              example:
+                data:
+                  status: postgres is alive!
+                error: null
+  /devutil/health:
+    get:
+      summary: health
+      operationId: home_rk_dev_convene_server_bruno_devutil_health_yml
+      description: ''
+      tags:
+        - devutil
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                  error:
+                    type: string
+                    nullable: true
+              example:
+                data:
+                  status: ok
+                error: null
+servers:
+  - url: http://localhost:4010
+    description: Base Server
+  - url: http://localhost:8080/api/v1
+    description: local
+  - url: http://localhost:4010
+    description: mock
+components:
+  schemas:
+    login:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      example:
+        email: kiran@gmail.com
+        password: 0faeddd2580462b34daff921e62d9e6089d452a1b6c48cb12cc7c3fcfe131afe
+  requestBodies:
+    login:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/login'
+      description: ''
+      required: true
+  securitySchemes: {}

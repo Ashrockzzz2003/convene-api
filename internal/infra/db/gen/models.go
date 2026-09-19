@@ -3,3 +3,40 @@
 //   sqlc v1.31.1
 
 package dbqueries
+
+import (
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type AuthIdentity struct {
+	ID                    uuid.UUID          `db:"id" json:"id"`
+	UserID                uuid.UUID          `db:"user_id" json:"user_id"`
+	Issuer                pgtype.Text        `db:"issuer" json:"issuer"`
+	AccountID             pgtype.Text        `db:"account_id" json:"account_id"`
+	ProviderID            pgtype.Text        `db:"provider_id" json:"provider_id"`
+	AccessToken           pgtype.Text        `db:"access_token" json:"access_token"`
+	RefreshToken          pgtype.Text        `db:"refresh_token" json:"refresh_token"`
+	AccessTokenExpiresAt  pgtype.Timestamptz `db:"access_token_expires_at" json:"access_token_expires_at"`
+	RefreshTokenExpiresAt pgtype.Timestamptz `db:"refresh_token_expires_at" json:"refresh_token_expires_at"`
+	Scope                 pgtype.Text        `db:"scope" json:"scope"`
+	IDToken               pgtype.Text        `db:"id_token" json:"id_token"`
+	EmailNormalized       pgtype.Text        `db:"email_normalized" json:"email_normalized"`
+	PasswordHash          pgtype.Text        `db:"password_hash" json:"password_hash"`
+	CreatedAt             pgtype.Timestamp   `db:"created_at" json:"created_at"`
+	UpdatedAt             pgtype.Timestamp   `db:"updated_at" json:"updated_at"`
+}
+
+type User struct {
+	ID               uuid.UUID        `db:"id" json:"id"`
+	Name             string           `db:"name" json:"name"`
+	Email            string           `db:"email" json:"email"`
+	EmailVerified    bool             `db:"email_verified" json:"email_verified"`
+	AvatarUrl        pgtype.Text      `db:"avatar_url" json:"avatar_url"`
+	State            string           `db:"state" json:"state"`
+	SuspendedAt      pgtype.Timestamp `db:"suspended_at" json:"suspended_at"`
+	SuspensionReason pgtype.Text      `db:"suspension_reason" json:"suspension_reason"`
+	SuspendedBy      pgtype.UUID      `db:"suspended_by" json:"suspended_by"`
+	CreatedAt        pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt        pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
