@@ -11,10 +11,32 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/amqp"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/db"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/kv"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/rustfs"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 )
+
+func (b *builder) WithAMQP(cfg amqp.Config) *builder {
+	if b.err != nil {
+		b.log.Error(context.Background(), "halting AMQP init due to existing error", logger.Err(b.err))
+		return b
+	}
+
+	client, err := amqp.New(context.Background(), cfg, b.log)
+	if err != nil {
+		b.err = fmt.Errorf("AMQP error: %w", err)
+		return b
+	}
+
+	b.infra.AMQP = client
+	if client != nil {
+		b.infra.setCleanup(client)
+	}
+
+	return b
+}
 
 func (b *builder) WithDB(cfg db.Config) *builder {
 	if b.err != nil {
@@ -51,6 +73,26 @@ func (b *builder) WithKV(cfg kv.Config) *builder {
 
 	b.infra.KV = client
 	b.infra.setCleanup(client)
+
+	return b
+}
+
+func (b *builder) WithRustFS(cfg rustfs.Config) *builder {
+	if b.err != nil {
+		b.log.Error(context.Background(), "halting RustFS init due to existing error", logger.Err(b.err))
+		return b
+	}
+
+	client, err := rustfs.New(context.Background(), cfg, b.log)
+	if err != nil {
+		b.err = fmt.Errorf("rustfs error: %w", err)
+		return b
+	}
+
+	b.infra.RustFS = client
+	if client != nil {
+		b.infra.setCleanup(client)
+	}
 
 	return b
 }

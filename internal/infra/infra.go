@@ -1,7 +1,9 @@
 package infra
 
 import (
+	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/amqp"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/kv"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/rustfs"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -17,8 +19,10 @@ type Infra struct {
 	// resources trakcs infrastructure components that require orderly shutdown.
 	resources []Resource
 
-	DB *pgxpool.Pool
-	KV *kv.Client
+	DB     *pgxpool.Pool
+	KV     *kv.Client
+	AMQP   *amqp.Client
+	RustFS *rustfs.Client
 
 	// Stream  cdc.Config
 	// Storage storage.Config

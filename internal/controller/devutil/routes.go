@@ -33,6 +33,21 @@ func (c *Controller) ConfigRouter() {
 				Handler:  c.CheckKvStatus,
 			},
 			{
+				Endpoint: "/rustfs-health",
+				Method:   http.MethodGet,
+				Handler:  c.CheckRustFSStatus,
+			},
+			{
+				Endpoint: "/rustfs-presigned-put",
+				Method:   http.MethodPost,
+				Handler:  c.CreateRustFSPresignedPut,
+			},
+			{
+				Endpoint: "/rustfs-upload-probe",
+				Method:   http.MethodPost,
+				Handler:  c.UploadRustFSWithPresignedPut,
+			},
+			{
 				Endpoint: "/amqp-notif",
 				Method:   http.MethodPost,
 				Handler:  c.AddNotification,
