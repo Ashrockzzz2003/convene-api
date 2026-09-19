@@ -87,6 +87,41 @@ func (q *Queries) CreateUserAccount(ctx context.Context, db DBTX, arg *CreateUse
 	return &i, err
 }
 
+const getUserForEmailVerificationResendByNormalizedEmail = `-- name: GetUserForEmailVerificationResendByNormalizedEmail :one
+SELECT
+  ai.user_id,
+  ai.email_normalized,
+  u.email,
+  u.email_verified,
+  u.state
+FROM auth_identity AS ai
+JOIN "user" AS u
+  ON u.id = ai.user_id
+WHERE ai.email_normalized = $1
+FOR UPDATE OF u
+`
+
+type GetUserForEmailVerificationResendByNormalizedEmailRow struct {
+	UserID          uuid.UUID   `db:"user_id" json:"user_id"`
+	EmailNormalized pgtype.Text `db:"email_normalized" json:"email_normalized"`
+	Email           string      `db:"email" json:"email"`
+	EmailVerified   bool        `db:"email_verified" json:"email_verified"`
+	State           string      `db:"state" json:"state"`
+}
+
+func (q *Queries) GetUserForEmailVerificationResendByNormalizedEmail(ctx context.Context, db DBTX, emailNormalized pgtype.Text) (*GetUserForEmailVerificationResendByNormalizedEmailRow, error) {
+	row := db.QueryRow(ctx, getUserForEmailVerificationResendByNormalizedEmail, emailNormalized)
+	var i GetUserForEmailVerificationResendByNormalizedEmailRow
+	err := row.Scan(
+		&i.UserID,
+		&i.EmailNormalized,
+		&i.Email,
+		&i.EmailVerified,
+		&i.State,
+	)
+	return &i, err
+}
+
 const getUserForPasswordLoginByNormalizedEmail = `-- name: GetUserForPasswordLoginByNormalizedEmail :one
 SELECT
   ai.id,
@@ -137,6 +172,29 @@ func (q *Queries) GetUserForPasswordLoginByNormalizedEmail(ctx context.Context, 
 		&i.SuspendedAt,
 	)
 	return &i, err
+}
+
+const markUserEmailVerified = `-- name: MarkUserEmailVerified :one
+UPDATE "user"
+SET
+  email_verified = true,
+  updated_at = $2
+WHERE id = $1
+  AND state = 'active'
+  AND email_verified = false
+RETURNING id
+`
+
+type MarkUserEmailVerifiedParams struct {
+	ID        uuid.UUID        `db:"id" json:"id"`
+	UpdatedAt pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
+func (q *Queries) MarkUserEmailVerified(ctx context.Context, db DBTX, arg *MarkUserEmailVerifiedParams) (uuid.UUID, error) {
+	row := db.QueryRow(ctx, markUserEmailVerified, arg.ID, arg.UpdatedAt)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const restoreUserAccount = `-- name: RestoreUserAccount :exec

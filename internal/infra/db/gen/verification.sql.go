@@ -93,17 +93,19 @@ func (q *Queries) CreateVerification(ctx context.Context, db DBTX, arg *CreateVe
 const invalidateUnconsumedVerifications = `-- name: InvalidateUnconsumedVerifications :exec
 UPDATE verification
 SET
-  invalidated_at = $3,
-  invalidation_reason = $4,
-  updated_at = $3
+  invalidated_at = $4,
+  invalidation_reason = $5,
+  updated_at = $4
 WHERE user_id = $1
-  AND purpose = $2
+  AND identifier = $2
+  AND purpose = $3
   AND consumed_at IS NULL
   AND invalidated_at IS NULL
 `
 
 type InvalidateUnconsumedVerificationsParams struct {
 	UserID             uuid.UUID        `db:"user_id" json:"user_id"`
+	Identifier         string           `db:"identifier" json:"identifier"`
 	Purpose            string           `db:"purpose" json:"purpose"`
 	InvalidatedAt      pgtype.Timestamp `db:"invalidated_at" json:"invalidated_at"`
 	InvalidationReason pgtype.Text      `db:"invalidation_reason" json:"invalidation_reason"`
@@ -112,6 +114,7 @@ type InvalidateUnconsumedVerificationsParams struct {
 func (q *Queries) InvalidateUnconsumedVerifications(ctx context.Context, db DBTX, arg *InvalidateUnconsumedVerificationsParams) error {
 	_, err := db.Exec(ctx, invalidateUnconsumedVerifications,
 		arg.UserID,
+		arg.Identifier,
 		arg.Purpose,
 		arg.InvalidatedAt,
 		arg.InvalidationReason,

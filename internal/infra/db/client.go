@@ -18,11 +18,7 @@ type Config struct {
 	PingTimeoutSeconds int    `koanf:"ping_timeout_seconds" validate:"gt=0"`
 }
 
-type Client struct {
-	Pg *pgxpool.Pool
-}
-
-func New(ctx context.Context, cfg Config, log *logger.Logger) (*Client, error) {
+func New(ctx context.Context, cfg Config, log *logger.Logger) (*pgxpool.Pool, error) {
 	if !cfg.Enabled {
 		log.Info(ctx, "db not enabled")
 		return nil, nil
@@ -55,13 +51,5 @@ func New(ctx context.Context, cfg Config, log *logger.Logger) (*Client, error) {
 	}
 
 	log.Info(ctx, "db activated")
-	return &Client{
-		Pg: dbPool,
-	}, nil
-}
-
-func (db *Client) Shutdown() error {
-	db.Pg.Close()
-
-	return nil
+	return dbPool, nil
 }

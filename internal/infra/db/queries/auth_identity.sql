@@ -28,6 +28,29 @@ JOIN "user" AS u
   ON u.id = ai.user_id
 WHERE ai.email_normalized = $1;
 
+-- name: GetUserForEmailVerificationResendByNormalizedEmail :one
+SELECT
+  ai.user_id,
+  ai.email_normalized,
+  u.email,
+  u.email_verified,
+  u.state
+FROM auth_identity AS ai
+JOIN "user" AS u
+  ON u.id = ai.user_id
+WHERE ai.email_normalized = $1
+FOR UPDATE OF u;
+
+-- name: MarkUserEmailVerified :one
+UPDATE "user"
+SET
+  email_verified = true,
+  updated_at = $2
+WHERE id = $1
+  AND state = 'active'
+  AND email_verified = false
+RETURNING id;
+
 -- name: SuspendUserAccount :exec
 UPDATE "user"
 SET
