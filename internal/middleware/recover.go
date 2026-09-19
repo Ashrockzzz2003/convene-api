@@ -15,9 +15,10 @@ func RecoverHandler(log *logger.Logger, resp *response.Response) func(http.Handl
 		fn := func(w http.ResponseWriter, r *http.Request) {
 			defer func() {
 				if rec := recover(); rec != nil {
-					stackTrack := debug.Stack()
-					err := fmt.Errorf("%v Stack Trace:\n%s", rec, stackTrack)
-					log.Error(r.Context(), defaultPanicMsg, logger.Err(err))
+					stackTrace := debug.Stack()
+					stackTraceStr := fmt.Sprint("%+s", stackTrace)
+					err := fmt.Errorf("%v Stack Trace:\n%s", rec, stackTrace)
+					log.Error(r.Context(), defaultPanicMsg, logger.Err(err), logger.Stack(stackTraceStr))
 					resp.HTTPFail(r, w, "api recoverd from panic", err)
 				}
 			}()
