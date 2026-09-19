@@ -4,6 +4,7 @@ import (
 	"sync"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/api"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/amqp"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/db"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/kv"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/middleware"
@@ -31,8 +32,9 @@ type (
 		Routes     *api.RouteConfig
 
 		// Each infra component owns it's config
-		DB db.Config `koanf:"database"`
-		KV kv.Config `koanf:"kv"`
+		DB   db.Config   `koanf:"database"`
+		KV   kv.Config   `koanf:"kv"`
+		AMQP amqp.Config `koanf:"amqp"`
 	}
 )
 

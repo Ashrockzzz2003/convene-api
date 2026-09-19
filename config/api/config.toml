@@ -34,6 +34,13 @@ url = "redis://localhost:6379"
 pool_max_conns = 50
 pool_min_idle = 10
 
+[amqp]
+enabled = true
+url = "amqp://convene:convene@localhost:5672/"
+publisher_workers = 2
+publisher_queue_capacity = 256
+shutdown_drain_timeout_seconds = 5
+
 [routes]
 prefix="/api/v1"
 
