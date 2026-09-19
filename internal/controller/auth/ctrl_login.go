@@ -4,32 +4,33 @@ import (
 	"net/http"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/literals"
-	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/cookieutils"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/request"
 )
 
 func (c *Controller) login(w http.ResponseWriter, r *http.Request) {
-	var (
-		ctx  = r.Context()
-		resp = models.LoginResponse{}
-	)
+	ctx := r.Context()
 
 	req, err := request.Validate[*models.LoginRequest](w, r, ctx, c.log, c.resp)
 	if err != nil {
 		return
 	}
 
-	// Decide based on which login flow is being used.
-	resp, err = c.srv.LoginWithEmailPassword(ctx, *req)
+	resp, err := c.srv.LoginWithEmailPassword(ctx, *req)
 	if err != nil {
-		c.log.Error(ctx, "login(LoginWithEmailPassword) errored",
-			logger.Err(err),
-			logger.Any("request_obj", req),
-		)
 		c.resp.HTTPFail(r, w, literals.FailedToProcessReq, err)
 		return
 	}
 
-	c.resp.HTTPSuccess(r, w, http.StatusOK, resp)
+	cookieutils.SetSessionCookie(w, resp.Session.Token, resp.Session.ExpiresAt)
+	c.resp.HTTPSuccess(r, w, http.StatusOK, models.LoginHTTPResponse{
+		Session: models.BrowserSession{
+			ID:            resp.Session.ID,
+			Identifier:    resp.Session.Identifier,
+			Audience:      resp.Session.Audience,
+			IdleExpiresAt: resp.Session.IdleExpiresAt,
+			ExpiresAt:     resp.Session.ExpiresAt,
+		},
+	})
 }
