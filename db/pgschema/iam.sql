@@ -31,7 +31,7 @@ CREATE TABLE "role_permission" (
   FOREIGN KEY ("permission_id") REFERENCES "permission"("id") ON DELETE NO ACTION
 );
 
-CREATE TABLE "user_role" (
+CREATE TABLE "legacy_user_role" (
   "user_id" UUID NOT NULL,
   "role_id" UUID NOT NULL,
   "created_at" TIMESTAMP NOT NULL,
@@ -41,7 +41,7 @@ CREATE TABLE "user_role" (
   FOREIGN KEY ("role_id") REFERENCES "role"("id") ON DELETE NO ACTION
 );
 
-CREATE TABLE "user_permission_override" (
+CREATE TABLE "legacy_user_permission_override" (
   "user_id" UUID NOT NULL,
   "permission_id" UUID NOT NULL,
   "is_allowed" BOOLEAN NOT NULL,
@@ -52,4 +52,13 @@ CREATE TABLE "user_permission_override" (
 
   FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE NO ACTION,
   FOREIGN KEY ("permission_id") REFERENCES "permission"("id") ON DELETE NO ACTION
+);
+
+CREATE TABLE "org_member_role" (
+  "org_member_id" UUID PRIMARY KEY NOT NULL,
+  "role_id" UUID NOT NULL,
+  "created_at" TIMESTAMP NOT NULL,
+
+  FOREIGN KEY ("org_member_id") REFERENCES "org_member"("id") ON DELETE NO ACTION,
+  FOREIGN KEY ("role_id") REFERENCES "role"("id") ON DELETE NO ACTION
 );

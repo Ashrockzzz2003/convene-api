@@ -28,15 +28,16 @@ type AuthIdentity struct {
 }
 
 type User struct {
-	ID               uuid.UUID        `db:"id" json:"id"`
-	Name             string           `db:"name" json:"name"`
-	Email            string           `db:"email" json:"email"`
-	EmailVerified    bool             `db:"email_verified" json:"email_verified"`
-	AvatarUrl        pgtype.Text      `db:"avatar_url" json:"avatar_url"`
-	State            string           `db:"state" json:"state"`
-	SuspendedAt      pgtype.Timestamp `db:"suspended_at" json:"suspended_at"`
-	SuspensionReason pgtype.Text      `db:"suspension_reason" json:"suspension_reason"`
-	SuspendedBy      pgtype.UUID      `db:"suspended_by" json:"suspended_by"`
-	CreatedAt        pgtype.Timestamp `db:"created_at" json:"created_at"`
-	UpdatedAt        pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	ID                      uuid.UUID        `db:"id" json:"id"`
+	Name                    string           `db:"name" json:"name"`
+	Email                   string           `db:"email" json:"email"`
+	EmailVerified           bool             `db:"email_verified" json:"email_verified"`
+	AvatarUrl               pgtype.Text      `db:"avatar_url" json:"avatar_url"`
+	IsPlatformAdministrator bool             `db:"is_platform_administrator" json:"is_platform_administrator"`
+	State                   string           `db:"state" json:"state"`
+	SuspendedAt             pgtype.Timestamp `db:"suspended_at" json:"suspended_at"`
+	SuspensionReason        pgtype.Text      `db:"suspension_reason" json:"suspension_reason"`
+	SuspendedBy             pgtype.UUID      `db:"suspended_by" json:"suspended_by"`
+	CreatedAt               pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt               pgtype.Timestamp `db:"updated_at" json:"updated_at"`
 }
