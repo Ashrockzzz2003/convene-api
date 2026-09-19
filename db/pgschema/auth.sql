@@ -13,26 +13,23 @@ CREATE TABLE "user" (
   FOREIGN KEY ("suspended_by") REFERENCES "user"("id") ON DELETE SET NULL
 );
 
--- !Move to Redis if plugged-in
--- Possible values / formats for verification.identifier
--- =====================================================
--- Email verification OTP:    email-verification-otp-user@example.com
--- Email sign-in OTP:         sign-in-otp-user@example.com
--- Forgot-password OTP:       forget-password-otp-user@example.com
--- Change-email OTP:          change-email-otp-user@example.com
--- Password-reset link/token: reset-password:<token>
--- Phone-number OTP:          +919876543210
 CREATE TABLE "verification" (
   "id" UUID PRIMARY KEY NOT NULL,
+  "user_id" UUID NOT NULL,
+  "email_normalized" TEXT NOT NULL,
   "identifier" TEXT NOT NULL,
-  "value" TEXT NOT NULL,
+  "purpose" TEXT NOT NULL,
+  "value" TEXT NOT NULL UNIQUE,
   "expires_at" TIMESTAMP NOT NULL,
+  "consumed_at" TIMESTAMP,
+  "invalidated_at" TIMESTAMP,
+  "invalidation_reason" TEXT,
   "created_at" TIMESTAMP DEFAULT now() NOT NULL,
-  "updated_at" TIMESTAMP DEFAULT now() NOT NULL
+  "updated_at" TIMESTAMP DEFAULT now() NOT NULL,
+  FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS "verification__identifier__idx" ON "verification" ("identifier");
+CREATE INDEX "verification__user_id__purpose__idx" ON "verification" ("user_id", "purpose");
 
--- Move to Redis if plugged-in
 CREATE TABLE "session" (
   "id" UUID PRIMARY KEY NOT NULL,
   "user_id" UUID NOT NULL,
@@ -41,9 +38,13 @@ CREATE TABLE "session" (
   "audience" TEXT NOT NULL, -- web, web:admin, web:admin:impersonation, mobile, mobile:admin, etc...
   "ip_address" TEXT,
   "user_agent" TEXT,
-  "parent_session_id" UUID, -- Session-lineage flows related to audit/revocation
+  "parent_session_id" UUID,
   "impersonated_by" TEXT,
+  "idle_expires_at" TIMESTAMP NOT NULL,
   "expires_at" TIMESTAMP NOT NULL,
+  "last_seen_at" TIMESTAMP NOT NULL,
+  "revoked_at" TIMESTAMP,
+  "revocation_reason" TEXT,
   "created_at" TIMESTAMP DEFAULT now() NOT NULL,
   "updated_at" TIMESTAMP NOT NULL,
   FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE,
@@ -51,6 +52,20 @@ CREATE TABLE "session" (
 );
 CREATE INDEX IF NOT EXISTS "session__user_id__idx" ON "session" ("user_id");
 CREATE INDEX IF NOT EXISTS "session__parent_session_id__idx" ON "session" ("parent_session_id");
+
+CREATE TABLE "idempotency_record" (
+  "id" UUID PRIMARY KEY NOT NULL,
+  "actor_user_id" UUID,
+  "operation" TEXT NOT NULL,
+  "idempotency_key_hash" TEXT NOT NULL,
+  "request_payload_hash" TEXT NOT NULL,
+  "completed_at" TIMESTAMP,
+  "expires_at" TIMESTAMP NOT NULL,
+  "created_at" TIMESTAMP DEFAULT now() NOT NULL,
+  FOREIGN KEY ("actor_user_id") REFERENCES "user"("id") ON DELETE SET NULL,
+  UNIQUE ("operation", "idempotency_key_hash")
+);
+CREATE INDEX "idempotency_record__actor_user_id__idx" ON "idempotency_record" ("actor_user_id");
 
 CREATE TABLE "auth_identity" (
 	"id" UUID PRIMARY KEY NOT NULL,
