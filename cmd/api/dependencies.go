@@ -33,6 +33,7 @@ func initDependencies(ctx context.Context, log *logger.Logger) (ApiDependencies,
 		WithDB(cfg.DB).
 		WithKV(cfg.KV).
 		WithAMQP(cfg.AMQP).
+		WithRustFS(cfg.RustFS).
 		Build()
 	if err != nil {
 		return dep, fmt.Errorf("infra init failed: %w", err)

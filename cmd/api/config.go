@@ -7,6 +7,7 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/amqp"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/db"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/kv"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/rustfs"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/middleware"
 	"github.com/knadh/koanf/parsers/toml/v2"
 	"github.com/knadh/koanf/providers/file"
@@ -32,9 +33,10 @@ type (
 		Routes     *api.RouteConfig
 
 		// Each infra component owns it's config
-		DB   db.Config   `koanf:"database"`
-		KV   kv.Config   `koanf:"kv"`
-		AMQP amqp.Config `koanf:"amqp"`
+		DB     db.Config     `koanf:"database"`
+		KV     kv.Config     `koanf:"kv"`
+		AMQP   amqp.Config   `koanf:"amqp"`
+		RustFS rustfs.Config `koanf:"rustfs"`
 	}
 )
 
