@@ -137,8 +137,10 @@ roles:
       - accommodation.pool.read
       # --- finance ---
       - procurement.read
+      - procurement.write
       - procurement.comment
       - bill.read
+      - bill.write
       # --- pr ---
       - poster.read
       - poster.write

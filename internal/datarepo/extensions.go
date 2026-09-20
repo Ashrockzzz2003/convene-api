@@ -15,6 +15,9 @@ import (
 	venue "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/venue"
 	eventrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/event"
 	staffrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/staff"
+	posterrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/poster"
+	approvalrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/approval"
+	procurementrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/procurement"
 )
 
 func (s *DataStore) GetStatusRepo() devutil.DataRepo {
@@ -59,4 +62,16 @@ func (s *DataStore) GetEventRepo() eventrepo.DataRepo {
 
 func (s *DataStore) GetStaffRepo() staffrepo.DataRepo {
 	return staffrepo.NewRepo(s.dbtx(), s.log)
+}
+
+func (s *DataStore) GetPosterRepo() posterrepo.DataRepo {
+	return posterrepo.NewRepo(s.dbtx(), s.rustfs, s.log)
+}
+
+func (s *DataStore) GetApprovalRepo() approvalrepo.DataRepo {
+	return approvalrepo.NewRepo(s.dbtx(), s.log)
+}
+
+func (s *DataStore) GetProcurementRepo() procurementrepo.DataRepo {
+	return procurementrepo.NewRepo(s.dbtx(), s.rustfs, s.log)
 }

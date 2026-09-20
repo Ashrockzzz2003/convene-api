@@ -130,6 +130,20 @@ func (s *impl) resolveVenueID(
 			return &id, nil
 		}
 	}
+	if targetType == models.TargetTypePoster {
+		poster, err := s.store.GetPosterRepo().GetHeadByLineageID(ctx, targetID)
+		if err != nil {
+			return nil, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if poster == nil {
+			return nil, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+		}
+		if venueID == nil && poster.VenueID != nil {
+			id := *poster.VenueID
+			return &id, nil
+		}
+	}
 	if venueID != nil {
 		venue, err := s.store.GetVenueRepo().GetVenueByID(ctx, *venueID)
 		if err != nil {

@@ -10,6 +10,8 @@ import (
 	authctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/auth"
 	devutilctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/devutil"
 	eventctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/event"
+	posterctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/poster"
+	procurementctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/procurement"
 	staffctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/staff"
 	staffallotmentctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/staffallotment"
 	statusupdatectrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/statusupdate"
@@ -21,6 +23,8 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/auth"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/devutil"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/event"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/poster"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/procurement"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/staff"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/staffallotment"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/statusupdate"
@@ -73,6 +77,30 @@ func createRouteTree(ds *datarepo.DataStore, log *logger.Logger) []RouteEntry {
 			Register: func() http.Handler {
 				srv := event.NewService(ds, log)
 				ctrl := eventctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
+			},
+			Status: RouteState("ENABLED"),
+		},
+		{
+			Name: "poster",
+			Path: "/poster",
+			Register: func() http.Handler {
+				srv := poster.NewService(ds, log)
+				ctrl := posterctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
+			},
+			Status: RouteState("ENABLED"),
+		},
+		{
+			Name: "procurement",
+			Path: "/procurement",
+			Register: func() http.Handler {
+				srv := procurement.NewService(ds, log)
+				ctrl := procurementctrl.NewController(log, srv)
 				ctrl.ConfigRouter()
 
 				return ctrl.Router.Handler(log)

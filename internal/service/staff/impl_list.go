@@ -56,9 +56,18 @@ func (s *impl) List(
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
 	}
+	ids := make([]uuid.UUID, 0, len(users))
+	for i := range users {
+		ids = append(ids, users[i].ID)
+	}
+	generalAdmins, err := s.store.GetStaffRepo().ListGeneralAdminUserIDs(ctx, ids)
+	if err != nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
+	}
 	out.Users = make([]models.UserDTO, 0, len(users))
 	for i := range users {
-		out.Users = append(out.Users, mapDTO(&users[i], memberships, ""))
+		out.Users = append(out.Users, mapDTO(&users[i], memberships, "", generalAdmins[users[i].ID]))
 	}
 	return out, nil
 }

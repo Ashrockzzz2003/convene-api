@@ -51,4 +51,6 @@ type DataRepo interface {
 	EnsureOrgMembership(ctx context.Context, p EnsureMembershipParams) (orgMemberID uuid.UUID, err error)
 	DetachOrgMembership(ctx context.Context, orgMemberID uuid.UUID, now time.Time) error
 	GetOrgSlug(ctx context.Context, orgID uuid.UUID) (string, error)
+	EnsurePlatformRole(ctx context.Context, userID uuid.UUID, roleName string, now time.Time) error
+	ListGeneralAdminUserIDs(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID]bool, error)
 }

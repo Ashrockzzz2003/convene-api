@@ -23,6 +23,7 @@ type UserDTO struct {
 	Email               string      `json:"email"`
 	Phone               *string     `json:"phone,omitempty"`
 	State               string      `json:"state"`
+	IsGeneralAdmin      bool        `json:"is_general_admin"`
 	Orgs                []OrgRefDTO `json:"orgs"`
 	ProvisionalPassword *string     `json:"provisional_password,omitempty"`
 	CreatedAt           time.Time   `json:"created_at"`
@@ -59,10 +60,11 @@ func ParseUserID(raw string) (uuid.UUID, error) {
 }
 
 type CreateUserRequest struct {
-	Name   string      `json:"name"`
-	Email  string      `json:"email"`
-	Phone  *string     `json:"phone"`
-	OrgIDs []uuid.UUID `json:"org_ids"`
+	Name           string      `json:"name"`
+	Email          string      `json:"email"`
+	Phone          *string     `json:"phone"`
+	OrgIDs         []uuid.UUID `json:"org_ids"`
+	IsGeneralAdmin bool        `json:"is_general_admin"`
 }
 
 func (r *CreateUserRequest) Validate() error {

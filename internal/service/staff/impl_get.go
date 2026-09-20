@@ -37,5 +37,10 @@ func (s *impl) Get(
 			return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
 		}
 	}
-	return mapDTO(user, memberships, ""), nil
+	generalAdmins, err := s.store.GetStaffRepo().ListGeneralAdminUserIDs(ctx, []uuid.UUID{id})
+	if err != nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
+	}
+	return mapDTO(user, memberships, "", generalAdmins[id]), nil
 }

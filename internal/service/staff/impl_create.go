@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/IAmRiteshKoushik/convene-platform/internal/acl"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
 	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/staff"
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
@@ -26,8 +27,12 @@ func (s *impl) Create(
 		return out, err
 	}
 
+	if req.IsGeneralAdmin && !principal.IsPlatformAdministrator {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
+	}
+
 	orgIDs := append([]uuid.UUID(nil), req.OrgIDs...)
-	if len(orgIDs) == 0 && writeOrgs != nil {
+	if !req.IsGeneralAdmin && len(orgIDs) == 0 && writeOrgs != nil {
 		// Vertical admin with no org_ids: attach to all orgs they can write.
 		orgIDs = append([]uuid.UUID(nil), writeOrgs...)
 	}
@@ -80,6 +85,13 @@ func (s *impl) Create(
 		}
 	}
 
+	if req.IsGeneralAdmin {
+		if err := s.store.GetStaffRepo().EnsurePlatformRole(ctx, userID, acl.RoleGeneralAdmin, now); err != nil {
+			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+	}
+
 	user, err := s.store.GetStaffRepo().GetUserByID(ctx, userID)
 	if err != nil {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
@@ -90,5 +102,5 @@ func (s *impl) Create(
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
 	}
-	return mapDTO(user, memberships, provisional), nil
+	return mapDTO(user, memberships, provisional, req.IsGeneralAdmin), nil
 }

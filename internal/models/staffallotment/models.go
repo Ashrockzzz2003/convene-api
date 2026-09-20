@@ -15,6 +15,7 @@ const TargetTypeTransportRequest    = "transport_request"
 const TargetTypeAccommodationPool   = "accommodation_pool"
 const TargetTypeAccommodationRoom   = "accommodation_room"
 const TargetTypeEvent               = "event"
+const TargetTypePoster              = "poster"
 
 type StaffAllotmentDTO struct {
 	ID          uuid.UUID  `json:"id"`

@@ -17,6 +17,7 @@ const (
 	TargetTypeAccommodationPool = "accommodation_pool"
 	TargetTypeAccommodationRoom = "accommodation_room"
 	TargetTypeEvent             = "event"
+	TargetTypePoster            = "poster"
 
 	SourceManual      = "MANUAL"
 	SourceAIGenerated = "AI_GENERATED"
@@ -172,7 +173,7 @@ func validateCategory(c string) error {
 func validateTargetType(t string) error {
 	switch strings.TrimSpace(t) {
 	case TargetTypeVenue, TargetTypeTransportRequest, TargetTypeAccommodationPool,
-		TargetTypeAccommodationRoom, TargetTypeEvent:
+		TargetTypeAccommodationRoom, TargetTypeEvent, TargetTypePoster:
 		return nil
 	default:
 		return fmt.Errorf("invalid target_type")

@@ -109,21 +109,24 @@ routes:
 
   # Finance / procurement
   - { method: GET, path: /procurement, permission: procurement.read, scope: org }
+  - { method: POST, path: /procurement, permission: procurement.write, scope: org }
   - { method: GET, path: /procurement/:id, permission: procurement.read, scope: org }
+  - { method: PATCH, path: /procurement/:id, permission: procurement.write, scope: org }
+  - { method: POST, path: /procurement/:id/submit, permission: procurement.write, scope: org }
+  - { method: POST, path: /procurement/:id/cancel, permission: procurement.write, scope: org }
   - { method: GET, path: /procurement/:id/comment, permission: procurement.comment, scope: org }
   - { method: POST, path: /procurement/:id/comment, permission: procurement.comment, scope: org }
-  - { method: PATCH, path: /procurement/:id/comment/:commentId, permission: procurement.comment, scope: org }
   - { method: DELETE, path: /procurement/:id/comment/:commentId, permission: procurement.comment, scope: org }
   - { method: POST, path: /procurement/:id/approve, permission: procurement.approve, scope: org }
   - { method: POST, path: /procurement/:id/reject, permission: procurement.approve, scope: org }
   - { method: GET, path: /procurement/:id/timeline, permission: procurement.read, scope: org }
   - { method: GET, path: /procurement/:id/bills, permission: bill.read, scope: org }
   - { method: POST, path: /procurement/:id/bills, permission: bill.write, scope: org }
-  - { method: GET, path: /bill, permission: bill.read, scope: org }
-  - { method: POST, path: /bill, permission: bill.write, scope: org }
-  - { method: GET, path: /bill/:id, permission: bill.read, scope: org }
-  - { method: PATCH, path: /bill/:id, permission: bill.write, scope: org }
-  - { method: DELETE, path: /bill/:id, permission: bill.write, scope: org }
+  - { method: GET, path: /procurement/bill/:billId, permission: bill.read, scope: org }
+  - { method: POST, path: /procurement/bill/:billId/submit, permission: bill.write, scope: org }
+  - { method: POST, path: /procurement/bill/:billId/approve, permission: procurement.approve, scope: org }
+  - { method: POST, path: /procurement/bill/:billId/reject, permission: procurement.approve, scope: org }
+  - { method: DELETE, path: /procurement/bill/:billId, permission: bill.write, scope: org }
 
   # Posters (PR)
   - { method: GET, path: /poster, permission: poster.read, scope: org }
@@ -137,3 +140,9 @@ routes:
   - { method: GET, path: /poster/:id/comment, permission: poster.read, scope: org }
   - { method: POST, path: /poster/:id/comment, permission: poster.write, scope: org }
   - { method: GET, path: /poster/:id/timeline, permission: poster.read, scope: org }
+  - { method: POST, path: /poster/:id/attachment, permission: poster.write, scope: org }
+  - { method: GET, path: /poster/:id/attachment/:attachmentId, permission: poster.read, scope: org }
+  - { method: POST, path: /poster/:id/reviewer, permission: poster.write, scope: org }
+  - { method: DELETE, path: /poster/:id/reviewer/:userId, permission: poster.write, scope: org }
+  - { method: GET, path: /poster/:id/version, permission: poster.read, scope: org }
+  - { method: GET, path: /poster/:id/version/:version, permission: poster.read, scope: org }

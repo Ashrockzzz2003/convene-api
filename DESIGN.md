@@ -34,7 +34,7 @@ Do not skip the service layer. If there is no extra logic, the service still pro
 | --- | --- |
 | `cmd/` | Process entry points. `cmd/api` is the HTTP server. `cmd/notification`, `cmd/notification-skip`, and `cmd/event-transfer` are workers/utilities. |
 | `internal/` | Application code. Not importable from outside this module. |
-| `config/` | Runtime and generator inputs. API TOML, error YAML, worker configs. |
+| `config/` | Runtime and generator inputs. API TOML, ACL YAML (`config/acl/`), approval policies (`config/approval/policies.yaml`), error YAML, worker configs. |
 | `db/` | Desired Postgres schema (`pgschema/`) and Atlas migrations (`migrations/`). |
 | `deployment/` | Compose files and image Dockerfiles. Default stack is `deployment/compose.yml`. |
 | `devtools/` | Generators (`codegen/`), Just recipes, SQL helper scripts, product `PLAN.md`. |
@@ -56,8 +56,9 @@ Do not skip the service layer. If there is no extra logic, the service still pro
 | Path | Purpose |
 | --- | --- |
 | `internal/api/` | HTTP bootstrap and generated route tree. `bootstrap.go` mounts services and CORS. |
-| `internal/controller/{service}/` | HTTP handlers and `ConfigRouter`. One folder per mounted service (`auth`, `devutil` today). |
+| `internal/controller/{service}/` | HTTP handlers and `ConfigRouter`. Mounted services include `auth`, `venue`, `event`, `staff`, `poster`, `procurement`, transport, accommodation, and related mounts. |
 | `internal/service/{service}/` | Business logic. `NewService(store, log)` is required by the route generator. |
+| `internal/approval/` | Shared multi-approval engine (not an HTTP mount). YAML policies + `approval_case` / `approval_assignee`. Domains call it from services. |
 | `internal/datarepo/` | Persistence. `store.go` holds shared clients. `extensions.go` constructs per-domain repos. |
 | `internal/models/` | Request/response types. Types used with `request.Validate` must implement `Validate() error`. |
 | `internal/infra/` | Clients for Postgres (`db`), Redis (`kv`), RabbitMQ (`amqp`), RustFS (`rustfs`). |
@@ -67,8 +68,17 @@ Do not skip the service layer. If there is no extra logic, the service still pro
 | `internal/literals/` | Log namespaces and user-facing failure strings. |
 | `internal/logger/` | Zap logger. |
 
-Placeholder datarepo interfaces already exist for planned domains (`perms`, `procurement`, `finance`, `transport`, `accommodation`, `venue`, `event`, `staff`, `files`). They are not mounted until the matching controller/service exist and the route is `ENABLED`.
+Placeholder datarepo interfaces remain for domains not yet enabled (`perms`, `finance` as a separate mount, `files`). Live domains are `ENABLED` in `config/api/config.toml` and mounted via `just routegen`.
 
+## Multi-approval
+
+Cross-cutting workflow for posters, procurements, and bills:
+
+- Config: `config/approval/policies.yaml` (loaded at API boot next to the ACL catalog).
+- Tables: `approval_case` + `approval_assignee` (`db/pgschema/approval.sql`). Domain tables do **not** own reviewer rows.
+- Stages are ordered **org + role** combos (resolve org by slug or subject field such as `vertical_org_id`). Optional reviewers are chip-only.
+- `skip_if_proposer_holds` skips a mandatory stage when the proposer already has that org+role.
+- Engine: `internal/approval` — `OpenCase`, `RecordDecision`, `AddOptional`, `Enrich`. Domain services own status machines and flip resource status when the case completes.
 ## Reuse queries and repos
 
 sqlc queries are **shared data access**, not per-endpoint copies. Handwritten SQL lives in `internal/infra/db/queries/` grouped by table or domain (`auth_identity.sql`, `session.sql`), never by HTTP handler.

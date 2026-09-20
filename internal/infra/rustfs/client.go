@@ -31,6 +31,13 @@ type PresignedPut struct {
 	URL       string
 }
 
+// PresignedGet describes a time-limited URL for downloading one object.
+type PresignedGet struct {
+	ExpiresAt time.Time
+	Method    string
+	URL       string
+}
+
 func New(ctx context.Context, cfg Config, log *logger.Logger) (*Client, error) {
 	if !cfg.Enabled {
 		log.Info(ctx, "RustFS not enabled")
@@ -88,6 +95,23 @@ func (c *Client) PresignPut(ctx context.Context, objectKey, contentType string) 
 	return PresignedPut{
 		ExpiresAt: time.Now().Add(c.expiresIn),
 		Headers:   request.SignedHeader.Clone(),
+		Method:    request.Method,
+		URL:       request.URL,
+	}, nil
+}
+
+// PresignGet creates a time-limited path-style URL for downloading one object.
+func (c *Client) PresignGet(ctx context.Context, objectKey string) (PresignedGet, error) {
+	request, err := c.presign.PresignGetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(c.Bucket),
+		Key:    aws.String(objectKey),
+	}, s3.WithPresignExpires(c.expiresIn))
+	if err != nil {
+		return PresignedGet{}, fmt.Errorf("presign RustFS GET for %q: %w", objectKey, err)
+	}
+
+	return PresignedGet{
+		ExpiresAt: time.Now().Add(c.expiresIn),
 		Method:    request.Method,
 		URL:       request.URL,
 	}, nil

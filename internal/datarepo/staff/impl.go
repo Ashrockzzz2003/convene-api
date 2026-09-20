@@ -161,6 +161,50 @@ func (r *repoImpl) GetOrgSlug(ctx context.Context, orgID uuid.UUID) (string, err
 	return org.Slug, nil
 }
 
+func (r *repoImpl) EnsurePlatformRole(ctx context.Context, userID uuid.UUID, roleName string, now time.Time) error {
+	var roleID uuid.UUID
+	err := r.dbtx.QueryRow(ctx, `
+		SELECT id FROM role
+		WHERE name = $1 AND scope = 'PLATFORM'
+	`, roleName).Scan(&roleID)
+	if err != nil {
+		return err
+	}
+	_, err = r.dbtx.Exec(ctx, `
+		INSERT INTO legacy_user_role (user_id, role_id, created_at)
+		VALUES ($1, $2, $3)
+		ON CONFLICT (user_id, role_id) DO NOTHING
+	`, userID, roleID, now.UTC())
+	return err
+}
+
+func (r *repoImpl) ListGeneralAdminUserIDs(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+	out := map[uuid.UUID]bool{}
+	if len(userIDs) == 0 {
+		return out, nil
+	}
+	rows, err := r.dbtx.Query(ctx, `
+		SELECT lur.user_id
+		FROM legacy_user_role AS lur
+		JOIN role AS r ON r.id = lur.role_id
+		WHERE lur.user_id = ANY($1::uuid[])
+		  AND r.name = 'general_admin'
+		  AND r.scope = 'PLATFORM'
+	`, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
 func mapUserRow(
 	id uuid.UUID,
 	name, email string,

@@ -24,6 +24,7 @@ const (
 	RouterAccommodation   Namespace = "router.accommodation"
 	RouterEvent           Namespace = "router.event"
 	RouterStaff           Namespace = "router.staff"
+	RouterPoster          Namespace = "router.poster"
 )
 
 const (
@@ -39,6 +40,7 @@ const (
 	ServiceTransport      Namespace = "service.transport"
 	ServiceEvent          Namespace = "service.event"
 	ServiceStaff          Namespace = "service.staff"
+	ServicePoster         Namespace = "service.poster"
 )
 
 const (
@@ -54,6 +56,8 @@ const (
 	RepoTransport      Namespace = "datarepo.transport"
 	RepoEvent          Namespace = "datarepo.event"
 	RepoStaff          Namespace = "datarepo.staff"
+	RepoPoster         Namespace = "datarepo.poster"
+	RepoApproval       Namespace = "datarepo.approval"
 )
 
 const (

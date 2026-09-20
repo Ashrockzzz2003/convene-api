@@ -53,6 +53,33 @@ type AccommodationRoom struct {
 	UpdatedAt pgtype.Timestamp `db:"updated_at" json:"updated_at"`
 }
 
+type ApprovalAssignee struct {
+	ID        uuid.UUID        `db:"id" json:"id"`
+	CaseID    uuid.UUID        `db:"case_id" json:"case_id"`
+	Stage     pgtype.Int4      `db:"stage" json:"stage"`
+	Kind      string           `db:"kind" json:"kind"`
+	OrgID     pgtype.UUID      `db:"org_id" json:"org_id"`
+	RoleID    pgtype.UUID      `db:"role_id" json:"role_id"`
+	UserID    pgtype.UUID      `db:"user_id" json:"user_id"`
+	Required  bool             `db:"required" json:"required"`
+	Skipped   bool             `db:"skipped" json:"skipped"`
+	Status    string           `db:"status" json:"status"`
+	Reason    pgtype.Text      `db:"reason" json:"reason"`
+	DecidedAt pgtype.Timestamp `db:"decided_at" json:"decided_at"`
+	CreatedAt pgtype.Timestamp `db:"created_at" json:"created_at"`
+}
+
+type ApprovalCase struct {
+	ID             uuid.UUID        `db:"id" json:"id"`
+	SubjectType    string           `db:"subject_type" json:"subject_type"`
+	SubjectID      uuid.UUID        `db:"subject_id" json:"subject_id"`
+	PolicyKey      string           `db:"policy_key" json:"policy_key"`
+	ProposerUserID uuid.UUID        `db:"proposer_user_id" json:"proposer_user_id"`
+	Status         string           `db:"status" json:"status"`
+	CreatedAt      pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt      pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
 type AuthIdentity struct {
 	ID                    uuid.UUID          `db:"id" json:"id"`
 	UserID                uuid.UUID          `db:"user_id" json:"user_id"`
@@ -68,6 +95,23 @@ type AuthIdentity struct {
 	PasswordHash          pgtype.Text        `db:"password_hash" json:"password_hash"`
 	CreatedAt             pgtype.Timestamp   `db:"created_at" json:"created_at"`
 	UpdatedAt             pgtype.Timestamp   `db:"updated_at" json:"updated_at"`
+}
+
+type Bill struct {
+	ID               uuid.UUID        `db:"id" json:"id"`
+	ProcurementID    uuid.UUID        `db:"procurement_id" json:"procurement_id"`
+	OrgID            uuid.UUID        `db:"org_id" json:"org_id"`
+	VerticalOrgID    uuid.UUID        `db:"vertical_org_id" json:"vertical_org_id"`
+	FileName         string           `db:"file_name" json:"file_name"`
+	FileType         string           `db:"file_type" json:"file_type"`
+	StorageKey       string           `db:"storage_key" json:"storage_key"`
+	SizeBytes        pgtype.Int8      `db:"size_bytes" json:"size_bytes"`
+	AmountCents      pgtype.Int8      `db:"amount_cents" json:"amount_cents"`
+	Status           string           `db:"status" json:"status"`
+	UploadedByUserID uuid.UUID        `db:"uploaded_by_user_id" json:"uploaded_by_user_id"`
+	RejectionReason  pgtype.Text      `db:"rejection_reason" json:"rejection_reason"`
+	CreatedAt        pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt        pgtype.Timestamp `db:"updated_at" json:"updated_at"`
 }
 
 type Event struct {
@@ -135,6 +179,93 @@ type OrgMember struct {
 	State     string           `db:"state" json:"state"`
 	CreatedAt pgtype.Timestamp `db:"created_at" json:"created_at"`
 	UpdatedAt pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
+type Poster struct {
+	ID                uuid.UUID        `db:"id" json:"id"`
+	LineageID         uuid.UUID        `db:"lineage_id" json:"lineage_id"`
+	Version           int32            `db:"version" json:"version"`
+	OrgID             uuid.UUID        `db:"org_id" json:"org_id"`
+	VenueID           pgtype.UUID      `db:"venue_id" json:"venue_id"`
+	EventID           pgtype.UUID      `db:"event_id" json:"event_id"`
+	Title             string           `db:"title" json:"title"`
+	Details           string           `db:"details" json:"details"`
+	PosterType        string           `db:"poster_type" json:"poster_type"`
+	Status            string           `db:"status" json:"status"`
+	VenueName         string           `db:"venue_name" json:"venue_name"`
+	EventName         pgtype.Text      `db:"event_name" json:"event_name"`
+	RequestedByUserID uuid.UUID        `db:"requested_by_user_id" json:"requested_by_user_id"`
+	AssignedDesigner  pgtype.Text      `db:"assigned_designer" json:"assigned_designer"`
+	RejectionReason   pgtype.Text      `db:"rejection_reason" json:"rejection_reason"`
+	DueAt             pgtype.Timestamp `db:"due_at" json:"due_at"`
+	CreatedAt         pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt         pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
+type PosterAttachment struct {
+	ID         uuid.UUID        `db:"id" json:"id"`
+	PosterID   uuid.UUID        `db:"poster_id" json:"poster_id"`
+	Name       string           `db:"name" json:"name"`
+	Kind       string           `db:"kind" json:"kind"`
+	StorageKey string           `db:"storage_key" json:"storage_key"`
+	SizeBytes  pgtype.Int8      `db:"size_bytes" json:"size_bytes"`
+	Dimensions pgtype.Text      `db:"dimensions" json:"dimensions"`
+	UploadedBy uuid.UUID        `db:"uploaded_by" json:"uploaded_by"`
+	CreatedAt  pgtype.Timestamp `db:"created_at" json:"created_at"`
+}
+
+type PosterComment struct {
+	ID           uuid.UUID        `db:"id" json:"id"`
+	PosterID     uuid.UUID        `db:"poster_id" json:"poster_id"`
+	AuthorUserID uuid.UUID        `db:"author_user_id" json:"author_user_id"`
+	Body         string           `db:"body" json:"body"`
+	CreatedAt    pgtype.Timestamp `db:"created_at" json:"created_at"`
+	DeletedAt    pgtype.Timestamp `db:"deleted_at" json:"deleted_at"`
+}
+
+type PosterTimeline struct {
+	ID          uuid.UUID        `db:"id" json:"id"`
+	PosterID    uuid.UUID        `db:"poster_id" json:"poster_id"`
+	Kind        string           `db:"kind" json:"kind"`
+	Message     string           `db:"message" json:"message"`
+	Detail      pgtype.Text      `db:"detail" json:"detail"`
+	ActorUserID uuid.UUID        `db:"actor_user_id" json:"actor_user_id"`
+	OccurredAt  pgtype.Timestamp `db:"occurred_at" json:"occurred_at"`
+}
+
+type Procurement struct {
+	ID                uuid.UUID        `db:"id" json:"id"`
+	OrgID             uuid.UUID        `db:"org_id" json:"org_id"`
+	VerticalOrgID     uuid.UUID        `db:"vertical_org_id" json:"vertical_org_id"`
+	VenueID           pgtype.UUID      `db:"venue_id" json:"venue_id"`
+	EventID           pgtype.UUID      `db:"event_id" json:"event_id"`
+	Title             string           `db:"title" json:"title"`
+	Description       string           `db:"description" json:"description"`
+	AmountCents       pgtype.Int8      `db:"amount_cents" json:"amount_cents"`
+	Status            string           `db:"status" json:"status"`
+	RequestedByUserID uuid.UUID        `db:"requested_by_user_id" json:"requested_by_user_id"`
+	RejectionReason   pgtype.Text      `db:"rejection_reason" json:"rejection_reason"`
+	CreatedAt         pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt         pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
+type ProcurementComment struct {
+	ID            uuid.UUID        `db:"id" json:"id"`
+	ProcurementID uuid.UUID        `db:"procurement_id" json:"procurement_id"`
+	AuthorUserID  uuid.UUID        `db:"author_user_id" json:"author_user_id"`
+	Body          string           `db:"body" json:"body"`
+	CreatedAt     pgtype.Timestamp `db:"created_at" json:"created_at"`
+	DeletedAt     pgtype.Timestamp `db:"deleted_at" json:"deleted_at"`
+}
+
+type ProcurementTimeline struct {
+	ID            uuid.UUID        `db:"id" json:"id"`
+	ProcurementID uuid.UUID        `db:"procurement_id" json:"procurement_id"`
+	Kind          string           `db:"kind" json:"kind"`
+	Message       string           `db:"message" json:"message"`
+	Detail        pgtype.Text      `db:"detail" json:"detail"`
+	ActorUserID   uuid.UUID        `db:"actor_user_id" json:"actor_user_id"`
+	OccurredAt    pgtype.Timestamp `db:"occurred_at" json:"occurred_at"`
 }
 
 type Role struct {

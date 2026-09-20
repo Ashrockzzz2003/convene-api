@@ -96,7 +96,7 @@ func (s *impl) canViewUser(principal authmodels.AuthenticatedPrincipal, membersh
 	return false
 }
 
-func mapDTO(u *repo.User, orgs []repo.OrgMembership, provisional string) models.UserDTO {
+func mapDTO(u *repo.User, orgs []repo.OrgMembership, provisional string, isGeneralAdmin bool) models.UserDTO {
 	refs := make([]models.OrgRefDTO, 0, len(orgs))
 	for _, o := range orgs {
 		if o.UserID != u.ID {
@@ -109,14 +109,15 @@ func mapDTO(u *repo.User, orgs []repo.OrgMembership, provisional string) models.
 		})
 	}
 	dto := models.UserDTO{
-		ID:        u.ID,
-		Name:      u.Name,
-		Email:     u.EmailNormalized,
-		Phone:     u.Phone,
-		State:     u.State,
-		Orgs:      refs,
-		CreatedAt: u.CreatedAt,
-		UpdatedAt: u.UpdatedAt,
+		ID:             u.ID,
+		Name:           u.Name,
+		Email:          u.EmailNormalized,
+		Phone:          u.Phone,
+		State:          u.State,
+		IsGeneralAdmin: isGeneralAdmin,
+		Orgs:           refs,
+		CreatedAt:      u.CreatedAt,
+		UpdatedAt:      u.UpdatedAt,
 	}
 	if provisional != "" {
 		dto.ProvisionalPassword = &provisional

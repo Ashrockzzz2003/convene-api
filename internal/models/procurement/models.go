@@ -1,0 +1,206 @@
+package procurementmodels
+
+import (
+	"fmt"
+	"time"
+
+	v "github.com/go-ozzo/ozzo-validation/v4"
+	"github.com/go-ozzo/ozzo-validation/v4/is"
+	"github.com/google/uuid"
+)
+
+const (
+	OrgSlugFinance = "finance"
+
+	StatusDraft     = "DRAFT"
+	StatusInReview  = "IN_REVIEW"
+	StatusApproved  = "APPROVED"
+	StatusRejected  = "REJECTED"
+	StatusCancelled = "CANCELLED"
+
+	TimelineCreated        = "CREATED"
+	TimelineEdited         = "EDITED"
+	TimelineStatusChanged  = "STATUS_CHANGED"
+	TimelineCommentAdded   = "COMMENT_ADDED"
+	TimelineReviewRecorded = "REVIEW_RECORDED"
+	TimelineBillAdded      = "BILL_ADDED"
+)
+
+type StageAssigneeDTO struct {
+	Stage  int32     `json:"stage"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+type ReviewerDTO struct {
+	UserID    *uuid.UUID `json:"user_id,omitempty"`
+	Name      string     `json:"name,omitempty"`
+	Kind      string     `json:"kind"`
+	OrgSlug   *string    `json:"org_slug,omitempty"`
+	RoleName  *string    `json:"role_name,omitempty"`
+	Stage     *int32     `json:"stage,omitempty"`
+	Status    string     `json:"status"`
+	Reason    *string    `json:"reason,omitempty"`
+	DecidedAt *time.Time `json:"decided_at,omitempty"`
+}
+
+type ReviewSummaryDTO struct {
+	CurrentStage    *int32 `json:"current_stage,omitempty"`
+	MandatoryDone   bool   `json:"mandatory_done"`
+	FinanceApproved bool   `json:"finance_approved"`
+	VerticalSkipped bool   `json:"vertical_skipped"`
+}
+
+type CreateProcurementRequest struct {
+	VerticalOrgID uuid.UUID  `json:"vertical_org_id"`
+	VenueID       *uuid.UUID `json:"venue_id,omitempty"`
+	EventID       *uuid.UUID `json:"event_id,omitempty"`
+	Title         string     `json:"title"`
+	Description   string     `json:"description"`
+	AmountCents   *int64     `json:"amount_cents,omitempty"`
+}
+
+func (r CreateProcurementRequest) Validate() error {
+	return v.ValidateStruct(&r,
+		v.Field(&r.VerticalOrgID, v.Required),
+		v.Field(&r.Title, v.Required, v.Length(1, 200)),
+		v.Field(&r.Description, v.Length(0, 4000)),
+	)
+}
+
+type UpdateProcurementRequest struct {
+	Title       *string    `json:"title,omitempty"`
+	Description *string    `json:"description,omitempty"`
+	AmountCents *int64     `json:"amount_cents,omitempty"`
+	VenueID     *uuid.UUID `json:"venue_id,omitempty"`
+	EventID     *uuid.UUID `json:"event_id,omitempty"`
+}
+
+func (r UpdateProcurementRequest) Validate() error {
+	return v.ValidateStruct(&r,
+		v.Field(&r.Title, v.NilOrNotEmpty, v.Length(1, 200)),
+		v.Field(&r.Description, v.Length(0, 4000)),
+	)
+}
+
+type SubmitProcurementRequest struct {
+	StageAssignees      []StageAssigneeDTO `json:"stage_assignees"`
+	OptionalReviewerIDs []uuid.UUID        `json:"optional_reviewer_ids"`
+}
+
+func (r SubmitProcurementRequest) Validate() error {
+	return nil
+}
+
+type RejectRequest struct {
+	Reason string `json:"reason"`
+}
+
+func (r RejectRequest) Validate() error {
+	return v.ValidateStruct(&r, v.Field(&r.Reason, v.Required, v.Length(1, 2000)))
+}
+
+type CommentRequest struct {
+	Body string `json:"body"`
+}
+
+func (r CommentRequest) Validate() error {
+	return v.ValidateStruct(&r, v.Field(&r.Body, v.Required, v.Length(1, 4000)))
+}
+
+type ProcurementDTO struct {
+	ID                uuid.UUID         `json:"id"`
+	OrgID             uuid.UUID         `json:"org_id"`
+	VerticalOrgID     uuid.UUID         `json:"vertical_org_id"`
+	VenueID           *uuid.UUID        `json:"venue_id,omitempty"`
+	EventID           *uuid.UUID        `json:"event_id,omitempty"`
+	Title             string            `json:"title"`
+	Description       string            `json:"description"`
+	AmountCents       *int64            `json:"amount_cents,omitempty"`
+	Status            string            `json:"status"`
+	RequestedByUserID uuid.UUID         `json:"requested_by_user_id"`
+	RejectionReason   *string           `json:"rejection_reason,omitempty"`
+	CreatedAt         time.Time         `json:"created_at"`
+	UpdatedAt         time.Time         `json:"updated_at"`
+	Reviewers         []ReviewerDTO     `json:"reviewers,omitempty"`
+	ReviewSummary     *ReviewSummaryDTO `json:"review_summary,omitempty"`
+	Comments          []CommentDTO      `json:"comments,omitempty"`
+	Timeline          []TimelineDTO     `json:"timeline,omitempty"`
+	Bills             []BillDTO         `json:"bills,omitempty"`
+}
+
+type CommentDTO struct {
+	ID           uuid.UUID `json:"id"`
+	AuthorUserID uuid.UUID `json:"author_user_id"`
+	AuthorName   string    `json:"author_name,omitempty"`
+	Body         string    `json:"body"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+type TimelineDTO struct {
+	ID          uuid.UUID `json:"id"`
+	Kind        string    `json:"kind"`
+	Message     string    `json:"message"`
+	Detail      *string   `json:"detail,omitempty"`
+	ActorUserID uuid.UUID `json:"actor_user_id"`
+	OccurredAt  time.Time `json:"occurred_at"`
+}
+
+type BillDTO struct {
+	ID               uuid.UUID         `json:"id"`
+	ProcurementID    uuid.UUID         `json:"procurement_id"`
+	OrgID            uuid.UUID         `json:"org_id"`
+	VerticalOrgID    uuid.UUID         `json:"vertical_org_id"`
+	FileName         string            `json:"file_name"`
+	FileType         string            `json:"file_type"`
+	StorageKey       string            `json:"storage_key"`
+	DownloadURL      *string           `json:"download_url,omitempty"`
+	ExpiresAt        *time.Time        `json:"expires_at,omitempty"`
+	SizeBytes        *int64            `json:"size_bytes,omitempty"`
+	AmountCents      *int64            `json:"amount_cents,omitempty"`
+	Status           string            `json:"status"`
+	UploadedByUserID uuid.UUID         `json:"uploaded_by_user_id"`
+	RejectionReason  *string           `json:"rejection_reason,omitempty"`
+	CreatedAt        time.Time         `json:"created_at"`
+	UpdatedAt        time.Time         `json:"updated_at"`
+	Reviewers        []ReviewerDTO     `json:"reviewers,omitempty"`
+	ReviewSummary    *ReviewSummaryDTO `json:"review_summary,omitempty"`
+}
+
+type CreateBillMeta struct {
+	FileName    string `json:"file_name"`
+	FileType    string `json:"file_type"`
+	AmountCents *int64 `json:"amount_cents,omitempty"`
+}
+
+func ParseProcurementID(raw string) (uuid.UUID, error) {
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("invalid procurement id")
+	}
+	return id, nil
+}
+
+func ParseBillID(raw string) (uuid.UUID, error) {
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("invalid bill id")
+	}
+	return id, nil
+}
+
+func ParseCommentID(raw string) (uuid.UUID, error) {
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("invalid comment id")
+	}
+	return id, nil
+}
+
+func ParseUserID(raw string) (uuid.UUID, error) {
+	id, err := uuid.Parse(raw)
+	if err != nil || id == uuid.Nil {
+		return uuid.Nil, fmt.Errorf("invalid user id")
+	}
+	_ = is.UUID
+	return id, nil
+}

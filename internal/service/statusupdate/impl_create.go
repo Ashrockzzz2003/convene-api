@@ -72,6 +72,16 @@ func (s *impl) Create(
 			return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
 		}
 	}
+	if req.TargetType == models.TargetTypePoster {
+		poster, err := s.store.GetPosterRepo().GetHeadByLineageID(ctx, req.TargetID)
+		if err != nil {
+			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if poster == nil {
+			return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+		}
+	}
 
 	now := time.Now().UTC()
 	row, err := s.store.GetStatusUpdateRepo().Insert(ctx, repo.InsertParams{
