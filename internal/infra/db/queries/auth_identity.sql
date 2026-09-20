@@ -10,27 +10,10 @@ INSERT INTO auth_identity (
 VALUES ($1, $2, $3)
 RETURNING *;
 
--- name: GetUserForPasswordLogin :one
+-- name: GetUserIdentityByEmailForUpdate :one
 SELECT
-  ai.id,
   ai.user_id,
   ai.password_hash,
-  ai.created_at,
-  ai.updated_at,
-  u.name,
-  u.email_normalized,
-  u.email_verified,
-  u.state,
-  u.suspended_at
-FROM auth_identity AS ai
-JOIN "user" AS u
-  ON u.id = ai.user_id
-WHERE u.email_normalized = $1
-FOR UPDATE OF u;
-
--- name: GetUserForEmailVerificationResend :one
-SELECT
-  ai.user_id,
   u.email_normalized,
   u.email_verified,
   u.state

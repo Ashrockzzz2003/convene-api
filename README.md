@@ -2,6 +2,8 @@
 
 Convene's Go API and background workers live in this repository. The default local stack is PostgreSQL 16, Redis 7, and RustFS. The API listens on port `8080`.
 
+Repository layout and how a request moves through the code: [DESIGN.md](DESIGN.md).
+
 ## Prerequisites
 
 Install these on the host:
@@ -152,7 +154,7 @@ These stacks are not part of the API quick start:
 | `just traefic` | Traefik on ports `80`, `443`, and `8080` |
 | `just bao` | OpenBao development server on port `8200` |
 
-The CI and Traefik Compose files use an external network named `proxy`. Their socket mounts are configured for the project's Podman setup. Read the files in `docker/compose/` before using these stacks with Docker. Traefik's dashboard uses port `8080`, so it cannot run beside the API without a port change.
+The CI and Traefik Compose files use an external network named `proxy`. Their socket mounts are configured for the project's Podman setup. Read the files in `deployment/` before using these stacks with Docker. Traefik's dashboard uses port `8080`, so it cannot run beside the API without a port change.
 
 The `apihot`, worker, and `allpodsup` recipes are not part of the supported setup path. Their current configuration refers to missing paths or files. Use `just api dev` for the API, use `go run ./cmd/email-worker` for the email-worker stub, and start optional Compose stacks with the individual commands above.
 

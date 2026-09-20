@@ -21,7 +21,6 @@ type AuthIdentity struct {
 	RefreshTokenExpiresAt pgtype.Timestamptz `db:"refresh_token_expires_at" json:"refresh_token_expires_at"`
 	Scope                 pgtype.Text        `db:"scope" json:"scope"`
 	IDToken               pgtype.Text        `db:"id_token" json:"id_token"`
-	EmailNormalized       pgtype.Text        `db:"email_normalized" json:"email_normalized"`
 	PasswordHash          pgtype.Text        `db:"password_hash" json:"password_hash"`
 	CreatedAt             pgtype.Timestamp   `db:"created_at" json:"created_at"`
 	UpdatedAt             pgtype.Timestamp   `db:"updated_at" json:"updated_at"`

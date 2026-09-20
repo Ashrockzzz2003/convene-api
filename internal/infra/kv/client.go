@@ -10,7 +10,7 @@ import (
 
 type Config struct {
 	Enabled            bool          `koanf:"enabled"`
-	URL                string        `koanf:"address"`
+	URL                string        `koanf:"url"`
 	Username           string        `koanf:"username"`
 	Password           string        `koanf:"password"`
 	DB                 int           `koanf:"db"`
@@ -31,8 +31,7 @@ func New(ctx context.Context, cfg Config, log *logger.Logger) (*Client, error) {
 		return nil, nil
 	}
 
-	rdb := redis.NewClient(&redis.Options{
-		Addr:            cfg.URL,
+	opts := &redis.Options{
 		Username:        cfg.Username,
 		Password:        cfg.Password,
 		DB:              cfg.DB,
@@ -42,7 +41,29 @@ func New(ctx context.Context, cfg Config, log *logger.Logger) (*Client, error) {
 		PoolSize:        cfg.PoolSize,
 		MinIdleConns:    cfg.MinIdleConnections,
 		ConnMaxIdleTime: 5 * time.Minute,
-	})
+	}
+	if cfg.URL != "" {
+		parsed, err := redis.ParseURL(cfg.URL)
+		if err != nil {
+			opts.Addr = cfg.URL
+		} else {
+			opts = parsed
+			opts.PoolSize = cfg.PoolSize
+			opts.MinIdleConns = cfg.MinIdleConnections
+			opts.ConnMaxIdleTime = 5 * time.Minute
+			if cfg.DialTimeout > 0 {
+				opts.DialTimeout = cfg.DialTimeout
+			}
+			if cfg.ReadTimeout > 0 {
+				opts.ReadTimeout = cfg.ReadTimeout
+			}
+			if cfg.WriteTimeout > 0 {
+				opts.WriteTimeout = cfg.WriteTimeout
+			}
+		}
+	}
+
+	rdb := redis.NewClient(opts)
 
 	if err := rdb.Ping(ctx).Err(); err != nil {
 		_ = rdb.Close()

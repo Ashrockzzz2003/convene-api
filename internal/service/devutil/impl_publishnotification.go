@@ -7,13 +7,13 @@ import (
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/amqp"
 	devutilmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/devutil"
-	"uuid"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/idutils"
 )
 
 var ErrNotificationQueueUnavailable = errors.New("notification queue unavailable")
 
 func (s *impl) PublishNotification(_ context.Context, req *devutilmodels.NotificationRequest) (devutilmodels.NotificationAcceptedResponse, error) {
-	notificationID := uuid.NewV7().String()
+	notificationID := idutils.NewUUID().String()
 	envelope := devutilmodels.NotificationEnvelope{
 		Version:          1,
 		NotificationID:   notificationID,
