@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"sync"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/api"
@@ -61,6 +62,10 @@ func loadAppConfig() (*AppConfig, error) {
 	var cfg AppConfig
 	if err := k.Unmarshal("", &cfg); err != nil {
 		return nil, err
+	}
+
+	if url := os.Getenv("DATABASE_URL"); url != "" {
+		cfg.DB.URL = url
 	}
 
 	// Use for DEBUGGING purposes

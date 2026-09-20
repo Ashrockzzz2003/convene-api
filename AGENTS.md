@@ -21,7 +21,7 @@ just api dev
 
 ## Code and generated files
 
-Application entry points live in `cmd/`. Most application code lives in `internal/`. Configuration lives in `config/`.
+Application entry points live in `cmd/`. Most application code lives in `internal/`. Configuration lives in `config/`. Generators live in `devtools/codegen/`. Compose files live in `deployment/`.
 
 Do not edit generated files by hand. This includes:
 

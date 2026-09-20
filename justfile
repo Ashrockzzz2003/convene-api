@@ -3,11 +3,11 @@ set dotenv-load := true
 
 ATLAS_ENV := "api"
 
-import 'recipes/compose.just'
-import 'recipes/db.just'
-import 'recipes/api.just'
-import 'recipes/worker.just'
-import 'recipes/gen.just'
+import 'devtools/recipes/compose.just'
+import 'devtools/recipes/db.just'
+import 'devtools/recipes/api.just'
+import 'devtools/recipes/worker.just'
+import 'devtools/recipes/gen.just'
 
 # See the list of commands available
 [group("utils")]

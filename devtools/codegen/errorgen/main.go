@@ -9,9 +9,9 @@ import (
 func main() {
 	kindConfigPath := flag.String("kind-config", "./config/errors/err_kind.yaml", "path to error-kind YAML")
 	codeConfigDir := flag.String("code-config-dir", "./config/errors", "directory containing err_code_*.yaml files")
-	errKindTemplatePath := flag.String("kind-template", "./codegen/templates/cust_err_kind.gen.go.tmpl", "path to error-kind template")
-	errCodeTemplatePath := flag.String("code-template", "./codegen/templates/cust_err_code.gen.go.tmpl", "path to error-code template")
-	errTemplatePath := flag.String("errors-template", "./codegen/templates/cust_err.gen.go.tmpl", "path to custom-errors template")
+	errKindTemplatePath := flag.String("kind-template", "./devtools/codegen/templates/cust_err_kind.gen.go.tmpl", "path to error-kind template")
+	errCodeTemplatePath := flag.String("code-template", "./devtools/codegen/templates/cust_err_code.gen.go.tmpl", "path to error-code template")
+	errTemplatePath := flag.String("errors-template", "./devtools/codegen/templates/cust_err.gen.go.tmpl", "path to custom-errors template")
 
 	kindOutputPath := flag.String("kind-output", "./internal/custerr/cust_err_kind.gen.go", "path to generated error-kind file")
 	codeOutputPath := flag.String("code-output", "./internal/custerr/cust_err_code.gen.go", "path to generated error-code file")
