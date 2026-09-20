@@ -27,7 +27,9 @@ SELECT
   s.expires_at,
   s.last_seen_at,
   s.revoked_at,
-  u.state
+  u.state,
+  u.email_normalized,
+  u.is_platform_administrator
 FROM session AS s
 JOIN "user" AS u
   ON u.id = s.user_id

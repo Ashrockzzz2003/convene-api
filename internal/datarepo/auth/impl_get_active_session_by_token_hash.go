@@ -20,8 +20,10 @@ func (r *repoImpl) GetActiveSessionByTokenHash(ctx context.Context, tokenHash st
 	}
 
 	return ActiveSession{
-		ID:       row.ID,
-		UserID:   row.UserID,
-		Audience: row.Audience,
+		ID:                      row.ID,
+		UserID:                  row.UserID,
+		Audience:                row.Audience,
+		EmailNormalized:         row.EmailNormalized,
+		IsPlatformAdministrator: row.IsPlatformAdministrator,
 	}, nil
 }

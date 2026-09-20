@@ -6,10 +6,14 @@ import (
 	"time"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/datarepo"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/textutils"
 	"github.com/jackc/pgx/v5"
 )
+
+var errLoginRejected = errors.New("login rejected")
 
 func (s *impl) LoginWithEmailPassword(ctx context.Context, req *models.LoginRequest) (models.LoginResponse, error) {
 	var (
@@ -22,36 +26,50 @@ func (s *impl) LoginWithEmailPassword(ctx context.Context, req *models.LoginRequ
 		}
 	)
 
+	req.Email = textutils.NormalizeEmail(req.Email)
+
 	issuedSession, session, err := newInitialSession(now)
 	if err != nil {
 		return resp, appErr
 	}
 
-	candidate, err := s.store.GetAuthRepo().GetPasswordLoginCandidate(ctx, req.Email)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return resp, appErr
-	}
+	err = s.store.InTx(ctx, func(store *datarepo.DataStore) error {
+		candidate, err := store.GetAuthRepo().GetPasswordLoginCandidate(ctx, req.Email)
+		if err != nil {
+			return err
+		}
+		if !candidate.Eligible {
+			return errLoginRejected
+		}
+
+		passwordMatches, err := pkg.VerifyHash(req.Password, candidate.PasswordHash)
+		if err != nil {
+			return err
+		}
+		if !passwordMatches {
+			return errLoginRejected
+		}
+
+		session.UserID = candidate.UserID
+		if err := store.GetAuthRepo().CreateInitialSession(ctx, session, now); err != nil {
+			return err
+		}
+
+		resp.User = models.LoginUser{
+			ID:                      candidate.UserID,
+			Email:                   candidate.EmailNormalized,
+			IsPlatformAdministrator: candidate.IsPlatformAdministrator,
+		}
+		return nil
+	})
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, errLoginRejected) {
+			return resp, appErr
+		}
 		appErr.Err = err
 		return resp, appErr
 	}
 
-	if !candidate.Eligible {
-		return resp, appErr
-	}
-
-	passwordMatches, err := pkg.VerifyHash(req.Password, candidate.PasswordHash)
-	if err != nil {
-		appErr.Err = err
-		appErr.Code = custerr.ERR_CODE_DEF_INTERNAL
-		appErr.Kind = custerr.ERR_KIND_INTERNAL
-		return resp, appErr
-	}
-	if !passwordMatches {
-		return resp, appErr
-	}
-	session.UserID = candidate.UserID
 	resp.Session = issuedSession
-
 	return resp, nil
 }

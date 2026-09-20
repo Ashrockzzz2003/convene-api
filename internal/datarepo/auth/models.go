@@ -30,9 +30,11 @@ type ResendResult struct {
 }
 
 type PasswordLoginCandidate struct {
-	UserID       uuid.UUID
-	PasswordHash string
-	Eligible     bool
+	UserID                  uuid.UUID
+	EmailNormalized         string
+	PasswordHash            string
+	Eligible                bool
+	IsPlatformAdministrator bool
 }
 
 type InitialSession struct {
@@ -46,7 +48,9 @@ type InitialSession struct {
 }
 
 type ActiveSession struct {
-	ID       uuid.UUID
-	UserID   uuid.UUID
-	Audience string
+	ID                      uuid.UUID
+	UserID                  uuid.UUID
+	Audience                string
+	EmailNormalized         string
+	IsPlatformAdministrator bool
 }

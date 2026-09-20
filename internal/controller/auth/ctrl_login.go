@@ -25,6 +25,7 @@ func (c *Controller) login(w http.ResponseWriter, r *http.Request) {
 
 	cookieutils.SetSessionCookie(w, resp.Session.Token, resp.Session.ExpiresAt)
 	c.resp.HTTPSuccess(r, w, http.StatusOK, models.LoginHTTPResponse{
+		User: resp.User,
 		Session: models.BrowserSession{
 			ID:            resp.Session.ID,
 			Identifier:    resp.Session.Identifier,

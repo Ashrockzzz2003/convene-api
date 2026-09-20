@@ -16,7 +16,8 @@ SELECT
   ai.password_hash,
   u.email_normalized,
   u.email_verified,
-  u.state
+  u.state,
+  u.is_platform_administrator
 FROM auth_identity AS ai
 JOIN "user" AS u
   ON u.id = ai.user_id

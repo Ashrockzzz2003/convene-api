@@ -30,6 +30,8 @@ func (s *impl) ValidateSession(ctx context.Context, token string) (models.Authen
 	resp.UserID = session.UserID
 	resp.SessionID = session.ID
 	resp.Audience = session.Audience
+	resp.Email = session.EmailNormalized
+	resp.IsPlatformAdministrator = session.IsPlatformAdministrator
 
 	return resp, nil
 }

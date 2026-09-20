@@ -38,6 +38,14 @@ func (c *Controller) ConfigRouter() {
 				Method:   http.MethodPost,
 				Handler:  c.login,
 			},
+			{
+				Endpoint: "/me",
+				Method:   http.MethodGet,
+				Handler:  c.me,
+				Middlewares: chi.Middlewares{
+					middleware.RequireSession(c.log, c.resp, c.srv),
+				},
+			},
 		},
 	}
 

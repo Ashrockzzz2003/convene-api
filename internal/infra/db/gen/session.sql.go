@@ -75,7 +75,9 @@ SELECT
   s.expires_at,
   s.last_seen_at,
   s.revoked_at,
-  u.state
+  u.state,
+  u.email_normalized,
+  u.is_platform_administrator
 FROM session AS s
 JOIN "user" AS u
   ON u.id = s.user_id
@@ -83,15 +85,17 @@ WHERE s.token = $1
 `
 
 type GetSessionForValidationByTokenRow struct {
-	ID            uuid.UUID        `db:"id" json:"id"`
-	UserID        uuid.UUID        `db:"user_id" json:"user_id"`
-	Identifier    string           `db:"identifier" json:"identifier"`
-	Audience      string           `db:"audience" json:"audience"`
-	IdleExpiresAt pgtype.Timestamp `db:"idle_expires_at" json:"idle_expires_at"`
-	ExpiresAt     pgtype.Timestamp `db:"expires_at" json:"expires_at"`
-	LastSeenAt    pgtype.Timestamp `db:"last_seen_at" json:"last_seen_at"`
-	RevokedAt     pgtype.Timestamp `db:"revoked_at" json:"revoked_at"`
-	State         string           `db:"state" json:"state"`
+	ID                      uuid.UUID        `db:"id" json:"id"`
+	UserID                  uuid.UUID        `db:"user_id" json:"user_id"`
+	Identifier              string           `db:"identifier" json:"identifier"`
+	Audience                string           `db:"audience" json:"audience"`
+	IdleExpiresAt           pgtype.Timestamp `db:"idle_expires_at" json:"idle_expires_at"`
+	ExpiresAt               pgtype.Timestamp `db:"expires_at" json:"expires_at"`
+	LastSeenAt              pgtype.Timestamp `db:"last_seen_at" json:"last_seen_at"`
+	RevokedAt               pgtype.Timestamp `db:"revoked_at" json:"revoked_at"`
+	State                   string           `db:"state" json:"state"`
+	EmailNormalized         string           `db:"email_normalized" json:"email_normalized"`
+	IsPlatformAdministrator bool             `db:"is_platform_administrator" json:"is_platform_administrator"`
 }
 
 func (q *Queries) GetSessionForValidationByToken(ctx context.Context, db DBTX, token string) (*GetSessionForValidationByTokenRow, error) {
@@ -107,6 +111,8 @@ func (q *Queries) GetSessionForValidationByToken(ctx context.Context, db DBTX, t
 		&i.LastSeenAt,
 		&i.RevokedAt,
 		&i.State,
+		&i.EmailNormalized,
+		&i.IsPlatformAdministrator,
 	)
 	return &i, err
 }

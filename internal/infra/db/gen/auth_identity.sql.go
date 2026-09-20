@@ -86,7 +86,8 @@ SELECT
   ai.password_hash,
   u.email_normalized,
   u.email_verified,
-  u.state
+  u.state,
+  u.is_platform_administrator
 FROM auth_identity AS ai
 JOIN "user" AS u
   ON u.id = ai.user_id
@@ -95,11 +96,12 @@ FOR UPDATE OF u
 `
 
 type GetUserIdentityByEmailForUpdateRow struct {
-	UserID          uuid.UUID   `db:"user_id" json:"user_id"`
-	PasswordHash    pgtype.Text `db:"password_hash" json:"password_hash"`
-	EmailNormalized string      `db:"email_normalized" json:"email_normalized"`
-	EmailVerified   bool        `db:"email_verified" json:"email_verified"`
-	State           string      `db:"state" json:"state"`
+	UserID                  uuid.UUID   `db:"user_id" json:"user_id"`
+	PasswordHash            pgtype.Text `db:"password_hash" json:"password_hash"`
+	EmailNormalized         string      `db:"email_normalized" json:"email_normalized"`
+	EmailVerified           bool        `db:"email_verified" json:"email_verified"`
+	State                   string      `db:"state" json:"state"`
+	IsPlatformAdministrator bool        `db:"is_platform_administrator" json:"is_platform_administrator"`
 }
 
 func (q *Queries) GetUserIdentityByEmailForUpdate(ctx context.Context, db DBTX, emailNormalized string) (*GetUserIdentityByEmailForUpdateRow, error) {
@@ -111,6 +113,7 @@ func (q *Queries) GetUserIdentityByEmailForUpdate(ctx context.Context, db DBTX, 
 		&i.EmailNormalized,
 		&i.EmailVerified,
 		&i.State,
+		&i.IsPlatformAdministrator,
 	)
 	return &i, err
 }
