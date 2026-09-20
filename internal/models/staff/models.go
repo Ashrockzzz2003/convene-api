@@ -64,7 +64,10 @@ type CreateUserRequest struct {
 	Email          string      `json:"email"`
 	Phone          *string     `json:"phone"`
 	OrgIDs         []uuid.UUID `json:"org_ids"`
-	IsGeneralAdmin bool        `json:"is_general_admin"`
+	// OrgRole is the ORGANIZATION role for all org_ids: "admin" or "member" (default).
+	// Assigning "admin" requires platform or general admin.
+	OrgRole        string `json:"org_role"`
+	IsGeneralAdmin bool   `json:"is_general_admin"`
 }
 
 func (r *CreateUserRequest) Validate() error {
@@ -77,6 +80,10 @@ func (r *CreateUserRequest) Validate() error {
 	}
 	if _, err := mail.ParseAddress(strings.TrimSpace(r.Email)); err != nil {
 		return fmt.Errorf("invalid email")
+	}
+	role := strings.TrimSpace(r.OrgRole)
+	if role != "" && role != "admin" && role != "member" {
+		return fmt.Errorf("org_role must be admin or member")
 	}
 	return nil
 }

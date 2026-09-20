@@ -49,9 +49,13 @@ func New(ctx context.Context, cfg Config, log *logger.Logger) (*Client, error) {
 
 	httpClient := &http.Client{Timeout: time.Duration(cfg.RequestTimeoutSeconds) * time.Second}
 	awsCfg := aws.Config{
-		Region:      cfg.Region,
-		Credentials: aws.NewCredentialsCache(credentials.NewStaticCredentialsProvider(cfg.AccessKeyID, cfg.SecretAccessKey, "")),
-		HTTPClient:  httpClient,
+		Region:                        cfg.Region,
+		Credentials:                   aws.NewCredentialsCache(credentials.NewStaticCredentialsProvider(cfg.AccessKeyID, cfg.SecretAccessKey, "")),
+		HTTPClient:                    httpClient,
+		// Neon / S3-compatible presigned PUTs reject empty-body checksums that
+		// newer AWS SDKs embed by default.
+		RequestChecksumCalculation:    aws.RequestChecksumCalculationWhenRequired,
+		ResponseChecksumValidation:    aws.ResponseChecksumValidationWhenRequired,
 	}
 	s3Client := s3.NewFromConfig(awsCfg, func(options *s3.Options) {
 		options.BaseEndpoint = aws.String(cfg.Endpoint)

@@ -38,7 +38,9 @@ type EnsureMembershipParams struct {
 	MemberID uuid.UUID
 	OrgID    uuid.UUID
 	UserID   uuid.UUID
-	Now      time.Time
+	// Role is an ORGANIZATION-scoped role name (admin|member). Empty defaults to member.
+	Role string
+	Now  time.Time
 }
 
 type DataRepo interface {

@@ -1,6 +1,12 @@
 bin/
+/api
 
 .env
+.env.prod
+.env.local
+.neon
+node_modules/
 tmp/
+skills-lock.json
 
 *.log

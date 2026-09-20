@@ -168,7 +168,7 @@ DATABASE_URL='postgres://postgres:postgres@localhost:5433/convene?sslmode=disabl
   just api dev
 ```
 
-`cmd/api` honors `DATABASE_URL` over `config/api/config.toml`.
+`cmd/api` honors `DATABASE_URL` and other env overrides over `config/api/config.toml` (see `config/api/config.prod.toml` for Cloud Run). Production hosting: [deployment/README.md](deployment/README.md).
 
 HTTP API collection: [IAmRiteshKoushik/convene-api-collection](https://github.com/IAmRiteshKoushik/convene-api-collection), environment `local` → `http://localhost:8080/api/v1`.
 

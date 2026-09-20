@@ -1,9 +1,9 @@
 -- Development-only platform administrator seed.
 -- Login email: admin@gmail.com
--- Password: admin123
+-- Password: acmamrita
 --
 -- The login endpoint requires 8–32 character passwords. The hash below is
--- Argon2id from internal/pkg.Hash("admin123").
+-- Argon2id from internal/pkg.Hash("acmamrita").
 
 BEGIN;
 
@@ -43,7 +43,7 @@ INSERT INTO auth_identity (
 VALUES (
   '0198c2d0-0000-7000-8000-000000000043',
   '0198c2d0-0000-7000-8000-000000000042',
-  '$argon2id$v=19$m=65536,t=1,p=4$S1ELKmMKEFkdE3T8byJy5g$+rGbGWkpcmHD6eu76Q7xGucwd8n7GIup4OnEY29Bj0c'
+  '$argon2id$v=19$m=65536,t=1,p=4$ga1vasV9hZUAq9+dgQq7gw$q8TrNPdlqtT81a+Z/GyYFN9ff2zhsHaaaFTVmD49g7E'
 )
 ON CONFLICT (user_id) DO UPDATE
 SET

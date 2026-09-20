@@ -52,6 +52,17 @@ func (s *impl) Create(
 
 	email := textutils.NormalizeEmail(req.Email)
 	name := strings.TrimSpace(req.Name)
+	orgRole := strings.TrimSpace(req.OrgRole)
+	if orgRole == "" {
+		orgRole = acl.RoleMember
+	}
+	if orgRole != acl.RoleMember && orgRole != acl.RoleAdmin {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST)
+	}
+	if orgRole == acl.RoleAdmin && !s.isGlobalAdmin(principal) {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
+	}
+
 	userID, provisional, err := userprovision.EnsureVerifiedUser(ctx, s.store, name, email)
 	if err != nil {
 		return out, err
@@ -78,6 +89,7 @@ func (s *impl) Create(
 			MemberID: idutils.NewUUID(),
 			OrgID:    orgID,
 			UserID:   userID,
+			Role:     orgRole,
 			Now:      now,
 		}); err != nil {
 			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).

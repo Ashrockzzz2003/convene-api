@@ -176,7 +176,13 @@ func (s *impl) recordBillReview(ctx context.Context, principal authmodels.Authen
 	if cur, err := s.approvalEngine().CurrentMandatory(ctx, approvalrepo.SubjectBill, billID); err == nil && cur != nil && cur.OrgID != nil {
 		openOK = s.canAuthorize(principal, "procurement.approve", cur.OrgID)
 	}
-	result, err := s.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectBill, billID, principal.UserID, approve, reason, openOK)
+	result, err := s.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectBill, billID, approval.DecisionInput{
+		ActorUserID:      principal.UserID,
+		Approve:          approve,
+		Reason:           reason,
+		OpenSlotEligible: openOK,
+		PlatformOverride: principal.IsPlatformAdministrator,
+	})
 	if err != nil {
 		return out, err
 	}

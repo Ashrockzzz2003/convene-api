@@ -3,6 +3,7 @@ package staffrepo
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	dbqueries "github.com/IAmRiteshKoushik/convene-platform/internal/infra/db/gen"
@@ -127,7 +128,11 @@ func (r *repoImpl) EnsureOrgMembership(ctx context.Context, p EnsureMembershipPa
 	if err != nil {
 		return uuid.Nil, err
 	}
-	role, err := q.GetOrganizationRoleByName(ctx, r.dbtx, "member")
+	roleName := strings.TrimSpace(p.Role)
+	if roleName == "" {
+		roleName = "member"
+	}
+	role, err := q.GetOrganizationRoleByName(ctx, r.dbtx, roleName)
 	if err != nil {
 		return uuid.Nil, err
 	}

@@ -247,14 +247,24 @@ func (e *Engine) RemoveOptional(ctx context.Context, subjectType string, subject
 	return e.repo.DeleteOptionalAssigneePending(ctx, caseRow.ID, userID)
 }
 
+// DecisionInput is the actor context for RecordDecision.
+type DecisionInput struct {
+	ActorUserID uuid.UUID
+	Approve     bool
+	Reason      *string
+	// OpenSlotEligible is true when the actor may fill the current open
+	// (unassigned) mandatory slot via ACL (org role / general admin).
+	OpenSlotEligible bool
+	// PlatformOverride lets platform admins act on named mandatory slots and,
+	// on approve, skip remaining mandatory stages so one decision closes the case.
+	PlatformOverride bool
+}
+
 func (e *Engine) RecordDecision(
 	ctx context.Context,
 	subjectType string,
 	subjectID uuid.UUID,
-	actorUserID uuid.UUID,
-	approve bool,
-	reason *string,
-	openSlotEligible bool,
+	in DecisionInput,
 ) (*DecisionResult, error) {
 	caseRow, err := e.repo.GetCaseBySubject(ctx, subjectType, subjectID)
 	if err != nil {
@@ -271,7 +281,7 @@ func (e *Engine) RecordDecision(
 
 	now := time.Now().UTC()
 	decision := repo.StatusApproved
-	if !approve {
+	if !in.Approve {
 		decision = repo.StatusRejected
 	}
 
@@ -279,7 +289,7 @@ func (e *Engine) RecordDecision(
 	var target *repo.Assignee
 
 	if current != nil {
-		canAct, err := e.canActOnMandatory(ctx, current, actorUserID, openSlotEligible)
+		canAct, err := e.canActOnMandatory(ctx, current, in.ActorUserID, in.OpenSlotEligible, in.PlatformOverride)
 		if err != nil {
 			return nil, err
 		}
@@ -290,7 +300,7 @@ func (e *Engine) RecordDecision(
 	if target == nil {
 		for i := range assignees {
 			a := &assignees[i]
-			if a.Kind == repo.KindOptional && a.Status == repo.StatusPending && a.UserID != nil && *a.UserID == actorUserID {
+			if a.Kind == repo.KindOptional && a.Status == repo.StatusPending && a.UserID != nil && *a.UserID == in.ActorUserID {
 				target = a
 				break
 			}
@@ -300,8 +310,8 @@ func (e *Engine) RecordDecision(
 		return nil, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
 	}
 
-	uid := actorUserID
-	updated, err := e.repo.UpdateAssigneeDecision(ctx, target.ID, &uid, decision, reason, &now, false)
+	uid := in.ActorUserID
+	updated, err := e.repo.UpdateAssigneeDecision(ctx, target.ID, &uid, decision, in.Reason, &now, false)
 	if err != nil {
 		return nil, err
 	}
@@ -317,7 +327,7 @@ func (e *Engine) RecordDecision(
 		return result, nil
 	}
 
-	if !approve {
+	if !in.Approve {
 		caseRow, err = e.repo.UpdateCaseStatus(ctx, caseRow.ID, repo.CaseRejected, now)
 		if err != nil {
 			return nil, err
@@ -331,12 +341,33 @@ func (e *Engine) RecordDecision(
 		return result, nil
 	}
 
+	_ = updated
+
+	// Platform admin approve: skip remaining pending mandatory stages.
+	if in.PlatformOverride {
+		assignees, err = e.repo.ListAssigneesByCaseID(ctx, caseRow.ID)
+		if err != nil {
+			return nil, err
+		}
+		for i := range assignees {
+			a := &assignees[i]
+			if a.Kind != repo.KindMandatory || a.Status != repo.StatusPending || a.Skipped {
+				continue
+			}
+			if a.ID == target.ID {
+				continue
+			}
+			skipReason := "superseded by platform administrator"
+			if _, err := e.repo.UpdateAssigneeDecision(ctx, a.ID, &uid, repo.StatusSkipped, &skipReason, &now, true); err != nil {
+				return nil, err
+			}
+		}
+	}
+
 	assignees, err = e.repo.ListAssigneesByCaseID(ctx, caseRow.ID)
 	if err != nil {
 		return nil, err
 	}
-	// refresh target status in list
-	_ = updated
 
 	if mandatoryComplete(assignees) {
 		caseRow, err = e.repo.UpdateCaseStatus(ctx, caseRow.ID, repo.CaseApproved, now)
@@ -426,9 +457,18 @@ func (e *Engine) resolveStage(ctx context.Context, stage StageDef, fields Subjec
 	return orgID, role.ID, nil
 }
 
-func (e *Engine) canActOnMandatory(ctx context.Context, a *repo.Assignee, actor uuid.UUID, openSlotEligible bool) (bool, error) {
+func (e *Engine) canActOnMandatory(
+	ctx context.Context,
+	a *repo.Assignee,
+	actor uuid.UUID,
+	openSlotEligible bool,
+	platformOverride bool,
+) (bool, error) {
 	if a.Status != repo.StatusPending || a.Skipped {
 		return false, nil
+	}
+	if platformOverride {
+		return true, nil
 	}
 	if a.UserID != nil {
 		return *a.UserID == actor, nil

@@ -129,7 +129,13 @@ func (s *impl) recordProcurementReview(
 	if cur, err := s.approvalEngine().CurrentMandatory(ctx, approvalrepo.SubjectProcurement, id); err == nil && cur != nil && cur.OrgID != nil {
 		openOK = s.canAuthorize(principal, "procurement.approve", cur.OrgID)
 	}
-	result, err := s.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectProcurement, id, principal.UserID, approve, reason, openOK)
+	result, err := s.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectProcurement, id, approval.DecisionInput{
+		ActorUserID:      principal.UserID,
+		Approve:          approve,
+		Reason:           reason,
+		OpenSlotEligible: openOK,
+		PlatformOverride: principal.IsPlatformAdministrator,
+	})
 	if err != nil {
 		return out, err
 	}

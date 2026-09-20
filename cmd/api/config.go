@@ -1,7 +1,10 @@
 package main
 
 import (
+	"fmt"
 	"os"
+	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/api"
@@ -15,7 +18,7 @@ import (
 	"github.com/knadh/koanf/v2"
 )
 
-const apiConfigPath = "./config/api/config.toml"
+const defaultAPIConfigPath = "./config/api/config.toml"
 
 type (
 	HTTPServerConfig struct {
@@ -51,12 +54,23 @@ func GetAppConfig() (*AppConfig, error) {
 	return loadConfigOnce()
 }
 
+func resolveAPIConfigPath() string {
+	if p := os.Getenv("CONFIG_PATH"); p != "" {
+		return p
+	}
+	if strings.EqualFold(os.Getenv("ENVIRONMENT"), "prod") {
+		return "./config/api/config.prod.toml"
+	}
+	return defaultAPIConfigPath
+}
+
 func loadAppConfig() (*AppConfig, error) {
 	k := koanf.New(".")
 
-	err := k.Load(file.Provider(apiConfigPath), toml.Parser())
+	path := resolveAPIConfigPath()
+	err := k.Load(file.Provider(path), toml.Parser())
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("load config %s: %w", path, err)
 	}
 
 	var cfg AppConfig
@@ -64,12 +78,71 @@ func loadAppConfig() (*AppConfig, error) {
 		return nil, err
 	}
 
-	if url := os.Getenv("DATABASE_URL"); url != "" {
-		cfg.DB.URL = url
-	}
-
-	// Use for DEBUGGING purposes
-	// pkg.PrettyPrint(cfg)
+	applyEnvOverrides(&cfg)
 
 	return &cfg, nil
+}
+
+func applyEnvOverrides(cfg *AppConfig) {
+	if v := os.Getenv("PORT"); v != "" {
+		cfg.HTTPServer.Port = v
+	}
+	if v := os.Getenv("APP_ID"); v != "" {
+		cfg.AppID = v
+	}
+	if v := os.Getenv("DATABASE_URL"); v != "" {
+		cfg.DB.URL = v
+	}
+	if v := os.Getenv("DB_POOL_MAX_CONNS"); v != "" {
+		if n, err := strconv.ParseInt(v, 10, 32); err == nil && n > 0 {
+			cfg.DB.PoolMaxConns = int32(n)
+		}
+	}
+	if v := os.Getenv("DB_POOL_MIN_CONNS"); v != "" {
+		if n, err := strconv.ParseInt(v, 10, 32); err == nil && n >= 0 {
+			cfg.DB.PoolMinConns = int32(n)
+		}
+	}
+
+	if v := firstEnv("RUSTFS_ENDPOINT", "AWS_ENDPOINT_URL_S3", "AWS_ENDPOINT_URL"); v != "" {
+		cfg.RustFS.Endpoint = v
+	}
+	if v := firstEnv("RUSTFS_ACCESS_KEY_ID", "AWS_ACCESS_KEY_ID"); v != "" {
+		cfg.RustFS.AccessKeyID = v
+	}
+	if v := firstEnv("RUSTFS_SECRET_ACCESS_KEY", "AWS_SECRET_ACCESS_KEY"); v != "" {
+		cfg.RustFS.SecretAccessKey = v
+	}
+	if v := firstEnv("RUSTFS_REGION", "AWS_REGION"); v != "" {
+		cfg.RustFS.Region = v
+	}
+	if v := firstEnv("RUSTFS_BUCKET", "S3_BUCKET"); v != "" {
+		cfg.RustFS.Bucket = v
+	}
+	if v := os.Getenv("RUSTFS_PRESIGN_EXPIRY_SECONDS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			cfg.RustFS.PresignExpirySeconds = n
+		}
+	}
+
+	if v := os.Getenv("CORS_ALLOWED_ORIGINS"); v != "" {
+		parts := strings.Split(v, ",")
+		origins := make([]string, 0, len(parts))
+		for _, p := range parts {
+			p = strings.TrimSpace(p)
+			if p != "" {
+				origins = append(origins, p)
+			}
+		}
+		cfg.CORS.AllowedOrigins = origins
+	}
+}
+
+func firstEnv(keys ...string) string {
+	for _, k := range keys {
+		if v := os.Getenv(k); v != "" {
+			return v
+		}
+	}
+	return ""
 }

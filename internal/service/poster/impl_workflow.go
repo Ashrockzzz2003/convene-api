@@ -102,7 +102,13 @@ func (s *impl) recordReview(
 			SetCustAppError(custerr.SetErr(err))
 	}
 
-	result, err := s.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectPoster, lineageID, principal.UserID, approve, reason, s.canAuthorize(principal, "poster.review", &head.OrgID))
+	result, err := s.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectPoster, lineageID, approval.DecisionInput{
+		ActorUserID:      principal.UserID,
+		Approve:          approve,
+		Reason:           reason,
+		OpenSlotEligible: s.canAuthorize(principal, "poster.review", &head.OrgID),
+		PlatformOverride: principal.IsPlatformAdministrator,
+	})
 	if err != nil {
 		return out, err
 	}
