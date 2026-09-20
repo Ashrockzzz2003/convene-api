@@ -3,12 +3,28 @@ INSERT INTO "user" (id, name, email_normalized)
 VALUES ($1, $2, $3)
 RETURNING *;
 
+-- name: CreateVerifiedUserAccount :one
+INSERT INTO "user" (id, name, email_normalized, email_verified)
+VALUES ($1, $2, $3, true)
+RETURNING *;
+
 -- name: CreateEmailPasswordIdentity :one
 INSERT INTO auth_identity (
   id, user_id, password_hash
 )
 VALUES ($1, $2, $3)
 RETURNING *;
+
+-- name: GetUserByEmailNormalized :one
+SELECT
+  id,
+  name,
+  email_normalized,
+  email_verified,
+  phone,
+  state
+FROM "user"
+WHERE email_normalized = $1;
 
 -- name: GetUserIdentityByEmailForUpdate :one
 SELECT

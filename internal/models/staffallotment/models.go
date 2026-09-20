@@ -10,7 +10,11 @@ import (
 	"github.com/google/uuid"
 )
 
-const TargetTypeVenue = "venue"
+const TargetTypeVenue               = "venue"
+const TargetTypeTransportRequest    = "transport_request"
+const TargetTypeAccommodationPool   = "accommodation_pool"
+const TargetTypeAccommodationRoom   = "accommodation_room"
+const TargetTypeEvent               = "event"
 
 type StaffAllotmentDTO struct {
 	ID          uuid.UUID  `json:"id"`
@@ -19,7 +23,8 @@ type StaffAllotmentDTO struct {
 	TargetType  string     `json:"target_type"`
 	TargetID    uuid.UUID  `json:"target_id"`
 	VenueID     *uuid.UUID `json:"venue_id,omitempty"`
-	Title       *string    `json:"title,omitempty"`
+	Title       string     `json:"title"`
+	Description *string    `json:"description,omitempty"`
 	Status      string     `json:"status"`
 	StartAt     *time.Time `json:"start_at,omitempty"`
 	EndAt       *time.Time `json:"end_at,omitempty"`
@@ -80,15 +85,16 @@ func ParseListStaffAllotmentsQuery(q url.Values) (ListStaffAllotmentsQuery, erro
 }
 
 type CreateStaffAllotmentRequest struct {
-	OrgID      uuid.UUID  `json:"org_id"`
-	TargetType string     `json:"target_type"`
-	TargetID   uuid.UUID  `json:"target_id"`
-	UserID     uuid.UUID  `json:"user_id"`
-	VenueID    *uuid.UUID `json:"venue_id"`
-	Title      *string    `json:"title"`
-	Status     *string    `json:"status"`
-	StartAt    *time.Time `json:"start_at"`
-	EndAt      *time.Time `json:"end_at"`
+	OrgID       uuid.UUID  `json:"org_id"`
+	TargetType  string     `json:"target_type"`
+	TargetID    uuid.UUID  `json:"target_id"`
+	UserID      uuid.UUID  `json:"user_id"`
+	VenueID     *uuid.UUID `json:"venue_id"`
+	Title       string     `json:"title"`
+	Description *string    `json:"description"`
+	Status      *string    `json:"status"`
+	StartAt     *time.Time `json:"start_at"`
+	EndAt       *time.Time `json:"end_at"`
 }
 
 func (r *CreateStaffAllotmentRequest) Validate() error {
@@ -98,21 +104,27 @@ func (r *CreateStaffAllotmentRequest) Validate() error {
 		v.Field(&r.TargetType, v.Required.Error("target_type is required")),
 		v.Field(&r.TargetID, v.Required.Error("target_id is required")),
 		v.Field(&r.UserID, v.Required.Error("user_id is required")),
+		v.Field(&r.Title, v.Required.Error("title is required")),
 	)
 }
 
 type UpdateStaffAllotmentRequest struct {
-	UserID  *uuid.UUID `json:"user_id"`
-	VenueID *uuid.UUID `json:"venue_id"`
-	Title   *string    `json:"title"`
-	Status  *string    `json:"status"`
-	StartAt *time.Time `json:"start_at"`
-	EndAt   *time.Time `json:"end_at"`
+	UserID      *uuid.UUID `json:"user_id"`
+	VenueID     *uuid.UUID `json:"venue_id"`
+	Title       *string    `json:"title"`
+	Description *string    `json:"description"`
+	Status      *string    `json:"status"`
+	StartAt     *time.Time `json:"start_at"`
+	EndAt       *time.Time `json:"end_at"`
 }
 
 func (r *UpdateStaffAllotmentRequest) Validate() error {
-	if r.UserID == nil && r.VenueID == nil && r.Title == nil && r.Status == nil && r.StartAt == nil && r.EndAt == nil {
+	if r.UserID == nil && r.VenueID == nil && r.Title == nil && r.Description == nil &&
+		r.Status == nil && r.StartAt == nil && r.EndAt == nil {
 		return fmt.Errorf("at least one field is required")
+	}
+	if r.Title != nil && strings.TrimSpace(*r.Title) == "" {
+		return fmt.Errorf("title cannot be empty")
 	}
 	return nil
 }

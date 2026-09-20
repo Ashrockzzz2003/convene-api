@@ -51,7 +51,7 @@ func (q *Queries) CreateEmailPasswordIdentity(ctx context.Context, db DBTX, arg 
 const createUserAccount = `-- name: CreateUserAccount :one
 INSERT INTO "user" (id, name, email_normalized)
 VALUES ($1, $2, $3)
-RETURNING id, name, email_normalized, email_verified, avatar_url, is_platform_administrator, state, suspended_at, suspension_reason, suspended_by, created_at, updated_at
+RETURNING id, name, email_normalized, email_verified, avatar_url, phone, is_platform_administrator, state, suspended_at, suspension_reason, suspended_by, created_at, updated_at
 `
 
 type CreateUserAccountParams struct {
@@ -69,6 +69,7 @@ func (q *Queries) CreateUserAccount(ctx context.Context, db DBTX, arg *CreateUse
 		&i.EmailNormalized,
 		&i.EmailVerified,
 		&i.AvatarUrl,
+		&i.Phone,
 		&i.IsPlatformAdministrator,
 		&i.State,
 		&i.SuspendedAt,
@@ -76,6 +77,74 @@ func (q *Queries) CreateUserAccount(ctx context.Context, db DBTX, arg *CreateUse
 		&i.SuspendedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return &i, err
+}
+
+const createVerifiedUserAccount = `-- name: CreateVerifiedUserAccount :one
+INSERT INTO "user" (id, name, email_normalized, email_verified)
+VALUES ($1, $2, $3, true)
+RETURNING id, name, email_normalized, email_verified, avatar_url, phone, is_platform_administrator, state, suspended_at, suspension_reason, suspended_by, created_at, updated_at
+`
+
+type CreateVerifiedUserAccountParams struct {
+	ID              uuid.UUID `db:"id" json:"id"`
+	Name            string    `db:"name" json:"name"`
+	EmailNormalized string    `db:"email_normalized" json:"email_normalized"`
+}
+
+func (q *Queries) CreateVerifiedUserAccount(ctx context.Context, db DBTX, arg *CreateVerifiedUserAccountParams) (*User, error) {
+	row := db.QueryRow(ctx, createVerifiedUserAccount, arg.ID, arg.Name, arg.EmailNormalized)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.EmailNormalized,
+		&i.EmailVerified,
+		&i.AvatarUrl,
+		&i.Phone,
+		&i.IsPlatformAdministrator,
+		&i.State,
+		&i.SuspendedAt,
+		&i.SuspensionReason,
+		&i.SuspendedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return &i, err
+}
+
+const getUserByEmailNormalized = `-- name: GetUserByEmailNormalized :one
+SELECT
+  id,
+  name,
+  email_normalized,
+  email_verified,
+  phone,
+  state
+FROM "user"
+WHERE email_normalized = $1
+`
+
+type GetUserByEmailNormalizedRow struct {
+	ID              uuid.UUID   `db:"id" json:"id"`
+	Name            string      `db:"name" json:"name"`
+	EmailNormalized string      `db:"email_normalized" json:"email_normalized"`
+	EmailVerified   bool        `db:"email_verified" json:"email_verified"`
+	Phone           pgtype.Text `db:"phone" json:"phone"`
+	State           string      `db:"state" json:"state"`
+}
+
+func (q *Queries) GetUserByEmailNormalized(ctx context.Context, db DBTX, emailNormalized string) (*GetUserByEmailNormalizedRow, error) {
+	row := db.QueryRow(ctx, getUserByEmailNormalized, emailNormalized)
+	var i GetUserByEmailNormalizedRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.EmailNormalized,
+		&i.EmailVerified,
+		&i.Phone,
+		&i.State,
 	)
 	return &i, err
 }

@@ -41,7 +41,16 @@ routes:
   # Events
   - { method: GET, path: /event/sample, permission: event.read, scope: org }
   - { method: GET, path: /event, permission: event.read, scope: org }
+  - { method: POST, path: /event, permission: event.write, scope: org }
   - { method: GET, path: /event/:id, permission: event.read, scope: org }
+  - { method: PATCH, path: /event/:id, permission: event.write, scope: org }
+  - { method: DELETE, path: /event/:id, permission: event.write, scope: org }
+  - { method: GET, path: /event/:id/speaker, permission: event.read, scope: org }
+  - { method: POST, path: /event/:id/speaker, permission: event.write, scope: org }
+  - { method: PATCH, path: /event/:id/speaker/:speakerId, permission: event.write, scope: org }
+  - { method: DELETE, path: /event/:id/speaker/:speakerId, permission: event.write, scope: org }
+  - { method: GET, path: /event/:id/registration, permission: event.read, scope: org }
+  - { method: POST, path: /event/:id/registration, permission: event.write, scope: org }
   - { method: GET, path: /event/:id/staff, permission: staff.read, scope: org }
   - { method: GET, path: /event/:id/finance, permission: procurement.read, scope: org }
   - { method: GET, path: /event/:id/status-updates, permission: status.read, scope: org }
@@ -63,34 +72,40 @@ routes:
   - { method: PATCH, path: /staffallotment/:id, permission: staff.write, scope: org }
   - { method: DELETE, path: /staffallotment/:id, permission: staff.write, scope: org }
 
-  # Status updates (shared)
-  - { method: GET, path: /status-updates, permission: status.read, scope: org }
-  - { method: POST, path: /status-updates, permission: status.write, scope: org }
-  - { method: PATCH, path: /status-updates/:id, permission: status.write, scope: org }
-  - { method: DELETE, path: /status-updates/:id, permission: status.write, scope: org }
+  # Status updates (shared) — mount /statusupdate (Go package constraint)
+  - { method: GET, path: /statusupdate, permission: status.read, scope: org }
+  - { method: POST, path: /statusupdate, permission: status.write, scope: org }
+  - { method: GET, path: /statusupdate/:id, permission: status.read, scope: org }
+  - { method: PATCH, path: /statusupdate/:id, permission: status.write, scope: org }
+  - { method: DELETE, path: /statusupdate/:id, permission: status.write, scope: org }
 
-  # Transport
+  # Transport desk + self
   - { method: GET, path: /transport, permission: transport.read, scope: org }
-  - { method: POST, path: /transport/allot, permission: transport.allot, scope: org }
+  - { method: GET, path: /transport/:id, permission: transport.read, scope: org }
   - { method: POST, path: /transport/new, permission: transport.request, scope: org }
+  - { method: POST, path: /transport/:id/allot, permission: transport.allot, scope: org }
+  - { method: PATCH, path: /transport/:id, permission: transport.allot, scope: org }
   - { method: POST, path: /transport/:id/notify, permission: transport.notify, scope: org }
   - { method: GET, path: /transport/:id/notify, permission: notify.read, scope: org }
   - { method: GET, path: /transport/self, access: self }
   - { method: POST, path: /transport/self, access: self }
 
   # Accommodation
-  - { method: GET, path: /acc/pool, permission: accommodation.pool.read, scope: org }
-  - { method: GET, path: /acc/pool/:id, permission: accommodation.pool.read, scope: org }
-  - { method: GET, path: /acc/pool/:id/rooms, permission: accommodation.pool.read, scope: org }
-  - { method: POST, path: /acc/pool/:id/rooms, permission: accommodation.room.write, scope: org }
-  - { method: GET, path: /acc/pool/:id/rooms/:roomId, permission: accommodation.pool.read, scope: org }
-  - { method: PATCH, path: /acc/pool/:id/rooms/:roomId, permission: accommodation.room.write, scope: org }
-  - { method: DELETE, path: /acc/pool/:id/rooms/:roomId, permission: accommodation.room.write, scope: org }
-  - { method: POST, path: /acc/pool/:id/rooms/:roomId/allot, permission: accommodation.allot, scope: org }
-  - { method: PATCH, path: /acc/pool/:id/rooms/:roomId/allot/:allotId, permission: accommodation.allot, scope: org }
-  - { method: DELETE, path: /acc/pool/:id/rooms/:roomId/allot/:allotId, permission: accommodation.allot, scope: org }
-  - { method: GET, path: /acc/me, access: self }
-  - { method: POST, path: /acc/request, access: self }
+  - { method: GET, path: /accommodation/pool, permission: accommodation.pool.read, scope: org }
+  - { method: POST, path: /accommodation/pool, permission: accommodation.pool.write, scope: org }
+  - { method: GET, path: /accommodation/pool/:id, permission: accommodation.pool.read, scope: org }
+  - { method: PATCH, path: /accommodation/pool/:id, permission: accommodation.pool.write, scope: org }
+  - { method: DELETE, path: /accommodation/pool/:id, permission: accommodation.pool.write, scope: org }
+  - { method: GET, path: /accommodation/pool/:id/rooms, permission: accommodation.pool.read, scope: org }
+  - { method: POST, path: /accommodation/pool/:id/rooms, permission: accommodation.room.write, scope: org }
+  - { method: GET, path: /accommodation/pool/:id/rooms/:roomId, permission: accommodation.pool.read, scope: org }
+  - { method: PATCH, path: /accommodation/pool/:id/rooms/:roomId, permission: accommodation.room.write, scope: org }
+  - { method: DELETE, path: /accommodation/pool/:id/rooms/:roomId, permission: accommodation.room.write, scope: org }
+  - { method: POST, path: /accommodation/pool/:id/rooms/:roomId/allot, permission: accommodation.allot, scope: org }
+  - { method: PATCH, path: /accommodation/pool/:id/rooms/:roomId/allot/:allotId, permission: accommodation.allot, scope: org }
+  - { method: DELETE, path: /accommodation/pool/:id/rooms/:roomId/allot/:allotId, permission: accommodation.allot, scope: org }
+  - { method: GET, path: /accommodation/me, access: self }
+  - { method: POST, path: /accommodation/request, access: self }
 
   # Finance / procurement
   - { method: GET, path: /procurement, permission: procurement.read, scope: org }

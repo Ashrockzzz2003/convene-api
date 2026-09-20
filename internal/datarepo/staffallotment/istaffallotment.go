@@ -14,7 +14,8 @@ type StaffAllotment struct {
 	TargetType  string
 	TargetID    uuid.UUID
 	VenueID     *uuid.UUID
-	Title       *string
+	Title       string
+	Description *string
 	Status      string
 	StartAt     *time.Time
 	EndAt       *time.Time
@@ -36,7 +37,8 @@ type InsertParams struct {
 	TargetType  string
 	TargetID    uuid.UUID
 	VenueID     *uuid.UUID
-	Title       *string
+	Title       string
+	Description *string
 	Status      string
 	StartAt     *time.Time
 	EndAt       *time.Time
@@ -47,7 +49,8 @@ type UpdateParams struct {
 	ID          uuid.UUID
 	OrgMemberID uuid.UUID
 	VenueID     *uuid.UUID
-	Title       *string
+	Title       string
+	Description *string
 	Status      string
 	StartAt     *time.Time
 	EndAt       *time.Time
@@ -59,7 +62,7 @@ type DataRepo interface {
 	ListOrgMembersByUser(ctx context.Context, userID uuid.UUID) ([]OrgMember, error)
 	Insert(ctx context.Context, p InsertParams) (*StaffAllotment, error)
 	GetByID(ctx context.Context, id uuid.UUID) (*StaffAllotment, error)
-	GetByTarget(ctx context.Context, targetType string, targetID uuid.UUID) (*StaffAllotment, error)
+	ListByTarget(ctx context.Context, targetType string, targetID uuid.UUID) ([]StaffAllotment, error)
 	Update(ctx context.Context, p UpdateParams) (*StaffAllotment, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 	ListByOrgID(ctx context.Context, orgID uuid.UUID) ([]StaffAllotment, error)

@@ -7,13 +7,14 @@ INSERT INTO staff_allotment (
   target_id,
   venue_id,
   title,
+  description,
   status,
   start_at,
   end_at,
   created_at,
   updated_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12
 )
 RETURNING
   id,
@@ -23,6 +24,7 @@ RETURNING
   target_id,
   venue_id,
   title,
+  description,
   status,
   start_at,
   end_at,
@@ -38,6 +40,7 @@ SELECT
   target_id,
   venue_id,
   title,
+  description,
   status,
   start_at,
   end_at,
@@ -46,7 +49,7 @@ SELECT
 FROM staff_allotment
 WHERE id = $1;
 
--- name: GetStaffAllotmentByTarget :one
+-- name: ListStaffAllotmentsByTarget :many
 SELECT
   id,
   org_id,
@@ -55,6 +58,7 @@ SELECT
   target_id,
   venue_id,
   title,
+  description,
   status,
   start_at,
   end_at,
@@ -62,7 +66,8 @@ SELECT
   updated_at
 FROM staff_allotment
 WHERE target_type = $1
-  AND target_id = $2;
+  AND target_id = $2
+ORDER BY created_at DESC;
 
 -- name: UpdateStaffAllotment :one
 UPDATE staff_allotment
@@ -70,10 +75,11 @@ SET
   org_member_id = $2,
   venue_id = $3,
   title = $4,
-  status = $5,
-  start_at = $6,
-  end_at = $7,
-  updated_at = $8
+  description = $5,
+  status = $6,
+  start_at = $7,
+  end_at = $8,
+  updated_at = $9
 WHERE id = $1
 RETURNING
   id,
@@ -83,6 +89,7 @@ RETURNING
   target_id,
   venue_id,
   title,
+  description,
   status,
   start_at,
   end_at,
@@ -102,6 +109,7 @@ SELECT
   target_id,
   venue_id,
   title,
+  description,
   status,
   start_at,
   end_at,
@@ -120,6 +128,7 @@ SELECT
   target_id,
   venue_id,
   title,
+  description,
   status,
   start_at,
   end_at,
@@ -138,6 +147,7 @@ SELECT
   target_id,
   venue_id,
   title,
+  description,
   status,
   start_at,
   end_at,

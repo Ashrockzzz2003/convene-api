@@ -5,11 +5,16 @@ package datarepo
 
 import (
 	auth "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/auth"
+	accommodation "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/accommodation"
 	devutil "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/devutil"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/perms"
 	staffallotment "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/staffallotment"
+	statusupdate "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/statusupdate"
+	transport "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/transport"
 	user "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/user"
 	venue "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/venue"
+	eventrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/event"
+	staffrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/staff"
 )
 
 func (s *DataStore) GetStatusRepo() devutil.DataRepo {
@@ -34,4 +39,24 @@ func (s *DataStore) GetVenueRepo() venue.DataRepo {
 
 func (s *DataStore) GetStaffAllotmentRepo() staffallotment.DataRepo {
 	return staffallotment.NewRepo(s.dbtx(), s.log)
+}
+
+func (s *DataStore) GetStatusUpdateRepo() statusupdate.DataRepo {
+	return statusupdate.NewRepo(s.dbtx(), s.log)
+}
+
+func (s *DataStore) GetTransportRepo() transport.DataRepo {
+	return transport.NewRepo(s.dbtx(), s.log)
+}
+
+func (s *DataStore) GetAccommodationRepo() accommodation.DataRepo {
+	return accommodation.NewRepo(s.dbtx(), s.log)
+}
+
+func (s *DataStore) GetEventRepo() eventrepo.DataRepo {
+	return eventrepo.NewRepo(s.dbtx(), s.log)
+}
+
+func (s *DataStore) GetStaffRepo() staffrepo.DataRepo {
+	return staffrepo.NewRepo(s.dbtx(), s.log)
 }

@@ -59,7 +59,11 @@ func (s *impl) Update(
 
 	title := existing.Title
 	if req.Title != nil {
-		title = req.Title
+		title = *req.Title
+	}
+	description := existing.Description
+	if req.Description != nil {
+		description = req.Description
 	}
 	status := existing.Status
 	if req.Status != nil {
@@ -79,6 +83,7 @@ func (s *impl) Update(
 		OrgMemberID: memberID,
 		VenueID:     venueID,
 		Title:       title,
+		Description: description,
 		Status:      status,
 		StartAt:     startAt,
 		EndAt:       endAt,

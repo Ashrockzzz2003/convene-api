@@ -17,8 +17,13 @@ const (
 	RouterDevutil     Namespace = "router.devutil"
 	RouterProcurement Namespace = "router.procurement"
 	RouterFinance     Namespace = "router.finance"
-	RouterVenue          Namespace = "router.venue"
-	RouterStaffAllotment Namespace = "router.staffallotment"
+	RouterVenue           Namespace = "router.venue"
+	RouterStaffAllotment  Namespace = "router.staffallotment"
+	RouterStatusUpdate    Namespace = "router.statusupdate"
+	RouterTransport       Namespace = "router.transport"
+	RouterAccommodation   Namespace = "router.accommodation"
+	RouterEvent           Namespace = "router.event"
+	RouterStaff           Namespace = "router.staff"
 )
 
 const (
@@ -28,8 +33,12 @@ const (
 	ServiceProcurement   Namespace = "service.procurement"
 	ServiceFinance       Namespace = "service.finance"
 	ServiceAccommodation Namespace = "service.accommodation"
-	ServiceVenue         Namespace = "service.venue"
+	ServiceVenue          Namespace = "service.venue"
 	ServiceStaffAllotment Namespace = "service.staffallotment"
+	ServiceStatusUpdate   Namespace = "service.statusupdate"
+	ServiceTransport      Namespace = "service.transport"
+	ServiceEvent          Namespace = "service.event"
+	ServiceStaff          Namespace = "service.staff"
 )
 
 const (
@@ -39,8 +48,12 @@ const (
 	RepoProcurement   Namespace = "datarepo.procurement"
 	RepoFinance       Namespace = "datarepo.finance"
 	RepoAccommodation Namespace = "datarepo.accommodation"
-	RepoVenue         Namespace = "datarepo.venue"
+	RepoVenue          Namespace = "datarepo.venue"
 	RepoStaffAllotment Namespace = "datarepo.staffallotment"
+	RepoStatusUpdate   Namespace = "datarepo.statusupdate"
+	RepoTransport      Namespace = "datarepo.transport"
+	RepoEvent          Namespace = "datarepo.event"
+	RepoStaff          Namespace = "datarepo.staff"
 )
 
 const (

@@ -37,6 +37,22 @@ type PasswordLoginCandidate struct {
 	IsPlatformAdministrator bool
 }
 
+type UserByEmail struct {
+	ID              uuid.UUID
+	Name            string
+	EmailNormalized string
+	EmailVerified   bool
+	State           string
+}
+
+type ProvisionVerifiedUserParams struct {
+	UserID          uuid.UUID
+	IdentityID      uuid.UUID
+	Name            string
+	EmailNormalized string
+	PasswordHash    string
+}
+
 type InitialSession struct {
 	ID            uuid.UUID
 	UserID        uuid.UUID

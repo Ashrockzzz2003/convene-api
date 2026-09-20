@@ -31,6 +31,7 @@ SELECT
   target_id,
   venue_id,
   title,
+  description,
   status,
   start_at,
   end_at,
@@ -51,50 +52,7 @@ func (q *Queries) GetStaffAllotmentByID(ctx context.Context, db DBTX, id uuid.UU
 		&i.TargetID,
 		&i.VenueID,
 		&i.Title,
-		&i.Status,
-		&i.StartAt,
-		&i.EndAt,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return &i, err
-}
-
-const getStaffAllotmentByTarget = `-- name: GetStaffAllotmentByTarget :one
-SELECT
-  id,
-  org_id,
-  org_member_id,
-  target_type,
-  target_id,
-  venue_id,
-  title,
-  status,
-  start_at,
-  end_at,
-  created_at,
-  updated_at
-FROM staff_allotment
-WHERE target_type = $1
-  AND target_id = $2
-`
-
-type GetStaffAllotmentByTargetParams struct {
-	TargetType string    `db:"target_type" json:"target_type"`
-	TargetID   uuid.UUID `db:"target_id" json:"target_id"`
-}
-
-func (q *Queries) GetStaffAllotmentByTarget(ctx context.Context, db DBTX, arg *GetStaffAllotmentByTargetParams) (*StaffAllotment, error) {
-	row := db.QueryRow(ctx, getStaffAllotmentByTarget, arg.TargetType, arg.TargetID)
-	var i StaffAllotment
-	err := row.Scan(
-		&i.ID,
-		&i.OrgID,
-		&i.OrgMemberID,
-		&i.TargetType,
-		&i.TargetID,
-		&i.VenueID,
-		&i.Title,
+		&i.Description,
 		&i.Status,
 		&i.StartAt,
 		&i.EndAt,
@@ -113,13 +71,14 @@ INSERT INTO staff_allotment (
   target_id,
   venue_id,
   title,
+  description,
   status,
   start_at,
   end_at,
   created_at,
   updated_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12
 )
 RETURNING
   id,
@@ -129,6 +88,7 @@ RETURNING
   target_id,
   venue_id,
   title,
+  description,
   status,
   start_at,
   end_at,
@@ -143,7 +103,8 @@ type InsertStaffAllotmentParams struct {
 	TargetType  string           `db:"target_type" json:"target_type"`
 	TargetID    uuid.UUID        `db:"target_id" json:"target_id"`
 	VenueID     pgtype.UUID      `db:"venue_id" json:"venue_id"`
-	Title       pgtype.Text      `db:"title" json:"title"`
+	Title       string           `db:"title" json:"title"`
+	Description pgtype.Text      `db:"description" json:"description"`
 	Status      string           `db:"status" json:"status"`
 	StartAt     pgtype.Timestamp `db:"start_at" json:"start_at"`
 	EndAt       pgtype.Timestamp `db:"end_at" json:"end_at"`
@@ -159,6 +120,7 @@ func (q *Queries) InsertStaffAllotment(ctx context.Context, db DBTX, arg *Insert
 		arg.TargetID,
 		arg.VenueID,
 		arg.Title,
+		arg.Description,
 		arg.Status,
 		arg.StartAt,
 		arg.EndAt,
@@ -173,6 +135,7 @@ func (q *Queries) InsertStaffAllotment(ctx context.Context, db DBTX, arg *Insert
 		&i.TargetID,
 		&i.VenueID,
 		&i.Title,
+		&i.Description,
 		&i.Status,
 		&i.StartAt,
 		&i.EndAt,
@@ -191,6 +154,7 @@ SELECT
   target_id,
   venue_id,
   title,
+  description,
   status,
   start_at,
   end_at,
@@ -218,6 +182,7 @@ func (q *Queries) ListStaffAllotmentsByOrgID(ctx context.Context, db DBTX, orgID
 			&i.TargetID,
 			&i.VenueID,
 			&i.Title,
+			&i.Description,
 			&i.Status,
 			&i.StartAt,
 			&i.EndAt,
@@ -243,6 +208,7 @@ SELECT
   target_id,
   venue_id,
   title,
+  description,
   status,
   start_at,
   end_at,
@@ -270,6 +236,67 @@ func (q *Queries) ListStaffAllotmentsByOrgMemberIDs(ctx context.Context, db DBTX
 			&i.TargetID,
 			&i.VenueID,
 			&i.Title,
+			&i.Description,
+			&i.Status,
+			&i.StartAt,
+			&i.EndAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStaffAllotmentsByTarget = `-- name: ListStaffAllotmentsByTarget :many
+SELECT
+  id,
+  org_id,
+  org_member_id,
+  target_type,
+  target_id,
+  venue_id,
+  title,
+  description,
+  status,
+  start_at,
+  end_at,
+  created_at,
+  updated_at
+FROM staff_allotment
+WHERE target_type = $1
+  AND target_id = $2
+ORDER BY created_at DESC
+`
+
+type ListStaffAllotmentsByTargetParams struct {
+	TargetType string    `db:"target_type" json:"target_type"`
+	TargetID   uuid.UUID `db:"target_id" json:"target_id"`
+}
+
+func (q *Queries) ListStaffAllotmentsByTarget(ctx context.Context, db DBTX, arg *ListStaffAllotmentsByTargetParams) ([]*StaffAllotment, error) {
+	rows, err := db.Query(ctx, listStaffAllotmentsByTarget, arg.TargetType, arg.TargetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []*StaffAllotment
+	for rows.Next() {
+		var i StaffAllotment
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrgID,
+			&i.OrgMemberID,
+			&i.TargetType,
+			&i.TargetID,
+			&i.VenueID,
+			&i.Title,
+			&i.Description,
 			&i.Status,
 			&i.StartAt,
 			&i.EndAt,
@@ -295,6 +322,7 @@ SELECT
   target_id,
   venue_id,
   title,
+  description,
   status,
   start_at,
   end_at,
@@ -322,6 +350,7 @@ func (q *Queries) ListStaffAllotmentsByVenueID(ctx context.Context, db DBTX, ven
 			&i.TargetID,
 			&i.VenueID,
 			&i.Title,
+			&i.Description,
 			&i.Status,
 			&i.StartAt,
 			&i.EndAt,
@@ -344,10 +373,11 @@ SET
   org_member_id = $2,
   venue_id = $3,
   title = $4,
-  status = $5,
-  start_at = $6,
-  end_at = $7,
-  updated_at = $8
+  description = $5,
+  status = $6,
+  start_at = $7,
+  end_at = $8,
+  updated_at = $9
 WHERE id = $1
 RETURNING
   id,
@@ -357,6 +387,7 @@ RETURNING
   target_id,
   venue_id,
   title,
+  description,
   status,
   start_at,
   end_at,
@@ -368,7 +399,8 @@ type UpdateStaffAllotmentParams struct {
 	ID          uuid.UUID        `db:"id" json:"id"`
 	OrgMemberID uuid.UUID        `db:"org_member_id" json:"org_member_id"`
 	VenueID     pgtype.UUID      `db:"venue_id" json:"venue_id"`
-	Title       pgtype.Text      `db:"title" json:"title"`
+	Title       string           `db:"title" json:"title"`
+	Description pgtype.Text      `db:"description" json:"description"`
 	Status      string           `db:"status" json:"status"`
 	StartAt     pgtype.Timestamp `db:"start_at" json:"start_at"`
 	EndAt       pgtype.Timestamp `db:"end_at" json:"end_at"`
@@ -381,6 +413,7 @@ func (q *Queries) UpdateStaffAllotment(ctx context.Context, db DBTX, arg *Update
 		arg.OrgMemberID,
 		arg.VenueID,
 		arg.Title,
+		arg.Description,
 		arg.Status,
 		arg.StartAt,
 		arg.EndAt,
@@ -395,6 +428,7 @@ func (q *Queries) UpdateStaffAllotment(ctx context.Context, db DBTX, arg *Update
 		&i.TargetID,
 		&i.VenueID,
 		&i.Title,
+		&i.Description,
 		&i.Status,
 		&i.StartAt,
 		&i.EndAt,

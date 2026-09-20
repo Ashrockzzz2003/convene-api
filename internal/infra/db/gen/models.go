@@ -9,6 +9,50 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AccommodationAllotment struct {
+	ID         uuid.UUID        `db:"id" json:"id"`
+	RoomID     uuid.UUID        `db:"room_id" json:"room_id"`
+	UserID     uuid.UUID        `db:"user_id" json:"user_id"`
+	GuestName  string           `db:"guest_name" json:"guest_name"`
+	GuestEmail string           `db:"guest_email" json:"guest_email"`
+	Notes      pgtype.Text      `db:"notes" json:"notes"`
+	CheckInAt  pgtype.Timestamp `db:"check_in_at" json:"check_in_at"`
+	CheckOutAt pgtype.Timestamp `db:"check_out_at" json:"check_out_at"`
+	AllottedAt pgtype.Timestamp `db:"allotted_at" json:"allotted_at"`
+}
+
+type AccommodationPool struct {
+	ID        uuid.UUID        `db:"id" json:"id"`
+	OrgID     uuid.UUID        `db:"org_id" json:"org_id"`
+	Name      string           `db:"name" json:"name"`
+	Location  string           `db:"location" json:"location"`
+	CreatedAt pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
+type AccommodationRequest struct {
+	ID         uuid.UUID        `db:"id" json:"id"`
+	OrgID      uuid.UUID        `db:"org_id" json:"org_id"`
+	UserID     uuid.UUID        `db:"user_id" json:"user_id"`
+	Status     string           `db:"status" json:"status"`
+	CheckInAt  pgtype.Timestamp `db:"check_in_at" json:"check_in_at"`
+	CheckOutAt pgtype.Timestamp `db:"check_out_at" json:"check_out_at"`
+	CreatedAt  pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt  pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
+type AccommodationRoom struct {
+	ID        uuid.UUID        `db:"id" json:"id"`
+	PoolID    uuid.UUID        `db:"pool_id" json:"pool_id"`
+	Number    string           `db:"number" json:"number"`
+	Floor     string           `db:"floor" json:"floor"`
+	RoomType  string           `db:"room_type" json:"room_type"`
+	Capacity  int32            `db:"capacity" json:"capacity"`
+	Notes     pgtype.Text      `db:"notes" json:"notes"`
+	CreatedAt pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
 type AuthIdentity struct {
 	ID                    uuid.UUID          `db:"id" json:"id"`
 	UserID                uuid.UUID          `db:"user_id" json:"user_id"`
@@ -24,6 +68,53 @@ type AuthIdentity struct {
 	PasswordHash          pgtype.Text        `db:"password_hash" json:"password_hash"`
 	CreatedAt             pgtype.Timestamp   `db:"created_at" json:"created_at"`
 	UpdatedAt             pgtype.Timestamp   `db:"updated_at" json:"updated_at"`
+}
+
+type Event struct {
+	ID          uuid.UUID        `db:"id" json:"id"`
+	OrgID       uuid.UUID        `db:"org_id" json:"org_id"`
+	VenueID     uuid.UUID        `db:"venue_id" json:"venue_id"`
+	Name        string           `db:"name" json:"name"`
+	Description string           `db:"description" json:"description"`
+	StartAt     pgtype.Timestamp `db:"start_at" json:"start_at"`
+	EndAt       pgtype.Timestamp `db:"end_at" json:"end_at"`
+	PosterUrl   pgtype.Text      `db:"poster_url" json:"poster_url"`
+	CreatedAt   pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt   pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
+type EventEntry struct {
+	ID             uuid.UUID        `db:"id" json:"id"`
+	EventID        uuid.UUID        `db:"event_id" json:"event_id"`
+	Kind           string           `db:"kind" json:"kind"`
+	RegistrationID pgtype.UUID      `db:"registration_id" json:"registration_id"`
+	AttendeeName   string           `db:"attendee_name" json:"attendee_name"`
+	Email          pgtype.Text      `db:"email" json:"email"`
+	Organization   pgtype.Text      `db:"organization" json:"organization"`
+	GateNote       pgtype.Text      `db:"gate_note" json:"gate_note"`
+	EnteredBy      uuid.UUID        `db:"entered_by" json:"entered_by"`
+	EnteredAt      pgtype.Timestamp `db:"entered_at" json:"entered_at"`
+	UpdatedAt      pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
+type EventRegistration struct {
+	ID           uuid.UUID        `db:"id" json:"id"`
+	EventID      uuid.UUID        `db:"event_id" json:"event_id"`
+	Name         string           `db:"name" json:"name"`
+	Email        string           `db:"email" json:"email"`
+	Organization pgtype.Text      `db:"organization" json:"organization"`
+	CreatedAt    pgtype.Timestamp `db:"created_at" json:"created_at"`
+}
+
+type EventSpeaker struct {
+	ID        uuid.UUID        `db:"id" json:"id"`
+	EventID   uuid.UUID        `db:"event_id" json:"event_id"`
+	UserID    uuid.UUID        `db:"user_id" json:"user_id"`
+	Name      string           `db:"name" json:"name"`
+	Email     string           `db:"email" json:"email"`
+	Title     pgtype.Text      `db:"title" json:"title"`
+	CreatedAt pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt pgtype.Timestamp `db:"updated_at" json:"updated_at"`
 }
 
 type Org struct {
@@ -46,6 +137,15 @@ type OrgMember struct {
 	UpdatedAt pgtype.Timestamp `db:"updated_at" json:"updated_at"`
 }
 
+type Role struct {
+	ID          uuid.UUID        `db:"id" json:"id"`
+	Name        string           `db:"name" json:"name"`
+	Scope       string           `db:"scope" json:"scope"`
+	OrgID       pgtype.UUID      `db:"org_id" json:"org_id"`
+	Description pgtype.Text      `db:"description" json:"description"`
+	CreatedAt   pgtype.Timestamp `db:"created_at" json:"created_at"`
+}
+
 type StaffAllotment struct {
 	ID          uuid.UUID        `db:"id" json:"id"`
 	OrgID       uuid.UUID        `db:"org_id" json:"org_id"`
@@ -53,12 +153,60 @@ type StaffAllotment struct {
 	TargetType  string           `db:"target_type" json:"target_type"`
 	TargetID    uuid.UUID        `db:"target_id" json:"target_id"`
 	VenueID     pgtype.UUID      `db:"venue_id" json:"venue_id"`
-	Title       pgtype.Text      `db:"title" json:"title"`
+	Title       string           `db:"title" json:"title"`
+	Description pgtype.Text      `db:"description" json:"description"`
 	Status      string           `db:"status" json:"status"`
 	StartAt     pgtype.Timestamp `db:"start_at" json:"start_at"`
 	EndAt       pgtype.Timestamp `db:"end_at" json:"end_at"`
 	CreatedAt   pgtype.Timestamp `db:"created_at" json:"created_at"`
 	UpdatedAt   pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
+type StatusUpdate struct {
+	ID           uuid.UUID        `db:"id" json:"id"`
+	OrgID        uuid.UUID        `db:"org_id" json:"org_id"`
+	TargetType   string           `db:"target_type" json:"target_type"`
+	TargetID     uuid.UUID        `db:"target_id" json:"target_id"`
+	Title        pgtype.Text      `db:"title" json:"title"`
+	Message      string           `db:"message" json:"message"`
+	Category     string           `db:"category" json:"category"`
+	Severity     string           `db:"severity" json:"severity"`
+	Source       string           `db:"source" json:"source"`
+	AuthorUserID uuid.UUID        `db:"author_user_id" json:"author_user_id"`
+	Meta         []byte           `db:"meta" json:"meta"`
+	CreatedAt    pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt    pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
+type TransportNotification struct {
+	ID        uuid.UUID        `db:"id" json:"id"`
+	RequestID uuid.UUID        `db:"request_id" json:"request_id"`
+	Audience  string           `db:"audience" json:"audience"`
+	Subject   pgtype.Text      `db:"subject" json:"subject"`
+	Message   string           `db:"message" json:"message"`
+	Extras    []byte           `db:"extras" json:"extras"`
+	SentBy    uuid.UUID        `db:"sent_by" json:"sent_by"`
+	SentAt    pgtype.Timestamp `db:"sent_at" json:"sent_at"`
+}
+
+type TransportRequest struct {
+	ID                 uuid.UUID        `db:"id" json:"id"`
+	OrgID              uuid.UUID        `db:"org_id" json:"org_id"`
+	Status             string           `db:"status" json:"status"`
+	RequesterUserID    pgtype.UUID      `db:"requester_user_id" json:"requester_user_id"`
+	GuestName          string           `db:"guest_name" json:"guest_name"`
+	GuestEmail         string           `db:"guest_email" json:"guest_email"`
+	Notes              pgtype.Text      `db:"notes" json:"notes"`
+	PickupLocation     string           `db:"pickup_location" json:"pickup_location"`
+	PickupMapsUrl      pgtype.Text      `db:"pickup_maps_url" json:"pickup_maps_url"`
+	ExpectedAt         pgtype.Timestamp `db:"expected_at" json:"expected_at"`
+	FleetRegistration  pgtype.Text      `db:"fleet_registration" json:"fleet_registration"`
+	FleetDriverName    pgtype.Text      `db:"fleet_driver_name" json:"fleet_driver_name"`
+	FleetDriverContact pgtype.Text      `db:"fleet_driver_contact" json:"fleet_driver_contact"`
+	FleetCarModel      pgtype.Text      `db:"fleet_car_model" json:"fleet_car_model"`
+	CancellationReason pgtype.Text      `db:"cancellation_reason" json:"cancellation_reason"`
+	CreatedAt          pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt          pgtype.Timestamp `db:"updated_at" json:"updated_at"`
 }
 
 type User struct {
@@ -67,6 +215,7 @@ type User struct {
 	EmailNormalized         string           `db:"email_normalized" json:"email_normalized"`
 	EmailVerified           bool             `db:"email_verified" json:"email_verified"`
 	AvatarUrl               pgtype.Text      `db:"avatar_url" json:"avatar_url"`
+	Phone                   pgtype.Text      `db:"phone" json:"phone"`
 	IsPlatformAdministrator bool             `db:"is_platform_administrator" json:"is_platform_administrator"`
 	State                   string           `db:"state" json:"state"`
 	SuspendedAt             pgtype.Timestamp `db:"suspended_at" json:"suspended_at"`

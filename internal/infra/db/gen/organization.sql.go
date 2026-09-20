@@ -204,6 +204,36 @@ func (q *Queries) GetOrganizationByID(ctx context.Context, db DBTX, id uuid.UUID
 	return &i, err
 }
 
+const getOrganizationBySlug = `-- name: GetOrganizationBySlug :one
+SELECT
+  id,
+  name,
+  slug,
+  logo,
+  metadata,
+  state,
+  created_at,
+  updated_at
+FROM org
+WHERE slug = $1
+`
+
+func (q *Queries) GetOrganizationBySlug(ctx context.Context, db DBTX, slug string) (*Org, error) {
+	row := db.QueryRow(ctx, getOrganizationBySlug, slug)
+	var i Org
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Slug,
+		&i.Logo,
+		&i.Metadata,
+		&i.State,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return &i, err
+}
+
 const replaceOrganizationHead = `-- name: ReplaceOrganizationHead :exec
 INSERT INTO org_head (
   org_id,
@@ -234,4 +264,53 @@ func (q *Queries) ReplaceOrganizationHead(ctx context.Context, db DBTX, arg *Rep
 		arg.AppointedBy,
 	)
 	return err
+}
+
+const upsertOrganizationMember = `-- name: UpsertOrganizationMember :one
+INSERT INTO org_member (
+  id,
+  org_id,
+  user_id,
+  state,
+  created_at,
+  updated_at
+)
+VALUES ($1, $2, $3, 'active', $4, $4)
+ON CONFLICT (org_id, user_id) DO UPDATE
+SET
+  state = 'active',
+  updated_at = EXCLUDED.updated_at
+RETURNING
+  id,
+  org_id,
+  user_id,
+  state,
+  created_at,
+  updated_at
+`
+
+type UpsertOrganizationMemberParams struct {
+	ID        uuid.UUID        `db:"id" json:"id"`
+	OrgID     uuid.UUID        `db:"org_id" json:"org_id"`
+	UserID    uuid.UUID        `db:"user_id" json:"user_id"`
+	CreatedAt pgtype.Timestamp `db:"created_at" json:"created_at"`
+}
+
+func (q *Queries) UpsertOrganizationMember(ctx context.Context, db DBTX, arg *UpsertOrganizationMemberParams) (*OrgMember, error) {
+	row := db.QueryRow(ctx, upsertOrganizationMember,
+		arg.ID,
+		arg.OrgID,
+		arg.UserID,
+		arg.CreatedAt,
+	)
+	var i OrgMember
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.UserID,
+		&i.State,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return &i, err
 }

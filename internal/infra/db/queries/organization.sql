@@ -11,6 +11,19 @@ SELECT
 FROM org
 WHERE id = $1;
 
+-- name: GetOrganizationBySlug :one
+SELECT
+  id,
+  name,
+  slug,
+  logo,
+  metadata,
+  state,
+  created_at,
+  updated_at
+FROM org
+WHERE slug = $1;
+
 -- name: CreateOrganization :exec
 INSERT INTO org (
   id,
@@ -43,6 +56,28 @@ INSERT INTO org_member (
   updated_at
 )
 VALUES ($1, $2, $3, $4, $4);
+
+-- name: UpsertOrganizationMember :one
+INSERT INTO org_member (
+  id,
+  org_id,
+  user_id,
+  state,
+  created_at,
+  updated_at
+)
+VALUES ($1, $2, $3, 'active', $4, $4)
+ON CONFLICT (org_id, user_id) DO UPDATE
+SET
+  state = 'active',
+  updated_at = EXCLUDED.updated_at
+RETURNING
+  id,
+  org_id,
+  user_id,
+  state,
+  created_at,
+  updated_at;
 
 -- name: AppendOrganizationMemberStateHistory :exec
 INSERT INTO org_member_state_history (

@@ -60,7 +60,8 @@ func (r *repoImpl) Insert(ctx context.Context, p InsertParams) (*StaffAllotment,
 		TargetType:  p.TargetType,
 		TargetID:    p.TargetID,
 		VenueID:     uuidPtr(p.VenueID),
-		Title:       textPtr(p.Title),
+		Title:       p.Title,
+		Description: textPtr(p.Description),
 		Status:      p.Status,
 		StartAt:     timePtr(p.StartAt),
 		EndAt:       timePtr(p.EndAt),
@@ -84,19 +85,16 @@ func (r *repoImpl) GetByID(ctx context.Context, id uuid.UUID) (*StaffAllotment, 
 	return mapAllotment(row), nil
 }
 
-func (r *repoImpl) GetByTarget(ctx context.Context, targetType string, targetID uuid.UUID) (*StaffAllotment, error) {
+func (r *repoImpl) ListByTarget(ctx context.Context, targetType string, targetID uuid.UUID) ([]StaffAllotment, error) {
 	q := dbqueries.New()
-	row, err := q.GetStaffAllotmentByTarget(ctx, r.dbtx, &dbqueries.GetStaffAllotmentByTargetParams{
+	rows, err := q.ListStaffAllotmentsByTarget(ctx, r.dbtx, &dbqueries.ListStaffAllotmentsByTargetParams{
 		TargetType: targetType,
 		TargetID:   targetID,
 	})
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil
-		}
 		return nil, err
 	}
-	return mapAllotment(row), nil
+	return mapAllotmentList(rows), nil
 }
 
 func (r *repoImpl) Update(ctx context.Context, p UpdateParams) (*StaffAllotment, error) {
@@ -105,7 +103,8 @@ func (r *repoImpl) Update(ctx context.Context, p UpdateParams) (*StaffAllotment,
 		ID:          p.ID,
 		OrgMemberID: p.OrgMemberID,
 		VenueID:     uuidPtr(p.VenueID),
-		Title:       textPtr(p.Title),
+		Title:       p.Title,
+		Description: textPtr(p.Description),
 		Status:      p.Status,
 		StartAt:     timePtr(p.StartAt),
 		EndAt:       timePtr(p.EndAt),
@@ -174,7 +173,8 @@ func mapAllotment(row *dbqueries.StaffAllotment) *StaffAllotment {
 		TargetType:  row.TargetType,
 		TargetID:    row.TargetID,
 		VenueID:     fromPgUUID(row.VenueID),
-		Title:       fromPgText(row.Title),
+		Title:       row.Title,
+		Description: fromPgText(row.Description),
 		Status:      row.Status,
 		StartAt:     fromPgTime(row.StartAt),
 		EndAt:       fromPgTime(row.EndAt),

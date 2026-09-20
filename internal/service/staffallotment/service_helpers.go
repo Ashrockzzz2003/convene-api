@@ -46,6 +46,7 @@ func mapDTO(a *repo.StaffAllotment) models.StaffAllotmentDTO {
 		TargetID:    a.TargetID,
 		VenueID:     a.VenueID,
 		Title:       a.Title,
+		Description: a.Description,
 		Status:      a.Status,
 		StartAt:     a.StartAt,
 		EndAt:       a.EndAt,

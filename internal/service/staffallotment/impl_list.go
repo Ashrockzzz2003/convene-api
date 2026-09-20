@@ -43,18 +43,19 @@ func (s *impl) List(
 	}
 
 	if query.TargetType != "" && query.TargetID != nil {
-		row, err := repo.GetByTarget(ctx, query.TargetType, *query.TargetID)
+		rows, err := repo.ListByTarget(ctx, query.TargetType, *query.TargetID)
 		if err != nil {
 			return resp, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 				SetCustAppError(custerr.SetErr(err))
 		}
-		if row == nil {
-			return resp, nil
+		filtered := make([]models.StaffAllotmentDTO, 0, len(rows))
+		for i := range rows {
+			if err := s.authorize(principal, "staff.read", &rows[i].OrgID); err != nil {
+				continue
+			}
+			filtered = append(filtered, mapDTO(&rows[i]))
 		}
-		if err := s.authorize(principal, "staff.read", &row.OrgID); err != nil {
-			return resp, err
-		}
-		resp.Allotments = []models.StaffAllotmentDTO{mapDTO(row)}
+		resp.Allotments = filtered
 		return resp, nil
 	}
 
