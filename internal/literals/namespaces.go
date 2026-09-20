@@ -17,7 +17,8 @@ const (
 	RouterDevutil     Namespace = "router.devutil"
 	RouterProcurement Namespace = "router.procurement"
 	RouterFinance     Namespace = "router.finance"
-	RouterVenue       Namespace = "router.venue"
+	RouterVenue          Namespace = "router.venue"
+	RouterStaffAllotment Namespace = "router.staffallotment"
 )
 
 const (
@@ -28,6 +29,7 @@ const (
 	ServiceFinance       Namespace = "service.finance"
 	ServiceAccommodation Namespace = "service.accommodation"
 	ServiceVenue         Namespace = "service.venue"
+	ServiceStaffAllotment Namespace = "service.staffallotment"
 )
 
 const (
@@ -38,6 +40,7 @@ const (
 	RepoFinance       Namespace = "datarepo.finance"
 	RepoAccommodation Namespace = "datarepo.accommodation"
 	RepoVenue         Namespace = "datarepo.venue"
+	RepoStaffAllotment Namespace = "datarepo.staffallotment"
 )
 
 const (

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/IAmRiteshKoushik/convene-platform/internal/acl"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 )
@@ -26,6 +27,12 @@ func initDependencies(ctx context.Context, log *logger.Logger) (ApiDependencies,
 		return dep, fmt.Errorf("app config fetch failed: %w", err)
 	}
 	dep.AppConfig = cfg
+
+	aclCatalog, err := acl.Load("./config/acl/roles.yaml", "./config/acl/routes.yaml")
+	if err != nil {
+		return dep, fmt.Errorf("acl config load failed: %w", err)
+	}
+	acl.SetGlobal(aclCatalog)
 
 	log.Info(ctx, "initialize shared dependencies")
 

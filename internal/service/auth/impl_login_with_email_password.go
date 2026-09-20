@@ -71,5 +71,20 @@ func (s *impl) LoginWithEmailPassword(ctx context.Context, req *models.LoginRequ
 	}
 
 	resp.Session = issuedSession
+
+	principal := models.AuthenticatedPrincipal{
+		UserID:                  resp.User.ID,
+		IsPlatformAdministrator: resp.User.IsPlatformAdministrator,
+	}
+	if err := s.attachGrants(ctx, &principal); err != nil {
+		appErr.Err = err
+		return models.LoginResponse{}, appErr
+	}
+	resp.User.IsGeneralAdmin = principal.IsGeneralAdmin
+	resp.User.Memberships = principal.Memberships
+	if resp.User.Memberships == nil {
+		resp.User.Memberships = []models.OrgMembershipDTO{}
+	}
+
 	return resp, nil
 }

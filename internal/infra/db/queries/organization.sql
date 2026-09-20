@@ -1,3 +1,16 @@
+-- name: GetOrganizationByID :one
+SELECT
+  id,
+  name,
+  slug,
+  logo,
+  metadata,
+  state,
+  created_at,
+  updated_at
+FROM org
+WHERE id = $1;
+
 -- name: CreateOrganization :exec
 INSERT INTO org (
   id,

@@ -3,6 +3,7 @@ package auth
 import (
 	"net/http"
 
+	"github.com/IAmRiteshKoushik/convene-platform/internal/acl"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/middleware"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/router"
 	"github.com/go-chi/chi/v5"
@@ -43,7 +44,7 @@ func (c *Controller) ConfigRouter() {
 				Method:   http.MethodGet,
 				Handler:  c.me,
 				Middlewares: chi.Middlewares{
-					middleware.RequireSession(c.log, c.resp, c.srv),
+					middleware.RequireAccess(c.log, c.resp, c.srv, acl.Global(), "/auth"),
 				},
 			},
 		},

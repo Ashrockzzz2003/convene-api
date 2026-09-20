@@ -8,10 +8,14 @@ import (
 
 	authctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/auth"
 	devutilctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/devutil"
+	staffallotmentctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/staffallotment"
+	venuectrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/venue"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/datarepo"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/auth"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/devutil"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/staffallotment"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/venue"
 )
 
 // createRouteTree constructs the list of enabled API routes and their handlers.
@@ -35,6 +39,30 @@ func createRouteTree(ds *datarepo.DataStore, log *logger.Logger) []RouteEntry {
 			Register: func() http.Handler {
 				srv := devutil.NewService(ds, log)
 				ctrl := devutilctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
+			},
+			Status: RouteState("ENABLED"),
+		},
+		{
+			Name: "staffallotment",
+			Path: "/staffallotment",
+			Register: func() http.Handler {
+				srv := staffallotment.NewService(ds, log)
+				ctrl := staffallotmentctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
+			},
+			Status: RouteState("ENABLED"),
+		},
+		{
+			Name: "venue",
+			Path: "/venue",
+			Register: func() http.Handler {
+				srv := venue.NewService(ds, log)
+				ctrl := venuectrl.NewController(log, srv)
 				ctrl.ConfigRouter()
 
 				return ctrl.Router.Handler(log)

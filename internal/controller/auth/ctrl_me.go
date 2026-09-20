@@ -3,22 +3,19 @@ package auth
 import (
 	"net/http"
 
-	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
-	"github.com/IAmRiteshKoushik/convene-platform/internal/literals"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/middleware"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 )
 
 func (c *Controller) me(w http.ResponseWriter, r *http.Request) {
-	principal, ok := middleware.PrincipalFromContext(r.Context())
+	principal, ok := middleware.RequirePrincipal(w, r, c.resp)
 	if !ok {
-		c.resp.HTTPFail(
-			r,
-			w,
-			literals.FailedToProcessReq,
-			custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_UNAUTHORIZED),
-		)
 		return
+	}
+
+	memberships := principal.Memberships
+	if memberships == nil {
+		memberships = []models.OrgMembershipDTO{}
 	}
 
 	c.resp.HTTPSuccess(r, w, http.StatusOK, models.MeHTTPResponse{
@@ -26,6 +23,8 @@ func (c *Controller) me(w http.ResponseWriter, r *http.Request) {
 			ID:                      principal.UserID,
 			Email:                   principal.Email,
 			IsPlatformAdministrator: principal.IsPlatformAdministrator,
+			IsGeneralAdmin:          principal.IsGeneralAdmin,
+			Memberships:             memberships,
 		},
 	})
 }

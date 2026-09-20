@@ -57,6 +57,8 @@ prefix="/api/v1"
 [routes.services] # ENABLED, MAINTAINANCE, DISABLED
 auth = "ENABLED"
 devutil = "ENABLED"
+venue = "ENABLED"
+staffallotment = "ENABLED"
 permissions = "DISABLED"
 procurement = "DISABLED"
 finance = "DISABLED"

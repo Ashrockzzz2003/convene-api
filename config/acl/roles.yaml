@@ -1,0 +1,187 @@
+# Permission and role catalog for Convene ACL.
+# Source of truth for role_permission seed — keep seed SQL in lockstep.
+#
+# Identities:
+#   Super Admin     → user.is_platform_administrator (bypass all)
+#   General Admin   → PLATFORM role general_admin (all ops + venue CUD, any org)
+#   Vertical Admin  → ORGANIZATION role admin on one vertical org
+#   Vertical Member → ORGANIZATION role member on one vertical org
+#   Guest           → authenticated, no org membership (self routes only)
+#
+# Vertical orgs (slug). One shared admin/member role; Authorize scopes by org_id.
+#   hall           — HALL venues + events in those halls
+#   transport      — cab / transport desk
+#   accommodation  — stay pools / rooms / allotments
+#   finance        — procurements + bills
+#   pr             — posters / creatives
+#
+# venue.write (create/update/delete venue) is general_admin + super admin only.
+
+permissions:
+  # Venue catalog (CUD = venue.write → general/super only)
+  - venue.read
+  - venue.write
+  - venue.notify
+  - venue.status.write
+  - venue.staff.write
+  # Hall vertical — events hosted in HALL venues
+  - event.read
+  - event.write
+  - event.notify
+  - event.status.write
+  - event.staff.write
+  - event.entry.write
+  # Shared staff / status / notify (used inside a vertical org)
+  - staff.read
+  - staff.write
+  - status.read
+  - status.write
+  - notify.send
+  - notify.read
+  # Transport vertical
+  - transport.read
+  - transport.request
+  - transport.allot
+  - transport.notify
+  # Accommodation vertical
+  - accommodation.pool.read
+  - accommodation.pool.write
+  - accommodation.room.write
+  - accommodation.allot
+  - accommodation.request
+  # Finance vertical
+  - procurement.read
+  - procurement.write
+  - procurement.approve
+  - procurement.comment
+  - bill.read
+  - bill.write
+  # PR vertical
+  - poster.read
+  - poster.write
+  - poster.review
+
+roles:
+  # Union of per-vertical admin grants. Org membership decides which org's
+  # resources those permissions apply to (transport admin cannot approve finance).
+  admin:
+    scope: ORGANIZATION
+    description: >
+      Vertical admin within one vertical org. Permissions below are the union
+      across hall / transport / accommodation / finance / pr; Authorize still
+      requires the resource's org_id to match the membership. No venue CUD.
+    permissions:
+      # --- hall (HALL venues + events) ---
+      - venue.read
+      - venue.notify
+      - venue.status.write
+      - venue.staff.write
+      - event.read
+      - event.write
+      - event.notify
+      - event.status.write
+      - event.staff.write
+      - event.entry.write
+      - staff.read
+      - staff.write
+      - status.read
+      - status.write
+      - notify.send
+      - notify.read
+      # --- transport ---
+      - transport.read
+      - transport.request
+      - transport.allot
+      - transport.notify
+      # --- accommodation ---
+      - accommodation.pool.read
+      - accommodation.pool.write
+      - accommodation.room.write
+      - accommodation.allot
+      - accommodation.request
+      # --- finance ---
+      - procurement.read
+      - procurement.write
+      - procurement.approve
+      - procurement.comment
+      - bill.read
+      - bill.write
+      # --- pr ---
+      - poster.read
+      - poster.write
+      - poster.review
+
+  member:
+    scope: ORGANIZATION
+    description: >
+      Vertical member within one vertical org. Read + limited write; no allot,
+      approve, room CRUD, or venue CUD. Same union/org-scoping rule as admin.
+    permissions:
+      # --- hall ---
+      - venue.read
+      - venue.notify
+      - venue.status.write
+      - event.read
+      - event.notify
+      - event.status.write
+      - event.entry.write
+      - staff.read
+      - status.read
+      - status.write
+      - notify.send
+      - notify.read
+      # --- transport ---
+      - transport.read
+      - transport.notify
+      # --- accommodation ---
+      - accommodation.pool.read
+      # --- finance ---
+      - procurement.read
+      - procurement.comment
+      - bill.read
+      # --- pr ---
+      - poster.read
+      - poster.write
+
+  general_admin:
+    scope: PLATFORM
+    description: >
+      Cross-vertical ops admin. All vertical admin permissions in any org, plus
+      venue CUD (venue.write). Not platform IAM (no creating orgs / flipping
+      super admin).
+    permissions:
+      - venue.read
+      - venue.write
+      - venue.notify
+      - venue.status.write
+      - venue.staff.write
+      - event.read
+      - event.write
+      - event.notify
+      - event.status.write
+      - event.staff.write
+      - event.entry.write
+      - staff.read
+      - staff.write
+      - status.read
+      - status.write
+      - notify.send
+      - notify.read
+      - transport.read
+      - transport.request
+      - transport.allot
+      - transport.notify
+      - accommodation.pool.read
+      - accommodation.pool.write
+      - accommodation.room.write
+      - accommodation.allot
+      - accommodation.request
+      - procurement.read
+      - procurement.write
+      - procurement.approve
+      - procurement.comment
+      - bill.read
+      - bill.write
+      - poster.read
+      - poster.write
+      - poster.review

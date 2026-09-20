@@ -1,4 +1,6 @@
-# For creating a migration from the desired schema
+# For creating a migration from the desired schema.
+# Requires Ariga Atlas on PATH (not MongoDB Atlas CLI). Install:
+#   curl -sSfL https://release.ariga.io/atlas/atlas-darwin-arm64-latest -o ~/.local/bin/atlas && chmod +x ~/.local/bin/atlas
 [group("db")]
 newmig name:
     @atlas migrate diff {{name}} --env "{{ATLAS_ENV}}"
