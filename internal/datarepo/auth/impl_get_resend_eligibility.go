@@ -8,7 +8,7 @@ import (
 
 func (r *repoImpl) GetResendEligibility(ctx context.Context, email string) (ResendResult, error) {
 	q := dbqueries.New()
-	row, err := q.GetUserForEmailVerificationResend(ctx, r.dbtx, email)
+	row, err := q.GetUserIdentityByEmailForUpdate(ctx, r.dbtx, email)
 	if err != nil {
 		return ResendResult{}, err
 	}

@@ -2,6 +2,8 @@
 
 Convene's Go API and background workers live in this repository. The default local stack is PostgreSQL 16, Redis 7, and RustFS. The API listens on port `8080`.
 
+Repository layout and how a request moves through the code: [DESIGN.md](DESIGN.md).
+
 ## Prerequisites
 
 Install these on the host:

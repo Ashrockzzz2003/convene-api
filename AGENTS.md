@@ -1,7 +1,8 @@
 # Repository guide
 
-This guide applies across the repository. Before editing under `docs/`, read 
-`docs/AGENTS.md`. More specific `AGENTS.md` files override this one.
+This guide applies across the repository. Folder layout and layering: `DESIGN.md`.
+Project skills: `.cursor/skills/add-api`, `.cursor/skills/test-local`, `.cursor/skills/change-schema`.
+Before editing under `docs/`, read `docs/AGENTS.md`. More specific `AGENTS.md` files override this one.
 
 ## Do's and Don'ts
 
@@ -53,6 +54,8 @@ Do not run them just to check recipe syntax. Use `just migstat` or
 `just --dry-run <recipe>` for inspection.
 
 Run `sqlc generate` after changing queries or query result shapes.
+
+Reuse existing sqlc queries and datarepo methods. Do not add a near-duplicate `SELECT` for a new endpoint. Name queries after the table access, not the HTTP handler. Widen an existing query if it is almost right; map subsets in Go.
 
 Format handwritten SQL queries consistently:
 
