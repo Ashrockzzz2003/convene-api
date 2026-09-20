@@ -1,3 +1,130 @@
 package procurementrepo
 
-type DataRepo interface{}
+import (
+	"context"
+	"io"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type Procurement struct {
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	VerticalOrgID     uuid.UUID
+	VenueID           *uuid.UUID
+	EventID           *uuid.UUID
+	Title             string
+	Description       string
+	AmountCents       *int64
+	Status            string
+	RequestedByUserID uuid.UUID
+	RejectionReason   *string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+type Comment struct {
+	ID             uuid.UUID
+	ProcurementID  uuid.UUID
+	AuthorUserID   uuid.UUID
+	Body           string
+	CreatedAt      time.Time
+}
+
+type TimelineEvent struct {
+	ID            uuid.UUID
+	ProcurementID uuid.UUID
+	Kind          string
+	Message       string
+	Detail        *string
+	ActorUserID   uuid.UUID
+	OccurredAt    time.Time
+}
+
+type Bill struct {
+	ID               uuid.UUID
+	ProcurementID    uuid.UUID
+	OrgID            uuid.UUID
+	VerticalOrgID    uuid.UUID
+	FileName         string
+	FileType         string
+	StorageKey       string
+	SizeBytes        *int64
+	AmountCents      *int64
+	Status           string
+	UploadedByUserID uuid.UUID
+	RejectionReason  *string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type InsertProcurementParams struct {
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	VerticalOrgID     uuid.UUID
+	VenueID           *uuid.UUID
+	EventID           *uuid.UUID
+	Title             string
+	Description       string
+	AmountCents       *int64
+	Status            string
+	RequestedByUserID uuid.UUID
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+type UpdateProcurementParams struct {
+	ID          uuid.UUID
+	Title       string
+	Description string
+	AmountCents *int64
+	VenueID     *uuid.UUID
+	EventID     *uuid.UUID
+	UpdatedAt   time.Time
+}
+
+type InsertBillParams struct {
+	ID               uuid.UUID
+	ProcurementID    uuid.UUID
+	OrgID            uuid.UUID
+	VerticalOrgID    uuid.UUID
+	FileName         string
+	FileType         string
+	StorageKey       string
+	SizeBytes        *int64
+	AmountCents      *int64
+	Status           string
+	UploadedByUserID uuid.UUID
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type DataRepo interface {
+	GetOrganizationBySlug(ctx context.Context, slug string) (uuid.UUID, error)
+	GetOrganizationByID(ctx context.Context, id uuid.UUID) (slug string, err error)
+	GetUserName(ctx context.Context, userID uuid.UUID) (string, error)
+
+	InsertProcurement(ctx context.Context, p InsertProcurementParams) (*Procurement, error)
+	GetProcurementByID(ctx context.Context, id uuid.UUID) (*Procurement, error)
+	ListProcurements(ctx context.Context, limit, offset int32) ([]Procurement, error)
+	UpdateProcurement(ctx context.Context, p UpdateProcurementParams) (*Procurement, error)
+	UpdateProcurementStatus(ctx context.Context, id uuid.UUID, status string, reason *string, now time.Time) (*Procurement, error)
+
+	InsertComment(ctx context.Context, id, procurementID, author uuid.UUID, body string, now time.Time) (*Comment, error)
+	ListComments(ctx context.Context, procurementID uuid.UUID) ([]Comment, error)
+	SoftDeleteComment(ctx context.Context, commentID, procurementID uuid.UUID, now time.Time) (int64, error)
+
+	InsertTimeline(ctx context.Context, id, procurementID uuid.UUID, kind, message string, detail *string, actor uuid.UUID, at time.Time) (*TimelineEvent, error)
+	ListTimeline(ctx context.Context, procurementID uuid.UUID) ([]TimelineEvent, error)
+
+	InsertBill(ctx context.Context, p InsertBillParams) (*Bill, error)
+	GetBillByID(ctx context.Context, id uuid.UUID) (*Bill, error)
+	ListBillsByProcurementID(ctx context.Context, procurementID uuid.UUID) ([]Bill, error)
+	ListBills(ctx context.Context, limit, offset int32) ([]Bill, error)
+	UpdateBillStatus(ctx context.Context, id uuid.UUID, status string, reason *string, now time.Time) (*Bill, error)
+	DeleteBill(ctx context.Context, id uuid.UUID) (int64, error)
+
+	UploadObject(ctx context.Context, objectKey, contentType string, body io.Reader) (string, error)
+	PresignDownload(ctx context.Context, objectKey string) (url string, expiresAt time.Time, err error)
+}

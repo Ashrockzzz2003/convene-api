@@ -1,0 +1,118 @@
+package staff
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/IAmRiteshKoushik/convene-platform/internal/acl"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
+	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/staff"
+	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
+	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/staff"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/idutils"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/textutils"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/userprovision"
+	"github.com/google/uuid"
+)
+
+func (s *impl) Create(
+	ctx context.Context,
+	principal authmodels.AuthenticatedPrincipal,
+	req *models.CreateUserRequest,
+) (models.UserDTO, error) {
+	var out models.UserDTO
+	writeOrgs, err := s.orgsWithPermission(principal, "staff.write")
+	if err != nil {
+		return out, err
+	}
+
+	if req.IsGeneralAdmin && !principal.IsPlatformAdministrator {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
+	}
+
+	orgIDs := append([]uuid.UUID(nil), req.OrgIDs...)
+	if !req.IsGeneralAdmin && len(orgIDs) == 0 && writeOrgs != nil {
+		// Vertical admin with no org_ids: attach to all orgs they can write.
+		orgIDs = append([]uuid.UUID(nil), writeOrgs...)
+	}
+	for _, orgID := range orgIDs {
+		if err := s.assertOrgWrite(principal, orgID); err != nil {
+			return out, err
+		}
+		slug, err := s.store.GetStaffRepo().GetOrgSlug(ctx, orgID)
+		if err != nil {
+			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if slug == "" {
+			return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+		}
+	}
+
+	email := textutils.NormalizeEmail(req.Email)
+	name := strings.TrimSpace(req.Name)
+	orgRole := strings.TrimSpace(req.OrgRole)
+	if orgRole == "" {
+		orgRole = acl.RoleMember
+	}
+	if orgRole != acl.RoleMember && orgRole != acl.RoleAdmin {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST)
+	}
+	if orgRole == acl.RoleAdmin && !s.isGlobalAdmin(principal) {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
+	}
+
+	userID, provisional, err := userprovision.EnsureVerifiedUser(ctx, s.store, name, email)
+	if err != nil {
+		return out, err
+	}
+
+	now := time.Now().UTC()
+	if req.Phone != nil {
+		phone := strings.TrimSpace(*req.Phone)
+		if phone != "" {
+			if _, err := s.store.GetStaffRepo().UpdateUserProfile(ctx, repo.UpdateProfileParams{
+				ID:    userID,
+				Name:  &name,
+				Phone: &phone,
+				Now:   now,
+			}); err != nil {
+				return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+					SetCustAppError(custerr.SetErr(err))
+			}
+		}
+	}
+
+	for _, orgID := range orgIDs {
+		if _, err := s.store.GetStaffRepo().EnsureOrgMembership(ctx, repo.EnsureMembershipParams{
+			MemberID: idutils.NewUUID(),
+			OrgID:    orgID,
+			UserID:   userID,
+			Role:     orgRole,
+			Now:      now,
+		}); err != nil {
+			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+	}
+
+	if req.IsGeneralAdmin {
+		if err := s.store.GetStaffRepo().EnsurePlatformRole(ctx, userID, acl.RoleGeneralAdmin, now); err != nil {
+			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+	}
+
+	user, err := s.store.GetStaffRepo().GetUserByID(ctx, userID)
+	if err != nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
+	}
+	memberships, err := s.store.GetStaffRepo().ListMembershipsForUsers(ctx, []uuid.UUID{userID})
+	if err != nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
+	}
+	return mapDTO(user, memberships, provisional, req.IsGeneralAdmin), nil
+}

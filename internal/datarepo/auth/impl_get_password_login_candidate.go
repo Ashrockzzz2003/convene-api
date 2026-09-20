@@ -16,8 +16,10 @@ func (r *repoImpl) GetPasswordLoginCandidate(ctx context.Context, email string) 
 	}
 
 	return PasswordLoginCandidate{
-		UserID:       row.UserID,
-		PasswordHash: row.PasswordHash.String,
-		Eligible:     row.State == "active" && row.EmailVerified && row.PasswordHash.Valid,
+		UserID:                  row.UserID,
+		EmailNormalized:         row.EmailNormalized,
+		PasswordHash:            row.PasswordHash.String,
+		Eligible:                row.State == "active" && row.EmailVerified && row.PasswordHash.Valid,
+		IsPlatformAdministrator: row.IsPlatformAdministrator,
 	}, nil
 }

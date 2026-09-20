@@ -1,0 +1,148 @@
+# Route → access / permission map.
+# Paths are relative to the service mount (e.g. /api/v1 omitted).
+# Org-scoped permission still requires Authorize() after the handler loads the resource org.
+#
+# access:
+#   public         — no session
+#   authenticated  — any valid session
+#   self           — session; resource must belong to the principal (service-layer check)
+#   permission     — session + permission; scope org|platform when set
+
+routes:
+  # Auth
+  - { method: POST, path: /auth/register, access: public }
+  - { method: POST, path: /auth/email-verification/resend, access: public }
+  - { method: POST, path: /auth/email-verification/consume, access: public }
+  - { method: POST, path: /auth/login, access: public }
+  - { method: GET, path: /auth/me, access: authenticated }
+  - { method: POST, path: /auth/logout, access: authenticated }
+
+  # Devutil (ops / diagnostics)
+  - { method: GET, path: /devutil/health, access: public }
+  - { method: GET, path: /devutil/db-health, access: authenticated }
+  - { method: GET, path: /devutil/kv-health, access: authenticated }
+  - { method: GET, path: /devutil/amqp-health, access: authenticated }
+  - { method: GET, path: /devutil/rustfs-health, access: authenticated }
+
+  # Venues
+  - { method: GET, path: /venue/sample, permission: venue.read, scope: org }
+  - { method: GET, path: /venue, permission: venue.read, scope: org }
+  - { method: GET, path: /venue/:id, permission: venue.read, scope: org }
+  - { method: POST, path: /venue, permission: venue.write, scope: org }
+  - { method: PATCH, path: /venue/:id, permission: venue.write, scope: org }
+  - { method: DELETE, path: /venue/:id, permission: venue.write, scope: org }
+  - { method: GET, path: /venue/:id/staff, permission: staff.read, scope: org }
+  - { method: GET, path: /venue/:id/finance, permission: procurement.read, scope: org }
+  - { method: GET, path: /venue/:id/status-updates, permission: status.read, scope: org }
+  - { method: POST, path: /venue/:id/notify, permission: venue.notify, scope: org }
+  - { method: GET, path: /venue/:id/notify, permission: notify.read, scope: org }
+  - { method: GET, path: /venue/:id/event, permission: event.read, scope: org }
+
+  # Events
+  - { method: GET, path: /event/sample, permission: event.read, scope: org }
+  - { method: GET, path: /event, permission: event.read, scope: org }
+  - { method: POST, path: /event, permission: event.write, scope: org }
+  - { method: GET, path: /event/:id, permission: event.read, scope: org }
+  - { method: PATCH, path: /event/:id, permission: event.write, scope: org }
+  - { method: DELETE, path: /event/:id, permission: event.write, scope: org }
+  - { method: GET, path: /event/:id/speaker, permission: event.read, scope: org }
+  - { method: POST, path: /event/:id/speaker, permission: event.write, scope: org }
+  - { method: PATCH, path: /event/:id/speaker/:speakerId, permission: event.write, scope: org }
+  - { method: DELETE, path: /event/:id/speaker/:speakerId, permission: event.write, scope: org }
+  - { method: GET, path: /event/:id/registration, permission: event.read, scope: org }
+  - { method: POST, path: /event/:id/registration, permission: event.write, scope: org }
+  - { method: GET, path: /event/:id/staff, permission: staff.read, scope: org }
+  - { method: GET, path: /event/:id/finance, permission: procurement.read, scope: org }
+  - { method: GET, path: /event/:id/status-updates, permission: status.read, scope: org }
+  - { method: POST, path: /event/:id/notify, permission: event.notify, scope: org }
+  - { method: GET, path: /event/:id/notify, permission: notify.read, scope: org }
+  - { method: GET, path: /event/:id/entry, permission: event.entry.write, scope: org }
+  - { method: POST, path: /event/:id/entry, permission: event.entry.write, scope: org }
+  - { method: PATCH, path: /event/:id/entry/:entryId, permission: event.entry.write, scope: org }
+  - { method: DELETE, path: /event/:id/entry/:entryId, permission: event.entry.write, scope: org }
+
+  # Staff directory (future) + allotments mount /staffallotment
+  - { method: GET, path: /staff, permission: staff.read, scope: org }
+  - { method: POST, path: /staff, permission: staff.write, scope: org }
+  - { method: PATCH, path: /staff/:id, permission: staff.write, scope: org }
+  - { method: DELETE, path: /staff/:id, permission: staff.write, scope: org }
+  - { method: GET, path: /staffallotment, permission: staff.read, scope: org }
+  - { method: POST, path: /staffallotment, permission: staff.write, scope: org }
+  - { method: GET, path: /staffallotment/:id, permission: staff.read, scope: org }
+  - { method: PATCH, path: /staffallotment/:id, permission: staff.write, scope: org }
+  - { method: DELETE, path: /staffallotment/:id, permission: staff.write, scope: org }
+
+  # Status updates (shared) — mount /statusupdate (Go package constraint)
+  - { method: GET, path: /statusupdate, permission: status.read, scope: org }
+  - { method: POST, path: /statusupdate, permission: status.write, scope: org }
+  - { method: GET, path: /statusupdate/:id, permission: status.read, scope: org }
+  - { method: PATCH, path: /statusupdate/:id, permission: status.write, scope: org }
+  - { method: DELETE, path: /statusupdate/:id, permission: status.write, scope: org }
+
+  # Transport desk + self
+  - { method: GET, path: /transport, permission: transport.read, scope: org }
+  - { method: GET, path: /transport/:id, permission: transport.read, scope: org }
+  - { method: POST, path: /transport/new, permission: transport.request, scope: org }
+  - { method: POST, path: /transport/:id/allot, permission: transport.allot, scope: org }
+  - { method: PATCH, path: /transport/:id, permission: transport.allot, scope: org }
+  - { method: POST, path: /transport/:id/notify, permission: transport.notify, scope: org }
+  - { method: GET, path: /transport/:id/notify, permission: notify.read, scope: org }
+  - { method: GET, path: /transport/self, access: self }
+  - { method: POST, path: /transport/self, access: self }
+
+  # Accommodation
+  - { method: GET, path: /accommodation/pool, permission: accommodation.pool.read, scope: org }
+  - { method: POST, path: /accommodation/pool, permission: accommodation.pool.write, scope: org }
+  - { method: GET, path: /accommodation/pool/:id, permission: accommodation.pool.read, scope: org }
+  - { method: PATCH, path: /accommodation/pool/:id, permission: accommodation.pool.write, scope: org }
+  - { method: DELETE, path: /accommodation/pool/:id, permission: accommodation.pool.write, scope: org }
+  - { method: GET, path: /accommodation/pool/:id/rooms, permission: accommodation.pool.read, scope: org }
+  - { method: POST, path: /accommodation/pool/:id/rooms, permission: accommodation.room.write, scope: org }
+  - { method: GET, path: /accommodation/pool/:id/rooms/:roomId, permission: accommodation.pool.read, scope: org }
+  - { method: PATCH, path: /accommodation/pool/:id/rooms/:roomId, permission: accommodation.room.write, scope: org }
+  - { method: DELETE, path: /accommodation/pool/:id/rooms/:roomId, permission: accommodation.room.write, scope: org }
+  - { method: POST, path: /accommodation/pool/:id/rooms/:roomId/allot, permission: accommodation.allot, scope: org }
+  - { method: PATCH, path: /accommodation/pool/:id/rooms/:roomId/allot/:allotId, permission: accommodation.allot, scope: org }
+  - { method: DELETE, path: /accommodation/pool/:id/rooms/:roomId/allot/:allotId, permission: accommodation.allot, scope: org }
+  - { method: GET, path: /accommodation/me, access: self }
+  - { method: POST, path: /accommodation/request, access: self }
+
+  # Finance / procurement
+  - { method: GET, path: /procurement, permission: procurement.read, scope: org }
+  - { method: POST, path: /procurement, permission: procurement.write, scope: org }
+  - { method: GET, path: /procurement/:id, permission: procurement.read, scope: org }
+  - { method: PATCH, path: /procurement/:id, permission: procurement.write, scope: org }
+  - { method: POST, path: /procurement/:id/submit, permission: procurement.write, scope: org }
+  - { method: POST, path: /procurement/:id/cancel, permission: procurement.write, scope: org }
+  - { method: GET, path: /procurement/:id/comment, permission: procurement.comment, scope: org }
+  - { method: POST, path: /procurement/:id/comment, permission: procurement.comment, scope: org }
+  - { method: DELETE, path: /procurement/:id/comment/:commentId, permission: procurement.comment, scope: org }
+  - { method: POST, path: /procurement/:id/approve, permission: procurement.approve, scope: org }
+  - { method: POST, path: /procurement/:id/reject, permission: procurement.approve, scope: org }
+  - { method: GET, path: /procurement/:id/timeline, permission: procurement.read, scope: org }
+  - { method: GET, path: /procurement/:id/bills, permission: bill.read, scope: org }
+  - { method: POST, path: /procurement/:id/bills, permission: bill.write, scope: org }
+  - { method: GET, path: /procurement/bill/:billId, permission: bill.read, scope: org }
+  - { method: POST, path: /procurement/bill/:billId/submit, permission: bill.write, scope: org }
+  - { method: POST, path: /procurement/bill/:billId/approve, permission: procurement.approve, scope: org }
+  - { method: POST, path: /procurement/bill/:billId/reject, permission: procurement.approve, scope: org }
+  - { method: DELETE, path: /procurement/bill/:billId, permission: bill.write, scope: org }
+
+  # Posters (PR)
+  - { method: GET, path: /poster, permission: poster.read, scope: org }
+  - { method: POST, path: /poster, permission: poster.write, scope: org }
+  - { method: GET, path: /poster/:id, permission: poster.read, scope: org }
+  - { method: PATCH, path: /poster/:id, permission: poster.write, scope: org }
+  - { method: POST, path: /poster/:id/submit, permission: poster.write, scope: org }
+  - { method: POST, path: /poster/:id/approve, permission: poster.review, scope: org }
+  - { method: POST, path: /poster/:id/reject, permission: poster.review, scope: org }
+  - { method: POST, path: /poster/:id/cancel, permission: poster.write, scope: org }
+  - { method: GET, path: /poster/:id/comment, permission: poster.read, scope: org }
+  - { method: POST, path: /poster/:id/comment, permission: poster.write, scope: org }
+  - { method: GET, path: /poster/:id/timeline, permission: poster.read, scope: org }
+  - { method: POST, path: /poster/:id/attachment, permission: poster.write, scope: org }
+  - { method: GET, path: /poster/:id/attachment/:attachmentId, permission: poster.read, scope: org }
+  - { method: POST, path: /poster/:id/reviewer, permission: poster.write, scope: org }
+  - { method: DELETE, path: /poster/:id/reviewer/:userId, permission: poster.write, scope: org }
+  - { method: GET, path: /poster/:id/version, permission: poster.read, scope: org }
+  - { method: GET, path: /poster/:id/version/:version, permission: poster.read, scope: org }

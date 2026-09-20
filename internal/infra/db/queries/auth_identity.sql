@@ -3,6 +3,11 @@ INSERT INTO "user" (id, name, email_normalized)
 VALUES ($1, $2, $3)
 RETURNING *;
 
+-- name: CreateVerifiedUserAccount :one
+INSERT INTO "user" (id, name, email_normalized, email_verified)
+VALUES ($1, $2, $3, true)
+RETURNING *;
+
 -- name: CreateEmailPasswordIdentity :one
 INSERT INTO auth_identity (
   id, user_id, password_hash
@@ -10,13 +15,25 @@ INSERT INTO auth_identity (
 VALUES ($1, $2, $3)
 RETURNING *;
 
+-- name: GetUserByEmailNormalized :one
+SELECT
+  id,
+  name,
+  email_normalized,
+  email_verified,
+  phone,
+  state
+FROM "user"
+WHERE email_normalized = $1;
+
 -- name: GetUserIdentityByEmailForUpdate :one
 SELECT
   ai.user_id,
   ai.password_hash,
   u.email_normalized,
   u.email_verified,
-  u.state
+  u.state,
+  u.is_platform_administrator
 FROM auth_identity AS ai
 JOIN "user" AS u
   ON u.id = ai.user_id

@@ -1,0 +1,120 @@
+-- name: GetUserByID :one
+SELECT
+  id,
+  name,
+  email_normalized,
+  email_verified,
+  phone,
+  state,
+  is_platform_administrator,
+  created_at,
+  updated_at
+FROM "user"
+WHERE id = $1;
+
+-- name: ListUsers :many
+SELECT
+  id,
+  name,
+  email_normalized,
+  email_verified,
+  phone,
+  state,
+  is_platform_administrator,
+  created_at,
+  updated_at
+FROM "user"
+ORDER BY name ASC, created_at ASC;
+
+-- name: ListUsersByOrgIDs :many
+SELECT DISTINCT
+  u.id,
+  u.name,
+  u.email_normalized,
+  u.email_verified,
+  u.phone,
+  u.state,
+  u.is_platform_administrator,
+  u.created_at,
+  u.updated_at
+FROM "user" AS u
+JOIN org_member AS om
+  ON om.user_id = u.id
+WHERE om.org_id = ANY($1::uuid[])
+  AND om.state = 'active'
+ORDER BY u.name ASC, u.created_at ASC;
+
+-- name: UpdateUserProfile :one
+UPDATE "user"
+SET
+  name = COALESCE(sqlc.narg('name'), name),
+  phone = COALESCE(sqlc.narg('phone'), phone),
+  updated_at = $2
+WHERE id = $1
+RETURNING
+  id,
+  name,
+  email_normalized,
+  email_verified,
+  phone,
+  state,
+  is_platform_administrator,
+  created_at,
+  updated_at;
+
+-- name: GetOrganizationRoleByName :one
+SELECT
+  id,
+  name,
+  scope,
+  org_id,
+  description,
+  created_at
+FROM role
+WHERE name = $1
+  AND scope = 'ORGANIZATION';
+
+-- name: UpsertOrgMemberRole :exec
+INSERT INTO org_member_role (
+  org_member_id,
+  role_id,
+  created_at
+)
+VALUES ($1, $2, $3)
+ON CONFLICT (org_member_id) DO UPDATE
+SET
+  role_id = EXCLUDED.role_id;
+
+-- name: ListOrgMembershipsForUsers :many
+SELECT
+  om.user_id,
+  o.id AS org_id,
+  o.slug AS org_slug,
+  r.name AS role_name,
+  om.id AS org_member_id,
+  om.state AS member_state
+FROM org_member AS om
+JOIN org AS o
+  ON o.id = om.org_id
+LEFT JOIN org_member_role AS omr
+  ON omr.org_member_id = om.id
+LEFT JOIN role AS r
+  ON r.id = omr.role_id
+  AND r.scope = 'ORGANIZATION'
+WHERE om.user_id = ANY($1::uuid[])
+  AND om.state = 'active'
+ORDER BY o.slug ASC;
+
+-- name: SoftDeleteOrgMember :exec
+UPDATE org_member
+SET
+  state = 'removed',
+  updated_at = $2
+WHERE id = $1;
+
+-- name: ReactivateOrgMember :exec
+UPDATE org_member
+SET
+  state = 'active',
+  updated_at = $2
+WHERE id = $1;

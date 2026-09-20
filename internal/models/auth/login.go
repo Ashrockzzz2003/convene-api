@@ -29,7 +29,22 @@ func (r *LoginRequest) Validate() error {
 	)
 }
 
+type LoginUser struct {
+	ID                      uuid.UUID          `json:"id"`
+	Email                   string             `json:"email"`
+	IsPlatformAdministrator bool               `json:"is_platform_administrator"`
+	IsGeneralAdmin          bool               `json:"is_general_admin"`
+	Memberships             []OrgMembershipDTO `json:"memberships"`
+}
+
+type OrgMembershipDTO struct {
+	OrgID   uuid.UUID `json:"org_id"`
+	OrgSlug string    `json:"org_slug"`
+	Role    string    `json:"role"`
+}
+
 type LoginResponse struct {
+	User    LoginUser
 	Session IssuedSession
 }
 
@@ -43,7 +58,12 @@ type IssuedSession struct {
 }
 
 type LoginHTTPResponse struct {
+	User    LoginUser      `json:"user"`
 	Session BrowserSession `json:"session"`
+}
+
+type MeHTTPResponse struct {
+	User LoginUser `json:"user"`
 }
 
 type BrowserSession struct {
@@ -55,7 +75,11 @@ type BrowserSession struct {
 }
 
 type AuthenticatedPrincipal struct {
-	UserID    uuid.UUID
-	SessionID uuid.UUID
-	Audience  string
+	UserID                  uuid.UUID
+	SessionID               uuid.UUID
+	Audience                string
+	Email                   string
+	IsPlatformAdministrator bool
+	IsGeneralAdmin          bool
+	Memberships             []OrgMembershipDTO
 }

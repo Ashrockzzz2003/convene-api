@@ -4,6 +4,15 @@ Convene's Go API and background workers live in this repository. The default loc
 
 Repository layout and how a request moves through the code: [DESIGN.md](DESIGN.md).
 
+Production (Cloud Run + Neon): [deployment/README.md](deployment/README.md).
+
+Demo data (reset Neon + API seed):
+
+```bash
+just reset-demo    # wipe app tables; recreate admin@gmail.com + ACL orgs
+just seed-demo     # POST demo rows via API (BASE_URL); pin passwords to acmamrita
+```
+
 ## Prerequisites
 
 Install these on the host:

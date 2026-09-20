@@ -6,17 +6,47 @@ package api
 import (
 	"net/http"
 
+	accommodationctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/accommodation"
 	authctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/auth"
 	devutilctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/devutil"
+	eventctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/event"
+	posterctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/poster"
+	procurementctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/procurement"
+	staffctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/staff"
+	staffallotmentctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/staffallotment"
+	statusupdatectrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/statusupdate"
+	transportctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/transport"
+	venuectrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/venue"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/datarepo"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/accommodation"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/auth"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/devutil"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/event"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/poster"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/procurement"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/staff"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/staffallotment"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/statusupdate"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/transport"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/venue"
 )
 
 // createRouteTree constructs the list of enabled API routes and their handlers.
 func createRouteTree(ds *datarepo.DataStore, log *logger.Logger) []RouteEntry {
 	routes := []RouteEntry{
+		{
+			Name: "accommodation",
+			Path: "/accommodation",
+			Register: func() http.Handler {
+				srv := accommodation.NewService(ds, log)
+				ctrl := accommodationctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
+			},
+			Status: RouteState("ENABLED"),
+		},
 		{
 			Name: "auth",
 			Path: "/auth",
@@ -35,6 +65,102 @@ func createRouteTree(ds *datarepo.DataStore, log *logger.Logger) []RouteEntry {
 			Register: func() http.Handler {
 				srv := devutil.NewService(ds, log)
 				ctrl := devutilctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
+			},
+			Status: RouteState("ENABLED"),
+		},
+		{
+			Name: "event",
+			Path: "/event",
+			Register: func() http.Handler {
+				srv := event.NewService(ds, log)
+				ctrl := eventctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
+			},
+			Status: RouteState("ENABLED"),
+		},
+		{
+			Name: "poster",
+			Path: "/poster",
+			Register: func() http.Handler {
+				srv := poster.NewService(ds, log)
+				ctrl := posterctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
+			},
+			Status: RouteState("ENABLED"),
+		},
+		{
+			Name: "procurement",
+			Path: "/procurement",
+			Register: func() http.Handler {
+				srv := procurement.NewService(ds, log)
+				ctrl := procurementctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
+			},
+			Status: RouteState("ENABLED"),
+		},
+		{
+			Name: "staff",
+			Path: "/staff",
+			Register: func() http.Handler {
+				srv := staff.NewService(ds, log)
+				ctrl := staffctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
+			},
+			Status: RouteState("ENABLED"),
+		},
+		{
+			Name: "staffallotment",
+			Path: "/staffallotment",
+			Register: func() http.Handler {
+				srv := staffallotment.NewService(ds, log)
+				ctrl := staffallotmentctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
+			},
+			Status: RouteState("ENABLED"),
+		},
+		{
+			Name: "statusupdate",
+			Path: "/statusupdate",
+			Register: func() http.Handler {
+				srv := statusupdate.NewService(ds, log)
+				ctrl := statusupdatectrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
+			},
+			Status: RouteState("ENABLED"),
+		},
+		{
+			Name: "transport",
+			Path: "/transport",
+			Register: func() http.Handler {
+				srv := transport.NewService(ds, log)
+				ctrl := transportctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
+			},
+			Status: RouteState("ENABLED"),
+		},
+		{
+			Name: "venue",
+			Path: "/venue",
+			Register: func() http.Handler {
+				srv := venue.NewService(ds, log)
+				ctrl := venuectrl.NewController(log, srv)
 				ctrl.ConfigRouter()
 
 				return ctrl.Router.Handler(log)
