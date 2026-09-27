@@ -217,6 +217,7 @@ SET
   rejection_reason = $3,
   updated_at = $4
 WHERE id = $1
+  AND status = sqlc.arg(from_status)
 RETURNING
   id,
   lineage_id,

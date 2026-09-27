@@ -5,8 +5,8 @@ import (
 	"fmt"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/approval"
-	approvalrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/approval"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
+	approvalrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/approval"
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/poster"
 	"github.com/google/uuid"
@@ -32,18 +32,23 @@ func (s *impl) Submit(
 	principal authmodels.AuthenticatedPrincipal,
 	lineageID uuid.UUID,
 ) (models.PosterDTO, error) {
-	head, err := s.requireHead(ctx, lineageID)
-	if err != nil {
-		return models.PosterDTO{}, err
-	}
-	if err := s.ensurePosterCase(ctx, head.OrgID, lineageID, head.RequestedByUserID); err != nil {
-		return models.PosterDTO{}, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return s.transitionStatus(ctx, principal, lineageID, "poster.write", models.StatusInReview, nil, map[string]bool{
-		models.StatusDraft:    true,
-		models.StatusRejected: true,
+	var out models.PosterDTO
+	err := s.inTx(ctx, func(txs *impl) error {
+		head, err := txs.requireHead(ctx, lineageID)
+		if err != nil {
+			return err
+		}
+		if err := txs.ensurePosterCase(ctx, head.OrgID, lineageID, head.RequestedByUserID); err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		out, err = txs.doTransitionStatus(ctx, principal, lineageID, "poster.write", models.StatusInReview, nil, map[string]bool{
+			models.StatusDraft:    true,
+			models.StatusRejected: true,
+		})
+		return err
 	})
+	return out, err
 }
 
 func (s *impl) Cancel(
@@ -51,16 +56,23 @@ func (s *impl) Cancel(
 	principal authmodels.AuthenticatedPrincipal,
 	lineageID uuid.UUID,
 ) (models.PosterDTO, error) {
-	dto, err := s.transitionStatus(ctx, principal, lineageID, "poster.write", models.StatusCancelled, nil, map[string]bool{
-		models.StatusDraft:    true,
-		models.StatusInReview: true,
-		models.StatusRejected: true,
+	var out models.PosterDTO
+	err := s.inTx(ctx, func(txs *impl) error {
+		dto, err := txs.doTransitionStatus(ctx, principal, lineageID, "poster.write", models.StatusCancelled, nil, map[string]bool{
+			models.StatusDraft:    true,
+			models.StatusInReview: true,
+			models.StatusRejected: true,
+		})
+		if err != nil {
+			return err
+		}
+		if err := txs.approvalEngine().CancelCase(ctx, approvalrepo.SubjectPoster, lineageID); err != nil {
+			return err
+		}
+		out = dto
+		return nil
 	})
-	if err != nil {
-		return dto, err
-	}
-	_ = s.approvalEngine().CancelCase(ctx, approvalrepo.SubjectPoster, lineageID)
-	return dto, nil
+	return out, err
 }
 
 func (s *impl) Approve(
@@ -89,67 +101,94 @@ func (s *impl) recordReview(
 	reason *string,
 ) (models.PosterDTO, error) {
 	var out models.PosterDTO
-	head, err := s.requireHead(ctx, lineageID)
-	if err != nil {
-		return out, err
-	}
-	if head.Status != models.StatusInReview {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-			SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot review from status %s", head.Status)))
-	}
-	if err := s.ensurePosterCase(ctx, head.OrgID, lineageID, head.RequestedByUserID); err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-
-	result, err := s.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectPoster, lineageID, approval.DecisionInput{
-		ActorUserID:      principal.UserID,
-		Approve:          approve,
-		Reason:           reason,
-		OpenSlotEligible: s.canAuthorize(principal, "poster.review", &head.OrgID),
-		PlatformOverride: principal.IsPlatformAdministrator,
-	})
-	if err != nil {
-		return out, err
-	}
-
-	now := nowUTC()
-	detail := "OPTIONAL"
-	if result.GatesStatusFlip {
-		detail = "MANDATORY"
-	}
-	if approve {
-		detail += " APPROVED"
-	} else {
-		detail += " REJECTED"
-	}
-	if err := s.appendTimeline(ctx, head.ID, models.TimelineReviewRecorded, "Review recorded", &detail, principal.UserID, now); err != nil {
-		return out, err
-	}
-
-	if result.GatesStatusFlip {
-		toStatus := models.StatusApproved
-		var headReason *string
-		if result.Rejected {
-			toStatus = models.StatusRejected
-			headReason = reason
-		}
-		row, err := s.store.GetPosterRepo().UpdateHeadStatus(ctx, head.ID, toStatus, headReason, now)
+	err := s.inTx(ctx, func(txs *impl) error {
+		head, err := txs.requireHead(ctx, lineageID)
 		if err != nil {
-			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			return err
+		}
+		if head.Status != models.StatusInReview {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+				SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot review from status %s", head.Status)))
+		}
+		if err := txs.ensurePosterCase(ctx, head.OrgID, lineageID, head.RequestedByUserID); err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 				SetCustAppError(custerr.SetErr(err))
 		}
-		statusDetail := fmt.Sprintf("%s → %s", head.Status, toStatus)
-		if err := s.appendTimeline(ctx, row.ID, models.TimelineStatusChanged, "Status changed", &statusDetail, principal.UserID, now); err != nil {
-			return out, err
-		}
-		return s.enrichDetail(ctx, row)
-	}
 
-	return s.enrichDetail(ctx, head)
+		result, err := txs.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectPoster, lineageID, approval.DecisionInput{
+			ActorUserID:      principal.UserID,
+			Approve:          approve,
+			Reason:           reason,
+			OpenSlotEligible: txs.canAuthorize(principal, "poster.review", &head.OrgID),
+			PlatformOverride: principal.IsPlatformAdministrator,
+		})
+		if err != nil {
+			return err
+		}
+
+		now := nowUTC()
+		detail := "OPTIONAL"
+		if result.GatesStatusFlip {
+			detail = "MANDATORY"
+		}
+		if approve {
+			detail += " APPROVED"
+		} else {
+			detail += " REJECTED"
+		}
+		if err := txs.appendTimeline(ctx, head.ID, models.TimelineReviewRecorded, "Review recorded", &detail, principal.UserID, now); err != nil {
+			return err
+		}
+
+		if result.GatesStatusFlip {
+			toStatus := models.StatusApproved
+			var headReason *string
+			if result.Rejected {
+				toStatus = models.StatusRejected
+				headReason = reason
+			}
+			row, err := txs.store.GetPosterRepo().UpdateHeadStatus(ctx, head.ID, toStatus, head.Status, headReason, now)
+			if err != nil {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+					SetCustAppError(custerr.SetErr(err))
+			}
+			if row == nil {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+					SetCustAppError(custerr.SetMessage("status changed concurrently"))
+			}
+			statusDetail := fmt.Sprintf("%s → %s", head.Status, toStatus)
+			if err := txs.appendTimeline(ctx, row.ID, models.TimelineStatusChanged, "Status changed", &statusDetail, principal.UserID, now); err != nil {
+				return err
+			}
+			out, err = txs.enrichDetail(ctx, row)
+			return err
+		}
+
+		out, err = txs.enrichDetail(ctx, head)
+		return err
+	})
+	return out, err
 }
 
 func (s *impl) transitionStatus(
+	ctx context.Context,
+	principal authmodels.AuthenticatedPrincipal,
+	lineageID uuid.UUID,
+	permission string,
+	toStatus string,
+	rejectionReason *string,
+	from map[string]bool,
+) (models.PosterDTO, error) {
+	var out models.PosterDTO
+	err := s.inTx(ctx, func(txs *impl) error {
+		var err error
+		out, err = txs.doTransitionStatus(ctx, principal, lineageID, permission, toStatus, rejectionReason, from)
+		return err
+	})
+	return out, err
+}
+
+func (s *impl) doTransitionStatus(
 	ctx context.Context,
 	principal authmodels.AuthenticatedPrincipal,
 	lineageID uuid.UUID,
@@ -172,10 +211,14 @@ func (s *impl) transitionStatus(
 	}
 
 	now := nowUTC()
-	row, err := s.store.GetPosterRepo().UpdateHeadStatus(ctx, head.ID, toStatus, rejectionReason, now)
+	row, err := s.store.GetPosterRepo().UpdateHeadStatus(ctx, head.ID, toStatus, head.Status, rejectionReason, now)
 	if err != nil {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
+	}
+	if row == nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage("status changed concurrently"))
 	}
 	detail := fmt.Sprintf("%s → %s", head.Status, toStatus)
 	if err := s.appendTimeline(ctx, row.ID, models.TimelineStatusChanged, "Status changed", &detail, principal.UserID, now); err != nil {

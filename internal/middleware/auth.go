@@ -36,6 +36,10 @@ func RequireSession(log *logger.Logger, resp *response.Response, service auth.Se
 			}
 
 			ctx := context.WithValue(r.Context(), authenticatedPrincipalKey{}, principal)
+			ctx = logger.AppendFieldsToContext(ctx,
+				logger.String("user_id", principal.UserID.String()),
+				logger.String("session_id", principal.SessionID.String()),
+			)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}

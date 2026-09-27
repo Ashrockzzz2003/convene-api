@@ -109,7 +109,7 @@ type DataRepo interface {
 	GetProcurementByID(ctx context.Context, id uuid.UUID) (*Procurement, error)
 	ListProcurements(ctx context.Context, limit, offset int32) ([]Procurement, error)
 	UpdateProcurement(ctx context.Context, p UpdateProcurementParams) (*Procurement, error)
-	UpdateProcurementStatus(ctx context.Context, id uuid.UUID, status string, reason *string, now time.Time) (*Procurement, error)
+	UpdateProcurementStatus(ctx context.Context, id uuid.UUID, status, fromStatus string, reason *string, now time.Time) (*Procurement, error)
 
 	InsertComment(ctx context.Context, id, procurementID, author uuid.UUID, body string, now time.Time) (*Comment, error)
 	ListComments(ctx context.Context, procurementID uuid.UUID) ([]Comment, error)
@@ -122,9 +122,11 @@ type DataRepo interface {
 	GetBillByID(ctx context.Context, id uuid.UUID) (*Bill, error)
 	ListBillsByProcurementID(ctx context.Context, procurementID uuid.UUID) ([]Bill, error)
 	ListBills(ctx context.Context, limit, offset int32) ([]Bill, error)
-	UpdateBillStatus(ctx context.Context, id uuid.UUID, status string, reason *string, now time.Time) (*Bill, error)
+	UpdateBillStatus(ctx context.Context, id uuid.UUID, status, fromStatus string, reason *string, now time.Time) (*Bill, error)
 	DeleteBill(ctx context.Context, id uuid.UUID) (int64, error)
 
 	UploadObject(ctx context.Context, objectKey, contentType string, body io.Reader) (string, error)
+	PresignUpload(ctx context.Context, objectKey, contentType string) (url, method string, headers map[string][]string, expiresAt time.Time, err error)
+	HeadObject(ctx context.Context, objectKey string) (contentType string, sizeBytes int64, err error)
 	PresignDownload(ctx context.Context, objectKey string) (url string, expiresAt time.Time, err error)
 }

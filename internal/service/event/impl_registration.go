@@ -62,22 +62,26 @@ func (s *impl) CreateRegistration(
 			org = &o
 		}
 	}
-	row, err := s.store.GetEventRepo().InsertRegistration(ctx, repo.InsertRegistrationParams{
-		ID:           idutils.NewUUID(),
-		EventID:      eventID,
-		Name:         strings.TrimSpace(req.Name),
-		Email:        textutils.NormalizeEmail(req.Email),
-		Organization: org,
-		CreatedAt:    nowUTC(),
-	})
-	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-				SetCustAppError(custerr.SetMessage("registration email already exists for this event"))
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetEventRepo().InsertRegistration(ctx, repo.InsertRegistrationParams{
+			ID:           idutils.NewUUID(),
+			EventID:      eventID,
+			Name:         strings.TrimSpace(req.Name),
+			Email:        textutils.NormalizeEmail(req.Email),
+			Organization: org,
+			CreatedAt:    nowUTC(),
+		})
+		if err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+					SetCustAppError(custerr.SetMessage("registration email already exists for this event"))
+			}
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
 		}
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return mapRegistrationDTO(row), nil
+		out = mapRegistrationDTO(row)
+		return nil
+	})
+	return out, err
 }

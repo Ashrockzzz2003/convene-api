@@ -3,8 +3,8 @@ package procurement
 import (
 	"context"
 
-	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/procurement"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
+	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/procurement"
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/procurement"
 	"github.com/google/uuid"
@@ -47,19 +47,23 @@ func (s *impl) Update(
 		event = req.EventID
 	}
 	now := nowUTC()
-	updated, err := s.store.GetProcurementRepo().UpdateProcurement(ctx, repo.UpdateProcurementParams{
-		ID: id, Title: title, Description: desc, AmountCents: amount, VenueID: venue, EventID: event, UpdatedAt: now,
+	err = s.inTx(ctx, func(txs *impl) error {
+		updated, err := txs.store.GetProcurementRepo().UpdateProcurement(ctx, repo.UpdateProcurementParams{
+			ID: id, Title: title, Description: desc, AmountCents: amount, VenueID: venue, EventID: event, UpdatedAt: now,
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if updated == nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+				SetCustAppError(custerr.SetMessage("procurement cannot be edited in current status"))
+		}
+		if err := txs.appendTimeline(ctx, id, models.TimelineEdited, "Procurement edited", nil, principal.UserID, now); err != nil {
+			return err
+		}
+		out, err = txs.enrichProcurement(ctx, updated)
+		return err
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	if updated == nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-			SetCustAppError(custerr.SetMessage("procurement cannot be edited in current status"))
-	}
-	if err := s.appendTimeline(ctx, id, models.TimelineEdited, "Procurement edited", nil, principal.UserID, now); err != nil {
-		return out, err
-	}
-	return s.enrichProcurement(ctx, updated)
+	return out, err
 }

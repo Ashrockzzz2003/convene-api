@@ -42,92 +42,96 @@ func (s *impl) Update(
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
 	}
 
-	now := time.Now().UTC()
-	if req.Name != nil || req.Phone != nil {
-		var name *string
-		if req.Name != nil {
-			n := strings.TrimSpace(*req.Name)
-			name = &n
-		}
-		var phone *string
-		if req.Phone != nil {
-			p := strings.TrimSpace(*req.Phone)
-			phone = &p
-		}
-		user, err = s.store.GetStaffRepo().UpdateUserProfile(ctx, repo.UpdateProfileParams{
-			ID:    id,
-			Name:  name,
-			Phone: phone,
-			Now:   now,
-		})
-		if err != nil {
-			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-				SetCustAppError(custerr.SetErr(err))
-		}
-	}
-
-	for _, orgID := range req.AddOrgIDs {
-		if err := s.assertOrgWrite(principal, orgID); err != nil {
-			return out, err
-		}
-		slug, err := s.store.GetStaffRepo().GetOrgSlug(ctx, orgID)
-		if err != nil {
-			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-				SetCustAppError(custerr.SetErr(err))
-		}
-		if slug == "" {
-			return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
-		}
-		if _, err := s.store.GetStaffRepo().EnsureOrgMembership(ctx, repo.EnsureMembershipParams{
-			MemberID: idutils.NewUUID(),
-			OrgID:    orgID,
-			UserID:   id,
-			Now:      now,
-		}); err != nil {
-			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-				SetCustAppError(custerr.SetErr(err))
-		}
-	}
-
-	if len(req.RemoveOrgIDs) > 0 {
-		memberships, err = s.store.GetStaffRepo().ListMembershipsForUsers(ctx, []uuid.UUID{id})
-		if err != nil {
-			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-				SetCustAppError(custerr.SetErr(err))
-		}
-		byOrg := map[uuid.UUID]repo.OrgMembership{}
-		for _, m := range memberships {
-			byOrg[m.OrgID] = m
-		}
-		for _, orgID := range req.RemoveOrgIDs {
-			if err := s.assertOrgWrite(principal, orgID); err != nil {
-				return out, err
+	err = s.inTx(ctx, func(txs *impl) error {
+		now := time.Now().UTC()
+		if req.Name != nil || req.Phone != nil {
+			var name *string
+			if req.Name != nil {
+				n := strings.TrimSpace(*req.Name)
+				name = &n
 			}
-			m, ok := byOrg[orgID]
-			if !ok {
-				continue
+			var phone *string
+			if req.Phone != nil {
+				p := strings.TrimSpace(*req.Phone)
+				phone = &p
 			}
-			if err := s.store.GetStaffRepo().DetachOrgMembership(ctx, m.OrgMemberID, now); err != nil {
-				return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			user, err = txs.store.GetStaffRepo().UpdateUserProfile(ctx, repo.UpdateProfileParams{
+				ID:    id,
+				Name:  name,
+				Phone: phone,
+				Now:   now,
+			})
+			if err != nil {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 					SetCustAppError(custerr.SetErr(err))
 			}
 		}
-	}
 
-	user, err = s.store.GetStaffRepo().GetUserByID(ctx, id)
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	memberships, err = s.store.GetStaffRepo().ListMembershipsForUsers(ctx, []uuid.UUID{id})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	generalAdmins, err := s.store.GetStaffRepo().ListGeneralAdminUserIDs(ctx, []uuid.UUID{id})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return mapDTO(user, memberships, "", generalAdmins[id]), nil
+		for _, orgID := range req.AddOrgIDs {
+			if err := txs.assertOrgWrite(principal, orgID); err != nil {
+				return err
+			}
+			slug, err := txs.store.GetStaffRepo().GetOrgSlug(ctx, orgID)
+			if err != nil {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+					SetCustAppError(custerr.SetErr(err))
+			}
+			if slug == "" {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+			}
+			if _, err := txs.store.GetStaffRepo().EnsureOrgMembership(ctx, repo.EnsureMembershipParams{
+				MemberID: idutils.NewUUID(),
+				OrgID:    orgID,
+				UserID:   id,
+				Now:      now,
+			}); err != nil {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+					SetCustAppError(custerr.SetErr(err))
+			}
+		}
+
+		if len(req.RemoveOrgIDs) > 0 {
+			memberships, err = txs.store.GetStaffRepo().ListMembershipsForUsers(ctx, []uuid.UUID{id})
+			if err != nil {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+					SetCustAppError(custerr.SetErr(err))
+			}
+			byOrg := map[uuid.UUID]repo.OrgMembership{}
+			for _, m := range memberships {
+				byOrg[m.OrgID] = m
+			}
+			for _, orgID := range req.RemoveOrgIDs {
+				if err := txs.assertOrgWrite(principal, orgID); err != nil {
+					return err
+				}
+				m, ok := byOrg[orgID]
+				if !ok {
+					continue
+				}
+				if err := txs.store.GetStaffRepo().DetachOrgMembership(ctx, m.OrgMemberID, now); err != nil {
+					return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+						SetCustAppError(custerr.SetErr(err))
+				}
+			}
+		}
+
+		user, err = txs.store.GetStaffRepo().GetUserByID(ctx, id)
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		memberships, err = txs.store.GetStaffRepo().ListMembershipsForUsers(ctx, []uuid.UUID{id})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		generalAdmins, err := txs.store.GetStaffRepo().ListGeneralAdminUserIDs(ctx, []uuid.UUID{id})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		out = mapDTO(user, memberships, "", generalAdmins[id])
+		return nil
+	})
+	return out, err
 }

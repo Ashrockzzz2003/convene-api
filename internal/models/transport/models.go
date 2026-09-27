@@ -13,17 +13,33 @@ import (
 )
 
 const (
-	StatusNew       = "NEW"
-	StatusAllotted  = "ALLOTTED"
-	StatusDone      = "DONE"
-	StatusCancelled = "CANCELLED"
+	LegPickup = "pickup"
+	LegDrop   = "drop"
 
-	PickupAirport        = "AIRPORT"
-	PickupRailwayStation = "RAILWAY_STATION"
-	PickupGoogleMapsURL  = "GOOGLE_MAPS_URL"
+	LegStatusScheduled = "SCHEDULED"
+	LegStatusAllotted  = "ALLOTTED"
+	LegStatusDone      = "DONE"
+	LegStatusCancelled = "CANCELLED"
+
+	DerivedOpen       = "OPEN"
+	DerivedCompleted  = "COMPLETED"
+	DerivedCancelled  = "CANCELLED"
+
+	LocationAirport        = "AIRPORT"
+	LocationRailwayStation = "RAILWAY_STATION"
+	LocationGoogleMapsURL  = "GOOGLE_MAPS_URL"
+	LocationAB3FrontDesk   = "AB3_FRONT_DESK"
+	LocationAB2FrontDesk   = "AB2_FRONT_DESK"
+	LocationCollege        = "COLLEGE"
+
+	CabTypeCollege = "COLLEGE"
+	CabTypePrivate = "PRIVATE"
 
 	AudienceEndUser  = "END_USER"
 	AudienceInvolved = "INVOLVED"
+
+	ChangeIntentCancel     = "CANCEL"
+	ChangeIntentReschedule = "RESCHEDULE"
 
 	OrgSlugTransport = "transport"
 )
@@ -33,6 +49,26 @@ type FleetDTO struct {
 	DriverName         string `json:"driver_name"`
 	DriverContact      string `json:"driver_contact"`
 	CarModel           string `json:"car_model"`
+}
+
+type ChangeRequestDTO struct {
+	Intent           string           `json:"intent"`
+	Message          string           `json:"message"`
+	ProposedSchedule *ScheduleLegBody `json:"proposed_schedule,omitempty"`
+	RequestedAt      time.Time        `json:"requested_at"`
+}
+
+type LegDTO struct {
+	Status             string             `json:"status"`
+	Location           string             `json:"location"`
+	CampusLocation     string             `json:"campus_location"`
+	MapsURL            *string            `json:"maps_url,omitempty"`
+	ExpectedAt         time.Time          `json:"expected_at"`
+	CabType            *string            `json:"cab_type,omitempty"`
+	Fleet              *FleetDTO          `json:"fleet,omitempty"`
+	DistanceKm         *float64           `json:"distance_km,omitempty"`
+	CancellationReason *string            `json:"cancellation_reason,omitempty"`
+	ChangeRequest      *ChangeRequestDTO  `json:"change_request,omitempty"`
 }
 
 type AllotmentSummaryDTO struct {
@@ -51,23 +87,20 @@ type StatusSummaryDTO struct {
 }
 
 type TransportRequestDTO struct {
-	ID                   uuid.UUID             `json:"id"`
-	OrgID                uuid.UUID             `json:"org_id"`
-	Status               string                `json:"status"`
-	RequesterUserID      *uuid.UUID            `json:"requester_user_id,omitempty"`
-	GuestName            string                `json:"guest_name"`
-	GuestEmail           string                `json:"guest_email"`
-	Notes                *string               `json:"notes,omitempty"`
-	PickupLocation       string                `json:"pickup_location"`
-	PickupMapsURL        *string               `json:"pickup_maps_url,omitempty"`
-	ExpectedAt           time.Time             `json:"expected_at"`
-	Fleet                *FleetDTO             `json:"fleet,omitempty"`
-	CancellationReason   *string               `json:"cancellation_reason,omitempty"`
-	StaffAllotments      []AllotmentSummaryDTO `json:"staff_allotments,omitempty"`
-	LatestStatus         *StatusSummaryDTO     `json:"latest_status,omitempty"`
-	ProvisionalPassword  *string               `json:"provisional_password,omitempty"`
-	CreatedAt            time.Time             `json:"created_at"`
-	UpdatedAt            time.Time             `json:"updated_at"`
+	ID                  uuid.UUID             `json:"id"`
+	OrgID               uuid.UUID             `json:"org_id"`
+	DerivedStatus       string                `json:"derived_status"`
+	RequesterUserID     *uuid.UUID            `json:"requester_user_id,omitempty"`
+	GuestName           string                `json:"guest_name"`
+	GuestEmail          string                `json:"guest_email"`
+	Notes               *string               `json:"notes,omitempty"`
+	Pickup              *LegDTO               `json:"pickup"`
+	Drop                *LegDTO               `json:"drop"`
+	StaffAllotments     []AllotmentSummaryDTO `json:"staff_allotments,omitempty"`
+	LatestStatus        *StatusSummaryDTO     `json:"latest_status,omitempty"`
+	ProvisionalPassword *string               `json:"provisional_password,omitempty"`
+	CreatedAt           time.Time             `json:"created_at"`
+	UpdatedAt           time.Time             `json:"updated_at"`
 }
 
 type ListTransportRequestsResponse struct {
@@ -99,7 +132,7 @@ func ParseTransportRequestID(raw string) (uuid.UUID, error) {
 
 type ListTransportQuery struct {
 	OrgID  *uuid.UUID
-	Status string
+	Status string // derived: OPEN|COMPLETED|CANCELLED (legacy NEW|ALLOTTED|DONE|CANCELLED mapped)
 }
 
 func ParseListTransportQuery(q url.Values) (ListTransportQuery, error) {
@@ -107,9 +140,10 @@ func ParseListTransportQuery(q url.Values) (ListTransportQuery, error) {
 		Status: strings.ToUpper(strings.TrimSpace(q.Get("status"))),
 	}
 	if out.Status != "" {
-		if err := validateStatus(out.Status); err != nil {
+		if err := validateListStatus(out.Status); err != nil {
 			return out, err
 		}
+		out.Status = normalizeListStatus(out.Status)
 	}
 	if raw := strings.TrimSpace(q.Get("org_id")); raw != "" {
 		id, err := uuid.Parse(raw)
@@ -121,36 +155,102 @@ func ParseListTransportQuery(q url.Values) (ListTransportQuery, error) {
 	return out, nil
 }
 
-type CreateTransportRequestBody struct {
-	GuestName      string    `json:"guest_name"`
-	GuestEmail     string    `json:"guest_email"`
-	Notes          *string   `json:"notes"`
-	PickupLocation string    `json:"pickup_location"`
-	PickupMapsURL  *string   `json:"pickup_maps_url"`
+type ScheduleLegBody struct {
+	Location       string    `json:"location"`
+	CampusLocation *string   `json:"campus_location"`
+	MapsURL        *string   `json:"maps_url"`
 	ExpectedAt     time.Time `json:"expected_at"`
+}
+
+func (r *ScheduleLegBody) Validate() error {
+	if err := v.ValidateStruct(
+		r,
+		v.Field(&r.Location, v.Required.Error("location is required")),
+		v.Field(&r.ExpectedAt, v.Required.Error("expected_at is required")),
+	); err != nil {
+		return err
+	}
+	if err := validateLocation(r.Location); err != nil {
+		return err
+	}
+	if strings.ToUpper(strings.TrimSpace(r.Location)) == LocationGoogleMapsURL {
+		if r.MapsURL == nil || strings.TrimSpace(*r.MapsURL) == "" {
+			return fmt.Errorf("maps_url is required for GOOGLE_MAPS_URL")
+		}
+	}
+	if r.CampusLocation != nil && strings.TrimSpace(*r.CampusLocation) != "" {
+		if err := validateCampusLocation(*r.CampusLocation); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ValidateGuest rejects campus_location — guests always get COLLEGE on the server.
+func (r *ScheduleLegBody) ValidateGuest() error {
+	if err := r.Validate(); err != nil {
+		return err
+	}
+	if r.CampusLocation != nil && strings.TrimSpace(*r.CampusLocation) != "" {
+		return fmt.Errorf("campus_location cannot be set by guests")
+	}
+	return nil
+}
+
+type CreateTransportRequestBody struct {
+	GuestName  string           `json:"guest_name"`
+	GuestEmail string           `json:"guest_email"`
+	Notes      *string          `json:"notes"`
+	Pickup     *ScheduleLegBody `json:"pickup"`
+	Drop       *ScheduleLegBody `json:"drop"`
 }
 
 func (r *CreateTransportRequestBody) Validate() error {
 	if err := v.ValidateStruct(
 		r,
 		v.Field(&r.GuestName, v.Required.Error("guest_name is required")),
-		v.Field(&r.PickupLocation, v.Required.Error("pickup_location is required")),
-		v.Field(&r.ExpectedAt, v.Required.Error("expected_at is required")),
 	); err != nil {
 		return err
 	}
-	if err := validatePickup(r.PickupLocation); err != nil {
-		return err
+	if r.Pickup == nil && r.Drop == nil {
+		return fmt.Errorf("at least one of pickup or drop is required")
 	}
-	if strings.ToUpper(r.PickupLocation) == PickupGoogleMapsURL {
-		if r.PickupMapsURL == nil || strings.TrimSpace(*r.PickupMapsURL) == "" {
-			return fmt.Errorf("pickup_maps_url is required for GOOGLE_MAPS_URL")
+	if r.Pickup != nil {
+		if err := r.Pickup.Validate(); err != nil {
+			return fmt.Errorf("pickup: %w", err)
+		}
+	}
+	if r.Drop != nil {
+		if err := r.Drop.Validate(); err != nil {
+			return fmt.Errorf("drop: %w", err)
 		}
 	}
 	return nil
 }
 
-// ValidateDeskCreate requires guest_email (desk booking for someone else).
+func (r *CreateTransportRequestBody) ValidateGuest() error {
+	if err := v.ValidateStruct(
+		r,
+		v.Field(&r.GuestName, v.Required.Error("guest_name is required")),
+	); err != nil {
+		return err
+	}
+	if r.Pickup == nil && r.Drop == nil {
+		return fmt.Errorf("at least one of pickup or drop is required")
+	}
+	if r.Pickup != nil {
+		if err := r.Pickup.ValidateGuest(); err != nil {
+			return fmt.Errorf("pickup: %w", err)
+		}
+	}
+	if r.Drop != nil {
+		if err := r.Drop.ValidateGuest(); err != nil {
+			return fmt.Errorf("drop: %w", err)
+		}
+	}
+	return nil
+}
+
 func (r *CreateTransportRequestBody) ValidateDeskCreate() error {
 	if err := r.Validate(); err != nil {
 		return err
@@ -166,6 +266,8 @@ func (r *CreateTransportRequestBody) ValidateDeskCreate() error {
 }
 
 type AllotTransportRequest struct {
+	Leg                string `json:"leg"`
+	CabType            string `json:"cab_type"`
 	RegistrationNumber string `json:"registration_number"`
 	DriverName         string `json:"driver_name"`
 	DriverContact      string `json:"driver_contact"`
@@ -173,30 +275,91 @@ type AllotTransportRequest struct {
 }
 
 func (r *AllotTransportRequest) Validate() error {
-	return v.ValidateStruct(
+	if err := v.ValidateStruct(
 		r,
+		v.Field(&r.Leg, v.Required.Error("leg is required")),
+		v.Field(&r.CabType, v.Required.Error("cab_type is required")),
 		v.Field(&r.RegistrationNumber, v.Required.Error("registration_number is required")),
 		v.Field(&r.DriverName, v.Required.Error("driver_name is required")),
 		v.Field(&r.DriverContact, v.Required.Error("driver_contact is required")),
 		v.Field(&r.CarModel, v.Required.Error("car_model is required")),
-	)
+	); err != nil {
+		return err
+	}
+	if err := validateLeg(r.Leg); err != nil {
+		return err
+	}
+	return validateCabType(r.CabType)
 }
 
 type PatchTransportRequest struct {
-	Status             *string `json:"status"`
-	CancellationReason *string `json:"cancellation_reason"`
+	Leg                string           `json:"leg"`
+	Status             *string          `json:"status"`
+	CancellationReason *string          `json:"cancellation_reason"`
+	DistanceKm         *float64         `json:"distance_km"`
+	Schedule           *ScheduleLegBody `json:"schedule"`
 }
 
 func (r *PatchTransportRequest) Validate() error {
-	if r.Status == nil && r.CancellationReason == nil {
-		return fmt.Errorf("at least one field is required")
+	if err := validateLeg(r.Leg); err != nil {
+		return err
+	}
+	if r.Status == nil && r.CancellationReason == nil && r.DistanceKm == nil && r.Schedule == nil {
+		return fmt.Errorf("at least one of status, cancellation_reason, distance_km, or schedule is required")
 	}
 	if r.Status != nil {
-		if err := validateStatus(strings.ToUpper(strings.TrimSpace(*r.Status))); err != nil {
+		if err := validateLegStatus(strings.ToUpper(strings.TrimSpace(*r.Status))); err != nil {
 			return err
 		}
 	}
+	if r.Schedule != nil {
+		if err := r.Schedule.Validate(); err != nil {
+			return fmt.Errorf("schedule: %w", err)
+		}
+	}
 	return nil
+}
+
+type CreateChangeRequestBody struct {
+	Leg              string           `json:"leg"`
+	Intent           string           `json:"intent"`
+	Message          string           `json:"message"`
+	ProposedSchedule *ScheduleLegBody `json:"proposed_schedule"`
+}
+
+func (r *CreateChangeRequestBody) Validate() error {
+	if err := validateLeg(r.Leg); err != nil {
+		return err
+	}
+	intent := strings.ToUpper(strings.TrimSpace(r.Intent))
+	switch intent {
+	case ChangeIntentCancel:
+		if strings.TrimSpace(r.Message) == "" {
+			return fmt.Errorf("message is required when intent is CANCEL")
+		}
+	case ChangeIntentReschedule:
+		if r.ProposedSchedule == nil {
+			return fmt.Errorf("proposed_schedule is required when intent is RESCHEDULE")
+		}
+		if err := r.ProposedSchedule.ValidateGuest(); err != nil {
+			return fmt.Errorf("proposed_schedule: %w", err)
+		}
+		if strings.TrimSpace(r.Message) == "" {
+			return fmt.Errorf("message is required when intent is RESCHEDULE")
+		}
+	default:
+		return fmt.Errorf("invalid intent (CANCEL|RESCHEDULE)")
+	}
+	r.Intent = intent
+	return nil
+}
+
+func ParseChangeRequestLeg(q url.Values) (string, error) {
+	leg := strings.TrimSpace(q.Get("leg"))
+	if err := validateLeg(leg); err != nil {
+		return "", err
+	}
+	return NormalizeLeg(leg), nil
 }
 
 type CreateTransportNotificationRequest struct {
@@ -222,20 +385,112 @@ func (r *CreateTransportNotificationRequest) Validate() error {
 	}
 }
 
-func validateStatus(s string) error {
+func validateLeg(leg string) error {
+	switch strings.ToLower(strings.TrimSpace(leg)) {
+	case LegPickup, LegDrop:
+		return nil
+	default:
+		return fmt.Errorf("invalid leg (pickup|drop)")
+	}
+}
+
+func validateLegStatus(s string) error {
 	switch s {
-	case StatusNew, StatusAllotted, StatusDone, StatusCancelled:
+	case LegStatusScheduled, LegStatusAllotted, LegStatusDone, LegStatusCancelled:
 		return nil
 	default:
 		return fmt.Errorf("invalid status")
 	}
 }
 
-func validatePickup(p string) error {
-	switch strings.ToUpper(strings.TrimSpace(p)) {
-	case PickupAirport, PickupRailwayStation, PickupGoogleMapsURL:
+func validateListStatus(s string) error {
+	switch s {
+	case DerivedOpen, DerivedCompleted, DerivedCancelled,
+		"NEW", "ALLOTTED", "DONE", "SCHEDULED":
 		return nil
 	default:
-		return fmt.Errorf("invalid pickup_location")
+		return fmt.Errorf("invalid status")
 	}
+}
+
+func normalizeListStatus(s string) string {
+	switch s {
+	case "NEW", "ALLOTTED", "SCHEDULED":
+		return DerivedOpen
+	case "DONE":
+		return DerivedCompleted
+	case DerivedOpen, DerivedCompleted, DerivedCancelled:
+		return s
+	default:
+		return s
+	}
+}
+
+func validateLocation(p string) error {
+	switch strings.ToUpper(strings.TrimSpace(p)) {
+	case LocationAirport, LocationRailwayStation, LocationGoogleMapsURL, LocationAB3FrontDesk, LocationAB2FrontDesk:
+		return nil
+	default:
+		return fmt.Errorf("invalid location")
+	}
+}
+
+func validateCampusLocation(p string) error {
+	switch strings.ToUpper(strings.TrimSpace(p)) {
+	case LocationCollege, LocationAB3FrontDesk, LocationAB2FrontDesk:
+		return nil
+	default:
+		return fmt.Errorf("invalid campus_location (COLLEGE|AB3_FRONT_DESK|AB2_FRONT_DESK)")
+	}
+}
+
+func validateCabType(c string) error {
+	switch strings.ToUpper(strings.TrimSpace(c)) {
+	case CabTypeCollege, CabTypePrivate:
+		return nil
+	default:
+		return fmt.Errorf("invalid cab_type")
+	}
+}
+
+func NormalizeLeg(leg string) string {
+	return strings.ToLower(strings.TrimSpace(leg))
+}
+
+func NormalizeLocation(p string) string {
+	return strings.ToUpper(strings.TrimSpace(p))
+}
+
+func NormalizeCabType(c string) string {
+	return strings.ToUpper(strings.TrimSpace(c))
+}
+
+func DeriveStatus(pickupStatus, dropStatus *string) string {
+	legs := compactLegStatuses(pickupStatus, dropStatus)
+	if len(legs) == 0 {
+		return DerivedCompleted
+	}
+	allCancelled := true
+	for _, s := range legs {
+		if s == LegStatusScheduled || s == LegStatusAllotted {
+			return DerivedOpen
+		}
+		if s != LegStatusCancelled {
+			allCancelled = false
+		}
+	}
+	if allCancelled {
+		return DerivedCancelled
+	}
+	return DerivedCompleted
+}
+
+func compactLegStatuses(statuses ...*string) []string {
+	out := make([]string, 0, len(statuses))
+	for _, s := range statuses {
+		if s != nil {
+			out = append(out, *s)
+		}
+	}
+	return out
 }

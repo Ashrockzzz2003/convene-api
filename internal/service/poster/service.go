@@ -2,7 +2,6 @@ package poster
 
 import (
 	"context"
-	"io"
 
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/poster"
@@ -31,7 +30,8 @@ type Service interface {
 	CreateComment(ctx context.Context, principal authmodels.AuthenticatedPrincipal, lineageID uuid.UUID, req *models.CreateCommentRequest) (models.CommentDTO, error)
 	ListTimeline(ctx context.Context, principal authmodels.AuthenticatedPrincipal, lineageID uuid.UUID) (models.ListTimelineResponse, error)
 
-	UploadAttachment(ctx context.Context, principal authmodels.AuthenticatedPrincipal, lineageID uuid.UUID, name, kind, contentType string, sizeBytes int64, dimensions *string, body io.Reader) (models.PosterDTO, error)
+	PresignAttachment(ctx context.Context, principal authmodels.AuthenticatedPrincipal, lineageID uuid.UUID, req *models.PresignAttachmentRequest) (models.PresignAttachmentResponse, error)
+	ConfirmAttachment(ctx context.Context, principal authmodels.AuthenticatedPrincipal, lineageID uuid.UUID, req *models.ConfirmAttachmentRequest) (models.PosterDTO, error)
 	GetAttachmentDownload(ctx context.Context, principal authmodels.AuthenticatedPrincipal, lineageID, attachmentID uuid.UUID) (models.AttachmentDownloadDTO, error)
 
 	AddReviewers(ctx context.Context, principal authmodels.AuthenticatedPrincipal, lineageID uuid.UUID, req *models.AddReviewersRequest) (models.PosterDTO, error)

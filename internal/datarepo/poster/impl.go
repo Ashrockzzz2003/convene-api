@@ -74,6 +74,9 @@ func (r *repoImpl) InsertPoster(ctx context.Context, p InsertPosterParams) (*Pos
 		CreatedAt:         textutils.ToPgtime(p.CreatedAt),
 	})
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	return mapPoster(row), nil
@@ -157,7 +160,7 @@ func (r *repoImpl) ListVersionsByLineageID(ctx context.Context, lineageID uuid.U
 func (r *repoImpl) UpdateHeadStatus(
 	ctx context.Context,
 	rowID uuid.UUID,
-	status string,
+	status, fromStatus string,
 	rejectionReason *string,
 	now time.Time,
 ) (*Poster, error) {
@@ -167,6 +170,7 @@ func (r *repoImpl) UpdateHeadStatus(
 		Status:          status,
 		RejectionReason: textPtr(rejectionReason),
 		UpdatedAt:       textutils.ToPgtime(now),
+		FromStatus:      fromStatus,
 	})
 	if err != nil {
 		return nil, err
@@ -306,6 +310,28 @@ func (r *repoImpl) UploadObject(ctx context.Context, objectKey, contentType stri
 		return "", err
 	}
 	return objectKey, nil
+}
+
+func (r *repoImpl) PresignUpload(ctx context.Context, objectKey, contentType string) (string, string, map[string][]string, time.Time, error) {
+	if r.rustfs == nil {
+		return "", "", nil, time.Time{}, fmt.Errorf("object storage is not configured")
+	}
+	out, err := r.rustfs.PresignPut(ctx, objectKey, contentType)
+	if err != nil {
+		return "", "", nil, time.Time{}, err
+	}
+	return out.URL, out.Method, map[string][]string(out.Headers), out.ExpiresAt, nil
+}
+
+func (r *repoImpl) HeadObject(ctx context.Context, objectKey string) (string, int64, error) {
+	if r.rustfs == nil {
+		return "", 0, fmt.Errorf("object storage is not configured")
+	}
+	head, err := r.rustfs.HeadObject(ctx, objectKey)
+	if err != nil {
+		return "", 0, err
+	}
+	return head.ContentType, head.ContentLength, nil
 }
 
 func (r *repoImpl) PresignDownload(ctx context.Context, objectKey string) (string, time.Time, error) {

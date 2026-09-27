@@ -5,8 +5,8 @@ import (
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
 	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/accommodation"
-	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/accommodation"
+	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/idutils"
 	"github.com/google/uuid"
 )
@@ -53,21 +53,25 @@ func (s *impl) CreateRoom(
 	if err := s.authorize(principal, "accommodation.room.write", &pool.OrgID); err != nil {
 		return out, err
 	}
-	row, err := s.store.GetAccommodationRepo().InsertRoom(ctx, repo.InsertRoomParams{
-		ID:        idutils.NewUUID(),
-		PoolID:    poolID,
-		Number:    req.Number,
-		Floor:     req.Floor,
-		RoomType:  normalizeRoomType(req.RoomType),
-		Capacity:  req.Capacity,
-		Notes:     req.Notes,
-		CreatedAt: nowUTC(),
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetAccommodationRepo().InsertRoom(ctx, repo.InsertRoomParams{
+			ID:        idutils.NewUUID(),
+			PoolID:    poolID,
+			Number:    req.Number,
+			Floor:     req.Floor,
+			RoomType:  normalizeRoomType(req.RoomType),
+			Capacity:  req.Capacity,
+			Notes:     req.Notes,
+			CreatedAt: nowUTC(),
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		out, err = txs.enrichRoom(ctx, row, true)
+		return err
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return s.enrichRoom(ctx, row, true)
+	return out, err
 }
 
 func (s *impl) GetRoom(
@@ -137,20 +141,24 @@ func (s *impl) UpdateRoom(
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage("capacity cannot be less than current allotments"))
 	}
-	row, err := s.store.GetAccommodationRepo().UpdateRoom(ctx, repo.UpdateRoomParams{
-		ID:        roomID,
-		Number:    number,
-		Floor:     floor,
-		RoomType:  roomType,
-		Capacity:  capacity,
-		Notes:     notes,
-		UpdatedAt: nowUTC(),
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetAccommodationRepo().UpdateRoom(ctx, repo.UpdateRoomParams{
+			ID:        roomID,
+			Number:    number,
+			Floor:     floor,
+			RoomType:  roomType,
+			Capacity:  capacity,
+			Notes:     notes,
+			UpdatedAt: nowUTC(),
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		out, err = txs.enrichRoom(ctx, row, true)
+		return err
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return s.enrichRoom(ctx, row, true)
+	return out, err
 }
 
 func (s *impl) DeleteRoom(
@@ -177,9 +185,11 @@ func (s *impl) DeleteRoom(
 		return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage("room still has allotments"))
 	}
-	if err := s.store.GetAccommodationRepo().DeleteRoom(ctx, roomID); err != nil {
-		return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return nil
+	return s.inTx(ctx, func(txs *impl) error {
+		if err := txs.store.GetAccommodationRepo().DeleteRoom(ctx, roomID); err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		return nil
+	})
 }

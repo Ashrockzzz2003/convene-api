@@ -2,13 +2,15 @@ package approval
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
-	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/approval"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
+	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/approval"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/idutils"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // SubjectFields carries domain fields the policy may resolve org from.
@@ -23,12 +25,12 @@ type StageAssigneeChoice struct {
 }
 
 type OpenCaseInput struct {
-	PolicyKey      string
-	SubjectType    string
-	SubjectID      uuid.UUID
-	ProposerUserID uuid.UUID
-	Fields         SubjectFields
-	StageAssignees []StageAssigneeChoice
+	PolicyKey       string
+	SubjectType     string
+	SubjectID       uuid.UUID
+	ProposerUserID  uuid.UUID
+	Fields          SubjectFields
+	StageAssignees  []StageAssigneeChoice
 	OptionalUserIDs []uuid.UUID
 }
 
@@ -189,7 +191,7 @@ func (e *Engine) OpenCase(ctx context.Context, in OpenCaseInput) (*repo.Case, []
 
 	// If all mandatory stages skipped at open, mark case approved.
 	if mandatoryComplete(assignees) {
-		caseRow, err = e.repo.UpdateCaseStatus(ctx, caseRow.ID, repo.CaseApproved, now)
+		caseRow, err = e.updateCaseStatus(ctx, caseRow, repo.CaseApproved, now)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -328,7 +330,7 @@ func (e *Engine) RecordDecision(
 	}
 
 	if !in.Approve {
-		caseRow, err = e.repo.UpdateCaseStatus(ctx, caseRow.ID, repo.CaseRejected, now)
+		caseRow, err = e.updateCaseStatus(ctx, caseRow, repo.CaseRejected, now)
 		if err != nil {
 			return nil, err
 		}
@@ -370,7 +372,7 @@ func (e *Engine) RecordDecision(
 	}
 
 	if mandatoryComplete(assignees) {
-		caseRow, err = e.repo.UpdateCaseStatus(ctx, caseRow.ID, repo.CaseApproved, now)
+		caseRow, err = e.updateCaseStatus(ctx, caseRow, repo.CaseApproved, now)
 		if err != nil {
 			return nil, err
 		}
@@ -404,8 +406,27 @@ func (e *Engine) CancelCase(ctx context.Context, subjectType string, subjectID u
 	if err != nil || caseRow == nil {
 		return err
 	}
-	_, err = e.repo.UpdateCaseStatus(ctx, caseRow.ID, repo.CaseCancelled, time.Now().UTC())
+	_, err = e.updateCaseStatus(ctx, caseRow, repo.CaseCancelled, time.Now().UTC())
 	return err
+}
+
+func (e *Engine) updateCaseStatus(ctx context.Context, caseRow *repo.Case, status string, now time.Time) (*repo.Case, error) {
+	updated, err := e.repo.UpdateCaseStatus(ctx, caseRow.ID, status, caseRow.Status, now)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, statusChangedError()
+		}
+		return nil, err
+	}
+	if updated == nil {
+		return nil, statusChangedError()
+	}
+	return updated, nil
+}
+
+func statusChangedError() error {
+	return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+		SetCustAppError(custerr.SetMessage("status changed concurrently"))
 }
 
 func (e *Engine) Enrich(ctx context.Context, subjectType string, subjectID uuid.UUID) ([]repo.Assignee, *repo.Case, error) {

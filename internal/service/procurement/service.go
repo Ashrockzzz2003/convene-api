@@ -28,7 +28,8 @@ type Service interface {
 	ListTimeline(ctx context.Context, principal authmodels.AuthenticatedPrincipal, id uuid.UUID) ([]models.TimelineDTO, error)
 
 	ListBills(ctx context.Context, principal authmodels.AuthenticatedPrincipal, procurementID uuid.UUID) ([]models.BillDTO, error)
-	UploadBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, procurementID uuid.UUID, fileName, fileType string, amountCents *int64, body []byte) (models.BillDTO, error)
+	PresignBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, procurementID uuid.UUID, req *models.PresignBillRequest) (models.PresignBillResponse, error)
+	ConfirmBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, procurementID uuid.UUID, req *models.ConfirmBillRequest) (models.BillDTO, error)
 	GetBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID) (models.BillDTO, error)
 	SubmitBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID, req *models.SubmitProcurementRequest) (models.BillDTO, error)
 	ApproveBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID) (models.BillDTO, error)

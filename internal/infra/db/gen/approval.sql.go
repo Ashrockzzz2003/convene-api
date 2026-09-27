@@ -349,6 +349,7 @@ SET
   decided_at = $5,
   skipped = $6
 WHERE id = $1
+  AND status = 'PENDING'
 RETURNING
   id,
   case_id,
@@ -408,6 +409,7 @@ SET
   status = $2,
   updated_at = $3
 WHERE id = $1
+  AND status = $4
 RETURNING
   id,
   subject_type,
@@ -420,13 +422,19 @@ RETURNING
 `
 
 type UpdateApprovalCaseStatusParams struct {
-	ID        uuid.UUID        `db:"id" json:"id"`
-	Status    string           `db:"status" json:"status"`
-	UpdatedAt pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	ID         uuid.UUID        `db:"id" json:"id"`
+	Status     string           `db:"status" json:"status"`
+	UpdatedAt  pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	FromStatus string           `db:"from_status" json:"from_status"`
 }
 
 func (q *Queries) UpdateApprovalCaseStatus(ctx context.Context, db DBTX, arg *UpdateApprovalCaseStatusParams) (*ApprovalCase, error) {
-	row := db.QueryRow(ctx, updateApprovalCaseStatus, arg.ID, arg.Status, arg.UpdatedAt)
+	row := db.QueryRow(ctx, updateApprovalCaseStatus,
+		arg.ID,
+		arg.Status,
+		arg.UpdatedAt,
+		arg.FromStatus,
+	)
 	var i ApprovalCase
 	err := row.Scan(
 		&i.ID,

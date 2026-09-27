@@ -219,6 +219,7 @@ SET
   suspended_by = NULL,
   updated_at = $2
 WHERE id = $1
+  AND state = 'suspended'
 `
 
 type RestoreUserAccountParams struct {
@@ -240,6 +241,7 @@ SET
   suspended_by = $4,
   updated_at = $2
 WHERE id = $1
+  AND state = 'active'
 `
 
 type SuspendUserAccountParams struct {

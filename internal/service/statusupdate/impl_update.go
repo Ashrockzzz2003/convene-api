@@ -54,21 +54,25 @@ func (s *impl) Update(
 		meta = req.Meta
 	}
 
-	row, err := s.store.GetStatusUpdateRepo().Update(ctx, repo.UpdateParams{
-		ID:        id,
-		Title:     title,
-		Message:   message,
-		Category:  category,
-		Severity:  severity,
-		Meta:      meta,
-		UpdatedAt: time.Now().UTC(),
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetStatusUpdateRepo().Update(ctx, repo.UpdateParams{
+			ID:        id,
+			Title:     title,
+			Message:   message,
+			Category:  category,
+			Severity:  severity,
+			Meta:      meta,
+			UpdatedAt: time.Now().UTC(),
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if row == nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+		}
+		out = mapDTO(row)
+		return nil
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	if row == nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
-	}
-	return mapDTO(row), nil
+	return out, err
 }

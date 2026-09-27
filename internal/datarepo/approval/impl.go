@@ -55,12 +55,13 @@ func (r *repoImpl) GetCaseBySubject(ctx context.Context, subjectType string, sub
 	return mapCase(row), nil
 }
 
-func (r *repoImpl) UpdateCaseStatus(ctx context.Context, caseID uuid.UUID, status string, now time.Time) (*Case, error) {
+func (r *repoImpl) UpdateCaseStatus(ctx context.Context, caseID uuid.UUID, status, fromStatus string, now time.Time) (*Case, error) {
 	q := dbqueries.New()
 	row, err := q.UpdateApprovalCaseStatus(ctx, r.dbtx, &dbqueries.UpdateApprovalCaseStatusParams{
-		ID:        caseID,
-		Status:    status,
-		UpdatedAt: timeVal(now),
+		ID:         caseID,
+		Status:     status,
+		UpdatedAt:  timeVal(now),
+		FromStatus: fromStatus,
 	})
 	if err != nil {
 		return nil, err

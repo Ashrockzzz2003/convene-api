@@ -337,6 +337,65 @@ type UploadAttachmentInput struct {
 	Body        []byte
 }
 
+// PresignAttachmentRequest starts a direct client→object-store attachment upload.
+type PresignAttachmentRequest struct {
+	Name        string  `json:"name"`
+	Kind        string  `json:"kind"`
+	ContentType string  `json:"content_type"`
+	Dimensions  *string `json:"dimensions,omitempty"`
+}
+
+func (r *PresignAttachmentRequest) Validate() error {
+	if strings.TrimSpace(r.Name) == "" {
+		return fmt.Errorf("name is required")
+	}
+	if strings.TrimSpace(r.ContentType) == "" {
+		return fmt.Errorf("content_type is required")
+	}
+	kind := strings.ToUpper(strings.TrimSpace(r.Kind))
+	if kind == "" {
+		kind = AttachmentImage
+	}
+	return ValidateAttachmentKind(kind)
+}
+
+// PresignAttachmentResponse tells the client how to PUT the file.
+type PresignAttachmentResponse struct {
+	AttachmentID uuid.UUID           `json:"attachment_id"`
+	StorageKey   string              `json:"storage_key"`
+	URL          string              `json:"url"`
+	Method       string              `json:"method"`
+	Headers      map[string][]string `json:"headers"`
+	ExpiresAt    time.Time           `json:"expires_at"`
+	Name         string              `json:"name"`
+	Kind         string              `json:"kind"`
+	ContentType  string              `json:"content_type"`
+	Dimensions   *string             `json:"dimensions,omitempty"`
+}
+
+// ConfirmAttachmentRequest finalizes an attachment after client PUT.
+type ConfirmAttachmentRequest struct {
+	AttachmentID uuid.UUID `json:"attachment_id"`
+	StorageKey   string    `json:"storage_key"`
+	Name         string    `json:"name"`
+	Kind         string    `json:"kind"`
+	ContentType  string    `json:"content_type"`
+	Dimensions   *string   `json:"dimensions,omitempty"`
+}
+
+func (r *ConfirmAttachmentRequest) Validate() error {
+	if r.AttachmentID == uuid.Nil {
+		return fmt.Errorf("attachment_id is required")
+	}
+	if strings.TrimSpace(r.StorageKey) == "" {
+		return fmt.Errorf("storage_key is required")
+	}
+	if strings.TrimSpace(r.Name) == "" {
+		return fmt.Errorf("name is required")
+	}
+	return ValidateAttachmentKind(r.Kind)
+}
+
 func validatePosterType(t string) error {
 	switch t {
 	case TypeBanner, TypeFlex, TypeStandee, TypeBackdrop, TypeDigitalDisplay, TypeSocial, TypeBadge, TypeSignage:

@@ -1,10 +1,12 @@
 package auth
 
 import (
+	"context"
+	"time"
+
 	"github.com/IAmRiteshKoushik/convene-platform/internal/datarepo"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/literals"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
-	"time"
 )
 
 const (
@@ -29,4 +31,16 @@ func NewService(store *datarepo.DataStore, log *logger.Logger) Service {
 // microservice, for now not needed.
 func (s *impl) Stop() error {
 	return nil
+}
+
+func (s *impl) withStore(store *datarepo.DataStore) *impl {
+	tx := *s
+	tx.store = store
+	return &tx
+}
+
+func (s *impl) inTx(ctx context.Context, fn func(*impl) error) error {
+	return s.store.InTx(ctx, func(store *datarepo.DataStore) error {
+		return fn(s.withStore(store))
+	})
 }

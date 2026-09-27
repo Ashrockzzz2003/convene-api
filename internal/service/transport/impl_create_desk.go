@@ -31,30 +31,33 @@ func (s *impl) CreateDesk(
 	}
 
 	email := textutils.NormalizeEmail(req.GuestEmail)
-	requesterID, provisionalPassword, err := userprovision.EnsureVerifiedUser(ctx, s.store, req.GuestName, email)
-	if err != nil {
-		return out, err
-	}
+	var dto models.TransportRequestDTO
+	var provisionalPassword string
+	if err := s.inTx(ctx, func(txs *impl) error {
+		requesterID, provisional, err := userprovision.EnsureVerifiedUser(ctx, txs.store, req.GuestName, email)
+		if err != nil {
+			return err
+		}
+		provisionalPassword = provisional
 
-	row, err := s.store.GetTransportRepo().InsertRequest(ctx, repo.InsertRequestParams{
-		ID:              idutils.NewUUID(),
-		OrgID:           orgID,
-		Status:          models.StatusNew,
-		RequesterUserID: &requesterID,
-		GuestName:       req.GuestName,
-		GuestEmail:      email,
-		Notes:           req.Notes,
-		PickupLocation:  normalizePickup(req.PickupLocation),
-		PickupMapsURL:   req.PickupMapsURL,
-		ExpectedAt:      req.ExpectedAt.UTC(),
-		CreatedAt:       nowUTC(),
-	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	dto, err := s.enrich(ctx, row)
-	if err != nil {
+		row, err := txs.store.GetTransportRepo().InsertRequest(ctx, repo.InsertRequestParams{
+			ID:              idutils.NewUUID(),
+			OrgID:           orgID,
+			RequesterUserID: &requesterID,
+			GuestName:       req.GuestName,
+			GuestEmail:      email,
+			Notes:           req.Notes,
+			Pickup:          scheduleToLeg(req.Pickup, false),
+			Drop:            scheduleToLeg(req.Drop, false),
+			CreatedAt:       nowUTC(),
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		dto, err = txs.enrich(ctx, row)
+		return err
+	}); err != nil {
 		return out, err
 	}
 	if provisionalPassword != "" {

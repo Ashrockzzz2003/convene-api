@@ -71,6 +71,9 @@ func (r *repoImpl) InsertProcurement(ctx context.Context, p InsertProcurementPar
 		UpdatedAt:         timeVal(p.UpdatedAt),
 	})
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	return mapProcurement(row), nil
@@ -121,13 +124,14 @@ func (r *repoImpl) UpdateProcurement(ctx context.Context, p UpdateProcurementPar
 	return mapProcurement(row), nil
 }
 
-func (r *repoImpl) UpdateProcurementStatus(ctx context.Context, id uuid.UUID, status string, reason *string, now time.Time) (*Procurement, error) {
+func (r *repoImpl) UpdateProcurementStatus(ctx context.Context, id uuid.UUID, status, fromStatus string, reason *string, now time.Time) (*Procurement, error) {
 	q := dbqueries.New()
 	row, err := q.UpdateProcurementStatus(ctx, r.dbtx, &dbqueries.UpdateProcurementStatusParams{
 		ID:              id,
 		Status:          status,
 		RejectionReason: textPtr(reason),
 		UpdatedAt:       timeVal(now),
+		FromStatus:      fromStatus,
 	})
 	if err != nil {
 		return nil, err
@@ -249,6 +253,9 @@ func (r *repoImpl) InsertBill(ctx context.Context, p InsertBillParams) (*Bill, e
 		UpdatedAt:        timeVal(p.UpdatedAt),
 	})
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	return mapBill(row), nil
@@ -292,13 +299,14 @@ func (r *repoImpl) ListBills(ctx context.Context, limit, offset int32) ([]Bill, 
 	return out, nil
 }
 
-func (r *repoImpl) UpdateBillStatus(ctx context.Context, id uuid.UUID, status string, reason *string, now time.Time) (*Bill, error) {
+func (r *repoImpl) UpdateBillStatus(ctx context.Context, id uuid.UUID, status, fromStatus string, reason *string, now time.Time) (*Bill, error) {
 	q := dbqueries.New()
 	row, err := q.UpdateBillStatus(ctx, r.dbtx, &dbqueries.UpdateBillStatusParams{
 		ID:              id,
 		Status:          status,
 		RejectionReason: textPtr(reason),
 		UpdatedAt:       timeVal(now),
+		FromStatus:      fromStatus,
 	})
 	if err != nil {
 		return nil, err
@@ -319,6 +327,28 @@ func (r *repoImpl) UploadObject(ctx context.Context, objectKey, contentType stri
 		return "", err
 	}
 	return objectKey, nil
+}
+
+func (r *repoImpl) PresignUpload(ctx context.Context, objectKey, contentType string) (string, string, map[string][]string, time.Time, error) {
+	if r.rustfs == nil {
+		return "", "", nil, time.Time{}, fmt.Errorf("object storage is not configured")
+	}
+	out, err := r.rustfs.PresignPut(ctx, objectKey, contentType)
+	if err != nil {
+		return "", "", nil, time.Time{}, err
+	}
+	return out.URL, out.Method, map[string][]string(out.Headers), out.ExpiresAt, nil
+}
+
+func (r *repoImpl) HeadObject(ctx context.Context, objectKey string) (string, int64, error) {
+	if r.rustfs == nil {
+		return "", 0, fmt.Errorf("object storage is not configured")
+	}
+	head, err := r.rustfs.HeadObject(ctx, objectKey)
+	if err != nil {
+		return "", 0, err
+	}
+	return head.ContentType, head.ContentLength, nil
 }
 
 func (r *repoImpl) PresignDownload(ctx context.Context, objectKey string) (string, time.Time, error) {

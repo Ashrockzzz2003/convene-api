@@ -109,6 +109,7 @@ func (r *repoImpl) Update(ctx context.Context, p UpdateParams) (*StaffAllotment,
 		StartAt:     timePtr(p.StartAt),
 		EndAt:       timePtr(p.EndAt),
 		UpdatedAt:   textutils.ToPgtime(p.UpdatedAt),
+		FromStatus:  p.FromStatus,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

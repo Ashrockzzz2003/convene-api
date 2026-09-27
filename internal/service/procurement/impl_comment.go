@@ -43,14 +43,20 @@ func (s *impl) AddComment(ctx context.Context, principal authmodels.Authenticate
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
 	}
 	now := nowUTC()
-	c, err := s.store.GetProcurementRepo().InsertComment(ctx, idutils.NewUUID(), id, principal.UserID, req.Body, now)
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	_ = s.appendTimeline(ctx, id, models.TimelineCommentAdded, "Comment added", nil, principal.UserID, now)
-	name, _ := s.store.GetProcurementRepo().GetUserName(ctx, principal.UserID)
-	return models.CommentDTO{ID: c.ID, AuthorUserID: c.AuthorUserID, AuthorName: name, Body: c.Body, CreatedAt: c.CreatedAt}, nil
+	err = s.inTx(ctx, func(txs *impl) error {
+		c, err := txs.store.GetProcurementRepo().InsertComment(ctx, idutils.NewUUID(), id, principal.UserID, req.Body, now)
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if err := txs.appendTimeline(ctx, id, models.TimelineCommentAdded, "Comment added", nil, principal.UserID, now); err != nil {
+			return err
+		}
+		name, _ := txs.store.GetProcurementRepo().GetUserName(ctx, principal.UserID)
+		out = models.CommentDTO{ID: c.ID, AuthorUserID: c.AuthorUserID, AuthorName: name, Body: c.Body, CreatedAt: c.CreatedAt}
+		return nil
+	})
+	return out, err
 }
 
 func (s *impl) DeleteComment(ctx context.Context, principal authmodels.AuthenticatedPrincipal, id, commentID uuid.UUID) error {
@@ -61,15 +67,17 @@ func (s *impl) DeleteComment(ctx context.Context, principal authmodels.Authentic
 	if !s.canAuthorize(principal, "procurement.comment", &row.OrgID) && row.RequestedByUserID != principal.UserID {
 		return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
 	}
-	n, err := s.store.GetProcurementRepo().SoftDeleteComment(ctx, commentID, id, nowUTC())
-	if err != nil {
-		return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	if n == 0 {
-		return custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
-	}
-	return nil
+	return s.inTx(ctx, func(txs *impl) error {
+		n, err := txs.store.GetProcurementRepo().SoftDeleteComment(ctx, commentID, id, nowUTC())
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if n == 0 {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+		}
+		return nil
+	})
 }
 
 func (s *impl) ListTimeline(ctx context.Context, principal authmodels.AuthenticatedPrincipal, id uuid.UUID) ([]models.TimelineDTO, error) {

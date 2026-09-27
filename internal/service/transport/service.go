@@ -20,6 +20,9 @@ type Service interface {
 	Patch(ctx context.Context, principal authmodels.AuthenticatedPrincipal, id uuid.UUID, req *models.PatchTransportRequest) (models.TransportRequestDTO, error)
 	GetSelf(ctx context.Context, principal authmodels.AuthenticatedPrincipal) (*models.TransportRequestDTO, error)
 	CreateSelf(ctx context.Context, principal authmodels.AuthenticatedPrincipal, req *models.CreateTransportRequestBody) (models.TransportRequestDTO, error)
+	PatchSelf(ctx context.Context, principal authmodels.AuthenticatedPrincipal, req *models.PatchTransportRequest) (models.TransportRequestDTO, error)
+	CreateChangeRequest(ctx context.Context, principal authmodels.AuthenticatedPrincipal, req *models.CreateChangeRequestBody) (models.TransportRequestDTO, error)
+	DeleteChangeRequest(ctx context.Context, principal authmodels.AuthenticatedPrincipal, leg string) (models.TransportRequestDTO, error)
 	ListNotifications(ctx context.Context, principal authmodels.AuthenticatedPrincipal, id uuid.UUID) (models.ListTransportNotificationsResponse, error)
 	CreateNotification(ctx context.Context, principal authmodels.AuthenticatedPrincipal, id uuid.UUID, req *models.CreateTransportNotificationRequest) (models.TransportNotificationDTO, error)
 }

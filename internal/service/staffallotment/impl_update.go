@@ -78,23 +78,29 @@ func (s *impl) Update(
 		endAt = req.EndAt
 	}
 
-	row, err := s.store.GetStaffAllotmentRepo().Update(ctx, repo.UpdateParams{
-		ID:          id,
-		OrgMemberID: memberID,
-		VenueID:     venueID,
-		Title:       title,
-		Description: description,
-		Status:      status,
-		StartAt:     startAt,
-		EndAt:       endAt,
-		UpdatedAt:   time.Now().UTC(),
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetStaffAllotmentRepo().Update(ctx, repo.UpdateParams{
+			ID:          id,
+			OrgMemberID: memberID,
+			VenueID:     venueID,
+			Title:       title,
+			Description: description,
+			Status:      status,
+			FromStatus:  existing.Status,
+			StartAt:     startAt,
+			EndAt:       endAt,
+			UpdatedAt:   time.Now().UTC(),
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if row == nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+				SetCustAppError(custerr.SetMessage("status changed concurrently"))
+		}
+		out = mapDTO(row)
+		return nil
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	if row == nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
-	}
-	return mapDTO(row), nil
+	return out, err
 }

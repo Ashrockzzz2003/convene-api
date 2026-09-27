@@ -5,8 +5,8 @@ import (
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
 	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/accommodation"
-	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/accommodation"
+	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/idutils"
 )
 
@@ -92,17 +92,22 @@ func (s *impl) CreateRequest(
 	}
 	checkIn := req.CheckInAt.UTC()
 	checkOut := req.CheckOutAt.UTC()
-	if _, err := s.store.GetAccommodationRepo().InsertRequest(ctx, repo.InsertRequestParams{
-		ID:         idutils.NewUUID(),
-		OrgID:      orgID,
-		UserID:     principal.UserID,
-		Status:     models.RequestStatusRequested,
-		CheckInAt:  checkIn,
-		CheckOutAt: checkOut,
-		CreatedAt:  nowUTC(),
+	if err := s.inTx(ctx, func(txs *impl) error {
+		if _, err := txs.store.GetAccommodationRepo().InsertRequest(ctx, repo.InsertRequestParams{
+			ID:         idutils.NewUUID(),
+			OrgID:      orgID,
+			UserID:     principal.UserID,
+			Status:     models.RequestStatusRequested,
+			CheckInAt:  checkIn,
+			CheckOutAt: checkOut,
+			CreatedAt:  nowUTC(),
+		}); err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		return nil
 	}); err != nil {
-		return models.SelfStatusDTO{}, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
+		return models.SelfStatusDTO{}, err
 	}
 	return models.SelfStatusDTO{
 		State:      models.SelfStateRequested,

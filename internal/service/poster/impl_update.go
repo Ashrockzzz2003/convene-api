@@ -52,34 +52,38 @@ func (s *impl) Update(
 	}
 
 	now := nowUTC()
-	row, err := s.store.GetPosterRepo().InsertPoster(ctx, repo.InsertPosterParams{
-		ID:                idutils.NewUUID(),
-		LineageID:         head.LineageID,
-		Version:           head.Version + 1,
-		OrgID:             head.OrgID,
-		VenueID:           head.VenueID,
-		EventID:           head.EventID,
-		Title:             title,
-		Details:           details,
-		PosterType:        posterType,
-		Status:            head.Status,
-		VenueName:         head.VenueName,
-		EventName:         head.EventName,
-		RequestedByUserID: head.RequestedByUserID,
-		AssignedDesigner:  designer,
-		RejectionReason:   head.RejectionReason,
-		DueAt:             dueAt,
-		CreatedAt:         now,
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetPosterRepo().InsertPoster(ctx, repo.InsertPosterParams{
+			ID:                idutils.NewUUID(),
+			LineageID:         head.LineageID,
+			Version:           head.Version + 1,
+			OrgID:             head.OrgID,
+			VenueID:           head.VenueID,
+			EventID:           head.EventID,
+			Title:             title,
+			Details:           details,
+			PosterType:        posterType,
+			Status:            head.Status,
+			VenueName:         head.VenueName,
+			EventName:         head.EventName,
+			RequestedByUserID: head.RequestedByUserID,
+			AssignedDesigner:  designer,
+			RejectionReason:   head.RejectionReason,
+			DueAt:             dueAt,
+			CreatedAt:         now,
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if err := txs.copyAttachmentsFrom(ctx, head.ID, row.ID, principal.UserID, now); err != nil {
+			return err
+		}
+		if err := txs.appendTimeline(ctx, row.ID, models.TimelineEdited, "Poster metadata updated", nil, principal.UserID, now); err != nil {
+			return err
+		}
+		out, err = txs.enrichDetail(ctx, row)
+		return err
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	if err := s.copyAttachmentsFrom(ctx, head.ID, row.ID, principal.UserID, now); err != nil {
-		return out, err
-	}
-	if err := s.appendTimeline(ctx, row.ID, models.TimelineEdited, "Poster metadata updated", nil, principal.UserID, now); err != nil {
-		return out, err
-	}
-	return s.enrichDetail(ctx, row)
+	return out, err
 }

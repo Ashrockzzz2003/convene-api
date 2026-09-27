@@ -81,6 +81,7 @@ SET
   end_at = $8,
   updated_at = $9
 WHERE id = $1
+  AND status = sqlc.arg(from_status)
 RETURNING
   id,
   org_id,

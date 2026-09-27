@@ -36,13 +36,15 @@ func (s *impl) Register(ctx context.Context, req *models.RegisterRequest) (model
 	}
 
 	userID := idutils.NewUUID()
-	err = s.store.GetAuthRepo().Register(ctx, authrepo.Registration{
-		UserID:          userID,
-		IdentityID:      idutils.NewUUID(),
-		Name:            req.Name,
-		EmailNormalized: req.Email,
-		PasswordHash:    req.Password,
-		Challenge:       challenge,
+	err = s.inTx(ctx, func(txs *impl) error {
+		return txs.store.GetAuthRepo().Register(ctx, authrepo.Registration{
+			UserID:          userID,
+			IdentityID:      idutils.NewUUID(),
+			Name:            req.Name,
+			EmailNormalized: req.Email,
+			PasswordHash:    req.Password,
+			Challenge:       challenge,
+		})
 	})
 	if err != nil {
 		return resp, err

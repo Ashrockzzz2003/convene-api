@@ -16,24 +16,54 @@ const getActiveTransportRequestByRequester = `-- name: GetActiveTransportRequest
 SELECT
   id,
   org_id,
-  status,
   requester_user_id,
   guest_name,
   guest_email,
   notes,
+  pickup_status,
   pickup_location,
+  pickup_campus_location,
   pickup_maps_url,
-  expected_at,
-  fleet_registration,
-  fleet_driver_name,
-  fleet_driver_contact,
-  fleet_car_model,
-  cancellation_reason,
+  pickup_expected_at,
+  pickup_fleet_registration,
+  pickup_fleet_driver_name,
+  pickup_fleet_driver_contact,
+  pickup_fleet_car_model,
+  pickup_cab_type,
+  pickup_distance_km,
+  pickup_cancellation_reason,
+  pickup_change_intent,
+  pickup_change_message,
+  pickup_change_proposed_location,
+  pickup_change_proposed_maps_url,
+  pickup_change_proposed_expected_at,
+  pickup_change_requested_at,
+  drop_status,
+  drop_location,
+  drop_campus_location,
+  drop_maps_url,
+  drop_expected_at,
+  drop_fleet_registration,
+  drop_fleet_driver_name,
+  drop_fleet_driver_contact,
+  drop_fleet_car_model,
+  drop_cab_type,
+  drop_distance_km,
+  drop_cancellation_reason,
+  drop_change_intent,
+  drop_change_message,
+  drop_change_proposed_location,
+  drop_change_proposed_maps_url,
+  drop_change_proposed_expected_at,
+  drop_change_requested_at,
   created_at,
   updated_at
 FROM transport_request
 WHERE requester_user_id = $1
-  AND status IN ('NEW', 'ALLOTTED')
+  AND (
+    pickup_status IN ('SCHEDULED', 'ALLOTTED')
+    OR drop_status IN ('SCHEDULED', 'ALLOTTED')
+  )
 ORDER BY created_at DESC
 LIMIT 1
 `
@@ -44,19 +74,46 @@ func (q *Queries) GetActiveTransportRequestByRequester(ctx context.Context, db D
 	err := row.Scan(
 		&i.ID,
 		&i.OrgID,
-		&i.Status,
 		&i.RequesterUserID,
 		&i.GuestName,
 		&i.GuestEmail,
 		&i.Notes,
+		&i.PickupStatus,
 		&i.PickupLocation,
+		&i.PickupCampusLocation,
 		&i.PickupMapsUrl,
-		&i.ExpectedAt,
-		&i.FleetRegistration,
-		&i.FleetDriverName,
-		&i.FleetDriverContact,
-		&i.FleetCarModel,
-		&i.CancellationReason,
+		&i.PickupExpectedAt,
+		&i.PickupFleetRegistration,
+		&i.PickupFleetDriverName,
+		&i.PickupFleetDriverContact,
+		&i.PickupFleetCarModel,
+		&i.PickupCabType,
+		&i.PickupDistanceKm,
+		&i.PickupCancellationReason,
+		&i.PickupChangeIntent,
+		&i.PickupChangeMessage,
+		&i.PickupChangeProposedLocation,
+		&i.PickupChangeProposedMapsUrl,
+		&i.PickupChangeProposedExpectedAt,
+		&i.PickupChangeRequestedAt,
+		&i.DropStatus,
+		&i.DropLocation,
+		&i.DropCampusLocation,
+		&i.DropMapsUrl,
+		&i.DropExpectedAt,
+		&i.DropFleetRegistration,
+		&i.DropFleetDriverName,
+		&i.DropFleetDriverContact,
+		&i.DropFleetCarModel,
+		&i.DropCabType,
+		&i.DropDistanceKm,
+		&i.DropCancellationReason,
+		&i.DropChangeIntent,
+		&i.DropChangeMessage,
+		&i.DropChangeProposedLocation,
+		&i.DropChangeProposedMapsUrl,
+		&i.DropChangeProposedExpectedAt,
+		&i.DropChangeRequestedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -67,19 +124,46 @@ const getTransportRequestByID = `-- name: GetTransportRequestByID :one
 SELECT
   id,
   org_id,
-  status,
   requester_user_id,
   guest_name,
   guest_email,
   notes,
+  pickup_status,
   pickup_location,
+  pickup_campus_location,
   pickup_maps_url,
-  expected_at,
-  fleet_registration,
-  fleet_driver_name,
-  fleet_driver_contact,
-  fleet_car_model,
-  cancellation_reason,
+  pickup_expected_at,
+  pickup_fleet_registration,
+  pickup_fleet_driver_name,
+  pickup_fleet_driver_contact,
+  pickup_fleet_car_model,
+  pickup_cab_type,
+  pickup_distance_km,
+  pickup_cancellation_reason,
+  pickup_change_intent,
+  pickup_change_message,
+  pickup_change_proposed_location,
+  pickup_change_proposed_maps_url,
+  pickup_change_proposed_expected_at,
+  pickup_change_requested_at,
+  drop_status,
+  drop_location,
+  drop_campus_location,
+  drop_maps_url,
+  drop_expected_at,
+  drop_fleet_registration,
+  drop_fleet_driver_name,
+  drop_fleet_driver_contact,
+  drop_fleet_car_model,
+  drop_cab_type,
+  drop_distance_km,
+  drop_cancellation_reason,
+  drop_change_intent,
+  drop_change_message,
+  drop_change_proposed_location,
+  drop_change_proposed_maps_url,
+  drop_change_proposed_expected_at,
+  drop_change_requested_at,
   created_at,
   updated_at
 FROM transport_request
@@ -92,19 +176,46 @@ func (q *Queries) GetTransportRequestByID(ctx context.Context, db DBTX, id uuid.
 	err := row.Scan(
 		&i.ID,
 		&i.OrgID,
-		&i.Status,
 		&i.RequesterUserID,
 		&i.GuestName,
 		&i.GuestEmail,
 		&i.Notes,
+		&i.PickupStatus,
 		&i.PickupLocation,
+		&i.PickupCampusLocation,
 		&i.PickupMapsUrl,
-		&i.ExpectedAt,
-		&i.FleetRegistration,
-		&i.FleetDriverName,
-		&i.FleetDriverContact,
-		&i.FleetCarModel,
-		&i.CancellationReason,
+		&i.PickupExpectedAt,
+		&i.PickupFleetRegistration,
+		&i.PickupFleetDriverName,
+		&i.PickupFleetDriverContact,
+		&i.PickupFleetCarModel,
+		&i.PickupCabType,
+		&i.PickupDistanceKm,
+		&i.PickupCancellationReason,
+		&i.PickupChangeIntent,
+		&i.PickupChangeMessage,
+		&i.PickupChangeProposedLocation,
+		&i.PickupChangeProposedMapsUrl,
+		&i.PickupChangeProposedExpectedAt,
+		&i.PickupChangeRequestedAt,
+		&i.DropStatus,
+		&i.DropLocation,
+		&i.DropCampusLocation,
+		&i.DropMapsUrl,
+		&i.DropExpectedAt,
+		&i.DropFleetRegistration,
+		&i.DropFleetDriverName,
+		&i.DropFleetDriverContact,
+		&i.DropFleetCarModel,
+		&i.DropCabType,
+		&i.DropDistanceKm,
+		&i.DropCancellationReason,
+		&i.DropChangeIntent,
+		&i.DropChangeMessage,
+		&i.DropChangeProposedLocation,
+		&i.DropChangeProposedMapsUrl,
+		&i.DropChangeProposedExpectedAt,
+		&i.DropChangeRequestedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -175,99 +286,237 @@ const insertTransportRequest = `-- name: InsertTransportRequest :one
 INSERT INTO transport_request (
   id,
   org_id,
-  status,
   requester_user_id,
   guest_name,
   guest_email,
   notes,
+  pickup_status,
   pickup_location,
+  pickup_campus_location,
   pickup_maps_url,
-  expected_at,
-  fleet_registration,
-  fleet_driver_name,
-  fleet_driver_contact,
-  fleet_car_model,
-  cancellation_reason,
+  pickup_expected_at,
+  pickup_fleet_registration,
+  pickup_fleet_driver_name,
+  pickup_fleet_driver_contact,
+  pickup_fleet_car_model,
+  pickup_cab_type,
+  pickup_distance_km,
+  pickup_cancellation_reason,
+  pickup_change_intent,
+  pickup_change_message,
+  pickup_change_proposed_location,
+  pickup_change_proposed_maps_url,
+  pickup_change_proposed_expected_at,
+  pickup_change_requested_at,
+  drop_status,
+  drop_location,
+  drop_campus_location,
+  drop_maps_url,
+  drop_expected_at,
+  drop_fleet_registration,
+  drop_fleet_driver_name,
+  drop_fleet_driver_contact,
+  drop_fleet_car_model,
+  drop_cab_type,
+  drop_distance_km,
+  drop_cancellation_reason,
+  drop_change_intent,
+  drop_change_message,
+  drop_change_proposed_location,
+  drop_change_proposed_maps_url,
+  drop_change_proposed_expected_at,
+  drop_change_requested_at,
   created_at,
   updated_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16
+  $1, $2, $3, $4, $5, $6,
+  $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24,
+  $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42,
+  $43, $43
 )
 RETURNING
   id,
   org_id,
-  status,
   requester_user_id,
   guest_name,
   guest_email,
   notes,
+  pickup_status,
   pickup_location,
+  pickup_campus_location,
   pickup_maps_url,
-  expected_at,
-  fleet_registration,
-  fleet_driver_name,
-  fleet_driver_contact,
-  fleet_car_model,
-  cancellation_reason,
+  pickup_expected_at,
+  pickup_fleet_registration,
+  pickup_fleet_driver_name,
+  pickup_fleet_driver_contact,
+  pickup_fleet_car_model,
+  pickup_cab_type,
+  pickup_distance_km,
+  pickup_cancellation_reason,
+  pickup_change_intent,
+  pickup_change_message,
+  pickup_change_proposed_location,
+  pickup_change_proposed_maps_url,
+  pickup_change_proposed_expected_at,
+  pickup_change_requested_at,
+  drop_status,
+  drop_location,
+  drop_campus_location,
+  drop_maps_url,
+  drop_expected_at,
+  drop_fleet_registration,
+  drop_fleet_driver_name,
+  drop_fleet_driver_contact,
+  drop_fleet_car_model,
+  drop_cab_type,
+  drop_distance_km,
+  drop_cancellation_reason,
+  drop_change_intent,
+  drop_change_message,
+  drop_change_proposed_location,
+  drop_change_proposed_maps_url,
+  drop_change_proposed_expected_at,
+  drop_change_requested_at,
   created_at,
   updated_at
 `
 
 type InsertTransportRequestParams struct {
-	ID                 uuid.UUID        `db:"id" json:"id"`
-	OrgID              uuid.UUID        `db:"org_id" json:"org_id"`
-	Status             string           `db:"status" json:"status"`
-	RequesterUserID    pgtype.UUID      `db:"requester_user_id" json:"requester_user_id"`
-	GuestName          string           `db:"guest_name" json:"guest_name"`
-	GuestEmail         string           `db:"guest_email" json:"guest_email"`
-	Notes              pgtype.Text      `db:"notes" json:"notes"`
-	PickupLocation     string           `db:"pickup_location" json:"pickup_location"`
-	PickupMapsUrl      pgtype.Text      `db:"pickup_maps_url" json:"pickup_maps_url"`
-	ExpectedAt         pgtype.Timestamp `db:"expected_at" json:"expected_at"`
-	FleetRegistration  pgtype.Text      `db:"fleet_registration" json:"fleet_registration"`
-	FleetDriverName    pgtype.Text      `db:"fleet_driver_name" json:"fleet_driver_name"`
-	FleetDriverContact pgtype.Text      `db:"fleet_driver_contact" json:"fleet_driver_contact"`
-	FleetCarModel      pgtype.Text      `db:"fleet_car_model" json:"fleet_car_model"`
-	CancellationReason pgtype.Text      `db:"cancellation_reason" json:"cancellation_reason"`
-	CreatedAt          pgtype.Timestamp `db:"created_at" json:"created_at"`
+	ID                             uuid.UUID        `db:"id" json:"id"`
+	OrgID                          uuid.UUID        `db:"org_id" json:"org_id"`
+	RequesterUserID                pgtype.UUID      `db:"requester_user_id" json:"requester_user_id"`
+	GuestName                      string           `db:"guest_name" json:"guest_name"`
+	GuestEmail                     string           `db:"guest_email" json:"guest_email"`
+	Notes                          pgtype.Text      `db:"notes" json:"notes"`
+	PickupStatus                   pgtype.Text      `db:"pickup_status" json:"pickup_status"`
+	PickupLocation                 pgtype.Text      `db:"pickup_location" json:"pickup_location"`
+	PickupCampusLocation           pgtype.Text      `db:"pickup_campus_location" json:"pickup_campus_location"`
+	PickupMapsUrl                  pgtype.Text      `db:"pickup_maps_url" json:"pickup_maps_url"`
+	PickupExpectedAt               pgtype.Timestamp `db:"pickup_expected_at" json:"pickup_expected_at"`
+	PickupFleetRegistration        pgtype.Text      `db:"pickup_fleet_registration" json:"pickup_fleet_registration"`
+	PickupFleetDriverName          pgtype.Text      `db:"pickup_fleet_driver_name" json:"pickup_fleet_driver_name"`
+	PickupFleetDriverContact       pgtype.Text      `db:"pickup_fleet_driver_contact" json:"pickup_fleet_driver_contact"`
+	PickupFleetCarModel            pgtype.Text      `db:"pickup_fleet_car_model" json:"pickup_fleet_car_model"`
+	PickupCabType                  pgtype.Text      `db:"pickup_cab_type" json:"pickup_cab_type"`
+	PickupDistanceKm               pgtype.Numeric   `db:"pickup_distance_km" json:"pickup_distance_km"`
+	PickupCancellationReason       pgtype.Text      `db:"pickup_cancellation_reason" json:"pickup_cancellation_reason"`
+	PickupChangeIntent             pgtype.Text      `db:"pickup_change_intent" json:"pickup_change_intent"`
+	PickupChangeMessage            pgtype.Text      `db:"pickup_change_message" json:"pickup_change_message"`
+	PickupChangeProposedLocation   pgtype.Text      `db:"pickup_change_proposed_location" json:"pickup_change_proposed_location"`
+	PickupChangeProposedMapsUrl    pgtype.Text      `db:"pickup_change_proposed_maps_url" json:"pickup_change_proposed_maps_url"`
+	PickupChangeProposedExpectedAt pgtype.Timestamp `db:"pickup_change_proposed_expected_at" json:"pickup_change_proposed_expected_at"`
+	PickupChangeRequestedAt        pgtype.Timestamp `db:"pickup_change_requested_at" json:"pickup_change_requested_at"`
+	DropStatus                     pgtype.Text      `db:"drop_status" json:"drop_status"`
+	DropLocation                   pgtype.Text      `db:"drop_location" json:"drop_location"`
+	DropCampusLocation             pgtype.Text      `db:"drop_campus_location" json:"drop_campus_location"`
+	DropMapsUrl                    pgtype.Text      `db:"drop_maps_url" json:"drop_maps_url"`
+	DropExpectedAt                 pgtype.Timestamp `db:"drop_expected_at" json:"drop_expected_at"`
+	DropFleetRegistration          pgtype.Text      `db:"drop_fleet_registration" json:"drop_fleet_registration"`
+	DropFleetDriverName            pgtype.Text      `db:"drop_fleet_driver_name" json:"drop_fleet_driver_name"`
+	DropFleetDriverContact         pgtype.Text      `db:"drop_fleet_driver_contact" json:"drop_fleet_driver_contact"`
+	DropFleetCarModel              pgtype.Text      `db:"drop_fleet_car_model" json:"drop_fleet_car_model"`
+	DropCabType                    pgtype.Text      `db:"drop_cab_type" json:"drop_cab_type"`
+	DropDistanceKm                 pgtype.Numeric   `db:"drop_distance_km" json:"drop_distance_km"`
+	DropCancellationReason         pgtype.Text      `db:"drop_cancellation_reason" json:"drop_cancellation_reason"`
+	DropChangeIntent               pgtype.Text      `db:"drop_change_intent" json:"drop_change_intent"`
+	DropChangeMessage              pgtype.Text      `db:"drop_change_message" json:"drop_change_message"`
+	DropChangeProposedLocation     pgtype.Text      `db:"drop_change_proposed_location" json:"drop_change_proposed_location"`
+	DropChangeProposedMapsUrl      pgtype.Text      `db:"drop_change_proposed_maps_url" json:"drop_change_proposed_maps_url"`
+	DropChangeProposedExpectedAt   pgtype.Timestamp `db:"drop_change_proposed_expected_at" json:"drop_change_proposed_expected_at"`
+	DropChangeRequestedAt          pgtype.Timestamp `db:"drop_change_requested_at" json:"drop_change_requested_at"`
+	CreatedAt                      pgtype.Timestamp `db:"created_at" json:"created_at"`
 }
 
 func (q *Queries) InsertTransportRequest(ctx context.Context, db DBTX, arg *InsertTransportRequestParams) (*TransportRequest, error) {
 	row := db.QueryRow(ctx, insertTransportRequest,
 		arg.ID,
 		arg.OrgID,
-		arg.Status,
 		arg.RequesterUserID,
 		arg.GuestName,
 		arg.GuestEmail,
 		arg.Notes,
+		arg.PickupStatus,
 		arg.PickupLocation,
+		arg.PickupCampusLocation,
 		arg.PickupMapsUrl,
-		arg.ExpectedAt,
-		arg.FleetRegistration,
-		arg.FleetDriverName,
-		arg.FleetDriverContact,
-		arg.FleetCarModel,
-		arg.CancellationReason,
+		arg.PickupExpectedAt,
+		arg.PickupFleetRegistration,
+		arg.PickupFleetDriverName,
+		arg.PickupFleetDriverContact,
+		arg.PickupFleetCarModel,
+		arg.PickupCabType,
+		arg.PickupDistanceKm,
+		arg.PickupCancellationReason,
+		arg.PickupChangeIntent,
+		arg.PickupChangeMessage,
+		arg.PickupChangeProposedLocation,
+		arg.PickupChangeProposedMapsUrl,
+		arg.PickupChangeProposedExpectedAt,
+		arg.PickupChangeRequestedAt,
+		arg.DropStatus,
+		arg.DropLocation,
+		arg.DropCampusLocation,
+		arg.DropMapsUrl,
+		arg.DropExpectedAt,
+		arg.DropFleetRegistration,
+		arg.DropFleetDriverName,
+		arg.DropFleetDriverContact,
+		arg.DropFleetCarModel,
+		arg.DropCabType,
+		arg.DropDistanceKm,
+		arg.DropCancellationReason,
+		arg.DropChangeIntent,
+		arg.DropChangeMessage,
+		arg.DropChangeProposedLocation,
+		arg.DropChangeProposedMapsUrl,
+		arg.DropChangeProposedExpectedAt,
+		arg.DropChangeRequestedAt,
 		arg.CreatedAt,
 	)
 	var i TransportRequest
 	err := row.Scan(
 		&i.ID,
 		&i.OrgID,
-		&i.Status,
 		&i.RequesterUserID,
 		&i.GuestName,
 		&i.GuestEmail,
 		&i.Notes,
+		&i.PickupStatus,
 		&i.PickupLocation,
+		&i.PickupCampusLocation,
 		&i.PickupMapsUrl,
-		&i.ExpectedAt,
-		&i.FleetRegistration,
-		&i.FleetDriverName,
-		&i.FleetDriverContact,
-		&i.FleetCarModel,
-		&i.CancellationReason,
+		&i.PickupExpectedAt,
+		&i.PickupFleetRegistration,
+		&i.PickupFleetDriverName,
+		&i.PickupFleetDriverContact,
+		&i.PickupFleetCarModel,
+		&i.PickupCabType,
+		&i.PickupDistanceKm,
+		&i.PickupCancellationReason,
+		&i.PickupChangeIntent,
+		&i.PickupChangeMessage,
+		&i.PickupChangeProposedLocation,
+		&i.PickupChangeProposedMapsUrl,
+		&i.PickupChangeProposedExpectedAt,
+		&i.PickupChangeRequestedAt,
+		&i.DropStatus,
+		&i.DropLocation,
+		&i.DropCampusLocation,
+		&i.DropMapsUrl,
+		&i.DropExpectedAt,
+		&i.DropFleetRegistration,
+		&i.DropFleetDriverName,
+		&i.DropFleetDriverContact,
+		&i.DropFleetCarModel,
+		&i.DropCabType,
+		&i.DropDistanceKm,
+		&i.DropCancellationReason,
+		&i.DropChangeIntent,
+		&i.DropChangeMessage,
+		&i.DropChangeProposedLocation,
+		&i.DropChangeProposedMapsUrl,
+		&i.DropChangeProposedExpectedAt,
+		&i.DropChangeRequestedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -322,37 +571,55 @@ const listTransportRequestsByOrgID = `-- name: ListTransportRequestsByOrgID :man
 SELECT
   id,
   org_id,
-  status,
   requester_user_id,
   guest_name,
   guest_email,
   notes,
+  pickup_status,
   pickup_location,
+  pickup_campus_location,
   pickup_maps_url,
-  expected_at,
-  fleet_registration,
-  fleet_driver_name,
-  fleet_driver_contact,
-  fleet_car_model,
-  cancellation_reason,
+  pickup_expected_at,
+  pickup_fleet_registration,
+  pickup_fleet_driver_name,
+  pickup_fleet_driver_contact,
+  pickup_fleet_car_model,
+  pickup_cab_type,
+  pickup_distance_km,
+  pickup_cancellation_reason,
+  pickup_change_intent,
+  pickup_change_message,
+  pickup_change_proposed_location,
+  pickup_change_proposed_maps_url,
+  pickup_change_proposed_expected_at,
+  pickup_change_requested_at,
+  drop_status,
+  drop_location,
+  drop_campus_location,
+  drop_maps_url,
+  drop_expected_at,
+  drop_fleet_registration,
+  drop_fleet_driver_name,
+  drop_fleet_driver_contact,
+  drop_fleet_car_model,
+  drop_cab_type,
+  drop_distance_km,
+  drop_cancellation_reason,
+  drop_change_intent,
+  drop_change_message,
+  drop_change_proposed_location,
+  drop_change_proposed_maps_url,
+  drop_change_proposed_expected_at,
+  drop_change_requested_at,
   created_at,
   updated_at
 FROM transport_request
 WHERE org_id = $1
-  AND (
-    $2::text IS NULL
-    OR status = $2
-  )
-ORDER BY expected_at ASC
+ORDER BY COALESCE(pickup_expected_at, drop_expected_at, created_at) ASC
 `
 
-type ListTransportRequestsByOrgIDParams struct {
-	OrgID  uuid.UUID   `db:"org_id" json:"org_id"`
-	Status pgtype.Text `db:"status" json:"status"`
-}
-
-func (q *Queries) ListTransportRequestsByOrgID(ctx context.Context, db DBTX, arg *ListTransportRequestsByOrgIDParams) ([]*TransportRequest, error) {
-	rows, err := db.Query(ctx, listTransportRequestsByOrgID, arg.OrgID, arg.Status)
+func (q *Queries) ListTransportRequestsByOrgID(ctx context.Context, db DBTX, orgID uuid.UUID) ([]*TransportRequest, error) {
+	rows, err := db.Query(ctx, listTransportRequestsByOrgID, orgID)
 	if err != nil {
 		return nil, err
 	}
@@ -363,19 +630,46 @@ func (q *Queries) ListTransportRequestsByOrgID(ctx context.Context, db DBTX, arg
 		if err := rows.Scan(
 			&i.ID,
 			&i.OrgID,
-			&i.Status,
 			&i.RequesterUserID,
 			&i.GuestName,
 			&i.GuestEmail,
 			&i.Notes,
+			&i.PickupStatus,
 			&i.PickupLocation,
+			&i.PickupCampusLocation,
 			&i.PickupMapsUrl,
-			&i.ExpectedAt,
-			&i.FleetRegistration,
-			&i.FleetDriverName,
-			&i.FleetDriverContact,
-			&i.FleetCarModel,
-			&i.CancellationReason,
+			&i.PickupExpectedAt,
+			&i.PickupFleetRegistration,
+			&i.PickupFleetDriverName,
+			&i.PickupFleetDriverContact,
+			&i.PickupFleetCarModel,
+			&i.PickupCabType,
+			&i.PickupDistanceKm,
+			&i.PickupCancellationReason,
+			&i.PickupChangeIntent,
+			&i.PickupChangeMessage,
+			&i.PickupChangeProposedLocation,
+			&i.PickupChangeProposedMapsUrl,
+			&i.PickupChangeProposedExpectedAt,
+			&i.PickupChangeRequestedAt,
+			&i.DropStatus,
+			&i.DropLocation,
+			&i.DropCampusLocation,
+			&i.DropMapsUrl,
+			&i.DropExpectedAt,
+			&i.DropFleetRegistration,
+			&i.DropFleetDriverName,
+			&i.DropFleetDriverContact,
+			&i.DropFleetCarModel,
+			&i.DropCabType,
+			&i.DropDistanceKm,
+			&i.DropCancellationReason,
+			&i.DropChangeIntent,
+			&i.DropChangeMessage,
+			&i.DropChangeProposedLocation,
+			&i.DropChangeProposedMapsUrl,
+			&i.DropChangeProposedExpectedAt,
+			&i.DropChangeRequestedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -392,73 +686,223 @@ func (q *Queries) ListTransportRequestsByOrgID(ctx context.Context, db DBTX, arg
 const updateTransportRequest = `-- name: UpdateTransportRequest :one
 UPDATE transport_request
 SET
-  status = $2,
-  fleet_registration = $3,
-  fleet_driver_name = $4,
-  fleet_driver_contact = $5,
-  fleet_car_model = $6,
-  cancellation_reason = $7,
-  updated_at = $8
+  pickup_status = $2,
+  pickup_location = $3,
+  pickup_campus_location = $4,
+  pickup_maps_url = $5,
+  pickup_expected_at = $6,
+  pickup_fleet_registration = $7,
+  pickup_fleet_driver_name = $8,
+  pickup_fleet_driver_contact = $9,
+  pickup_fleet_car_model = $10,
+  pickup_cab_type = $11,
+  pickup_distance_km = $12,
+  pickup_cancellation_reason = $13,
+  pickup_change_intent = $14,
+  pickup_change_message = $15,
+  pickup_change_proposed_location = $16,
+  pickup_change_proposed_maps_url = $17,
+  pickup_change_proposed_expected_at = $18,
+  pickup_change_requested_at = $19,
+  drop_status = $20,
+  drop_location = $21,
+  drop_campus_location = $22,
+  drop_maps_url = $23,
+  drop_expected_at = $24,
+  drop_fleet_registration = $25,
+  drop_fleet_driver_name = $26,
+  drop_fleet_driver_contact = $27,
+  drop_fleet_car_model = $28,
+  drop_cab_type = $29,
+  drop_distance_km = $30,
+  drop_cancellation_reason = $31,
+  drop_change_intent = $32,
+  drop_change_message = $33,
+  drop_change_proposed_location = $34,
+  drop_change_proposed_maps_url = $35,
+  drop_change_proposed_expected_at = $36,
+  drop_change_requested_at = $37,
+  updated_at = $38
 WHERE id = $1
+  AND pickup_status IS NOT DISTINCT FROM $39
+  AND drop_status IS NOT DISTINCT FROM $40
 RETURNING
   id,
   org_id,
-  status,
   requester_user_id,
   guest_name,
   guest_email,
   notes,
+  pickup_status,
   pickup_location,
+  pickup_campus_location,
   pickup_maps_url,
-  expected_at,
-  fleet_registration,
-  fleet_driver_name,
-  fleet_driver_contact,
-  fleet_car_model,
-  cancellation_reason,
+  pickup_expected_at,
+  pickup_fleet_registration,
+  pickup_fleet_driver_name,
+  pickup_fleet_driver_contact,
+  pickup_fleet_car_model,
+  pickup_cab_type,
+  pickup_distance_km,
+  pickup_cancellation_reason,
+  pickup_change_intent,
+  pickup_change_message,
+  pickup_change_proposed_location,
+  pickup_change_proposed_maps_url,
+  pickup_change_proposed_expected_at,
+  pickup_change_requested_at,
+  drop_status,
+  drop_location,
+  drop_campus_location,
+  drop_maps_url,
+  drop_expected_at,
+  drop_fleet_registration,
+  drop_fleet_driver_name,
+  drop_fleet_driver_contact,
+  drop_fleet_car_model,
+  drop_cab_type,
+  drop_distance_km,
+  drop_cancellation_reason,
+  drop_change_intent,
+  drop_change_message,
+  drop_change_proposed_location,
+  drop_change_proposed_maps_url,
+  drop_change_proposed_expected_at,
+  drop_change_requested_at,
   created_at,
   updated_at
 `
 
 type UpdateTransportRequestParams struct {
-	ID                 uuid.UUID        `db:"id" json:"id"`
-	Status             string           `db:"status" json:"status"`
-	FleetRegistration  pgtype.Text      `db:"fleet_registration" json:"fleet_registration"`
-	FleetDriverName    pgtype.Text      `db:"fleet_driver_name" json:"fleet_driver_name"`
-	FleetDriverContact pgtype.Text      `db:"fleet_driver_contact" json:"fleet_driver_contact"`
-	FleetCarModel      pgtype.Text      `db:"fleet_car_model" json:"fleet_car_model"`
-	CancellationReason pgtype.Text      `db:"cancellation_reason" json:"cancellation_reason"`
-	UpdatedAt          pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	ID                             uuid.UUID        `db:"id" json:"id"`
+	PickupStatus                   pgtype.Text      `db:"pickup_status" json:"pickup_status"`
+	PickupLocation                 pgtype.Text      `db:"pickup_location" json:"pickup_location"`
+	PickupCampusLocation           pgtype.Text      `db:"pickup_campus_location" json:"pickup_campus_location"`
+	PickupMapsUrl                  pgtype.Text      `db:"pickup_maps_url" json:"pickup_maps_url"`
+	PickupExpectedAt               pgtype.Timestamp `db:"pickup_expected_at" json:"pickup_expected_at"`
+	PickupFleetRegistration        pgtype.Text      `db:"pickup_fleet_registration" json:"pickup_fleet_registration"`
+	PickupFleetDriverName          pgtype.Text      `db:"pickup_fleet_driver_name" json:"pickup_fleet_driver_name"`
+	PickupFleetDriverContact       pgtype.Text      `db:"pickup_fleet_driver_contact" json:"pickup_fleet_driver_contact"`
+	PickupFleetCarModel            pgtype.Text      `db:"pickup_fleet_car_model" json:"pickup_fleet_car_model"`
+	PickupCabType                  pgtype.Text      `db:"pickup_cab_type" json:"pickup_cab_type"`
+	PickupDistanceKm               pgtype.Numeric   `db:"pickup_distance_km" json:"pickup_distance_km"`
+	PickupCancellationReason       pgtype.Text      `db:"pickup_cancellation_reason" json:"pickup_cancellation_reason"`
+	PickupChangeIntent             pgtype.Text      `db:"pickup_change_intent" json:"pickup_change_intent"`
+	PickupChangeMessage            pgtype.Text      `db:"pickup_change_message" json:"pickup_change_message"`
+	PickupChangeProposedLocation   pgtype.Text      `db:"pickup_change_proposed_location" json:"pickup_change_proposed_location"`
+	PickupChangeProposedMapsUrl    pgtype.Text      `db:"pickup_change_proposed_maps_url" json:"pickup_change_proposed_maps_url"`
+	PickupChangeProposedExpectedAt pgtype.Timestamp `db:"pickup_change_proposed_expected_at" json:"pickup_change_proposed_expected_at"`
+	PickupChangeRequestedAt        pgtype.Timestamp `db:"pickup_change_requested_at" json:"pickup_change_requested_at"`
+	DropStatus                     pgtype.Text      `db:"drop_status" json:"drop_status"`
+	DropLocation                   pgtype.Text      `db:"drop_location" json:"drop_location"`
+	DropCampusLocation             pgtype.Text      `db:"drop_campus_location" json:"drop_campus_location"`
+	DropMapsUrl                    pgtype.Text      `db:"drop_maps_url" json:"drop_maps_url"`
+	DropExpectedAt                 pgtype.Timestamp `db:"drop_expected_at" json:"drop_expected_at"`
+	DropFleetRegistration          pgtype.Text      `db:"drop_fleet_registration" json:"drop_fleet_registration"`
+	DropFleetDriverName            pgtype.Text      `db:"drop_fleet_driver_name" json:"drop_fleet_driver_name"`
+	DropFleetDriverContact         pgtype.Text      `db:"drop_fleet_driver_contact" json:"drop_fleet_driver_contact"`
+	DropFleetCarModel              pgtype.Text      `db:"drop_fleet_car_model" json:"drop_fleet_car_model"`
+	DropCabType                    pgtype.Text      `db:"drop_cab_type" json:"drop_cab_type"`
+	DropDistanceKm                 pgtype.Numeric   `db:"drop_distance_km" json:"drop_distance_km"`
+	DropCancellationReason         pgtype.Text      `db:"drop_cancellation_reason" json:"drop_cancellation_reason"`
+	DropChangeIntent               pgtype.Text      `db:"drop_change_intent" json:"drop_change_intent"`
+	DropChangeMessage              pgtype.Text      `db:"drop_change_message" json:"drop_change_message"`
+	DropChangeProposedLocation     pgtype.Text      `db:"drop_change_proposed_location" json:"drop_change_proposed_location"`
+	DropChangeProposedMapsUrl      pgtype.Text      `db:"drop_change_proposed_maps_url" json:"drop_change_proposed_maps_url"`
+	DropChangeProposedExpectedAt   pgtype.Timestamp `db:"drop_change_proposed_expected_at" json:"drop_change_proposed_expected_at"`
+	DropChangeRequestedAt          pgtype.Timestamp `db:"drop_change_requested_at" json:"drop_change_requested_at"`
+	UpdatedAt                      pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	FromPickupStatus               pgtype.Text      `db:"from_pickup_status" json:"from_pickup_status"`
+	FromDropStatus                 pgtype.Text      `db:"from_drop_status" json:"from_drop_status"`
 }
 
 func (q *Queries) UpdateTransportRequest(ctx context.Context, db DBTX, arg *UpdateTransportRequestParams) (*TransportRequest, error) {
 	row := db.QueryRow(ctx, updateTransportRequest,
 		arg.ID,
-		arg.Status,
-		arg.FleetRegistration,
-		arg.FleetDriverName,
-		arg.FleetDriverContact,
-		arg.FleetCarModel,
-		arg.CancellationReason,
+		arg.PickupStatus,
+		arg.PickupLocation,
+		arg.PickupCampusLocation,
+		arg.PickupMapsUrl,
+		arg.PickupExpectedAt,
+		arg.PickupFleetRegistration,
+		arg.PickupFleetDriverName,
+		arg.PickupFleetDriverContact,
+		arg.PickupFleetCarModel,
+		arg.PickupCabType,
+		arg.PickupDistanceKm,
+		arg.PickupCancellationReason,
+		arg.PickupChangeIntent,
+		arg.PickupChangeMessage,
+		arg.PickupChangeProposedLocation,
+		arg.PickupChangeProposedMapsUrl,
+		arg.PickupChangeProposedExpectedAt,
+		arg.PickupChangeRequestedAt,
+		arg.DropStatus,
+		arg.DropLocation,
+		arg.DropCampusLocation,
+		arg.DropMapsUrl,
+		arg.DropExpectedAt,
+		arg.DropFleetRegistration,
+		arg.DropFleetDriverName,
+		arg.DropFleetDriverContact,
+		arg.DropFleetCarModel,
+		arg.DropCabType,
+		arg.DropDistanceKm,
+		arg.DropCancellationReason,
+		arg.DropChangeIntent,
+		arg.DropChangeMessage,
+		arg.DropChangeProposedLocation,
+		arg.DropChangeProposedMapsUrl,
+		arg.DropChangeProposedExpectedAt,
+		arg.DropChangeRequestedAt,
 		arg.UpdatedAt,
+		arg.FromPickupStatus,
+		arg.FromDropStatus,
 	)
 	var i TransportRequest
 	err := row.Scan(
 		&i.ID,
 		&i.OrgID,
-		&i.Status,
 		&i.RequesterUserID,
 		&i.GuestName,
 		&i.GuestEmail,
 		&i.Notes,
+		&i.PickupStatus,
 		&i.PickupLocation,
+		&i.PickupCampusLocation,
 		&i.PickupMapsUrl,
-		&i.ExpectedAt,
-		&i.FleetRegistration,
-		&i.FleetDriverName,
-		&i.FleetDriverContact,
-		&i.FleetCarModel,
-		&i.CancellationReason,
+		&i.PickupExpectedAt,
+		&i.PickupFleetRegistration,
+		&i.PickupFleetDriverName,
+		&i.PickupFleetDriverContact,
+		&i.PickupFleetCarModel,
+		&i.PickupCabType,
+		&i.PickupDistanceKm,
+		&i.PickupCancellationReason,
+		&i.PickupChangeIntent,
+		&i.PickupChangeMessage,
+		&i.PickupChangeProposedLocation,
+		&i.PickupChangeProposedMapsUrl,
+		&i.PickupChangeProposedExpectedAt,
+		&i.PickupChangeRequestedAt,
+		&i.DropStatus,
+		&i.DropLocation,
+		&i.DropCampusLocation,
+		&i.DropMapsUrl,
+		&i.DropExpectedAt,
+		&i.DropFleetRegistration,
+		&i.DropFleetDriverName,
+		&i.DropFleetDriverContact,
+		&i.DropFleetCarModel,
+		&i.DropCabType,
+		&i.DropDistanceKm,
+		&i.DropCancellationReason,
+		&i.DropChangeIntent,
+		&i.DropChangeMessage,
+		&i.DropChangeProposedLocation,
+		&i.DropChangeProposedMapsUrl,
+		&i.DropChangeProposedExpectedAt,
+		&i.DropChangeRequestedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

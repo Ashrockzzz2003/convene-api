@@ -52,6 +52,7 @@ type UpdateParams struct {
 	Title       string
 	Description *string
 	Status      string
+	FromStatus  string
 	StartAt     *time.Time
 	EndAt       *time.Time
 	UpdatedAt   time.Time

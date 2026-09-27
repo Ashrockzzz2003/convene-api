@@ -3,8 +3,8 @@ package procurement
 import (
 	"context"
 
-	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/procurement"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
+	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/procurement"
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/procurement"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/idutils"
@@ -30,26 +30,30 @@ func (s *impl) Create(
 	}
 
 	now := nowUTC()
-	row, err := s.store.GetProcurementRepo().InsertProcurement(ctx, repo.InsertProcurementParams{
-		ID:                idutils.NewUUID(),
-		OrgID:             financeOrgID,
-		VerticalOrgID:     req.VerticalOrgID,
-		VenueID:           req.VenueID,
-		EventID:           req.EventID,
-		Title:             req.Title,
-		Description:       req.Description,
-		AmountCents:       req.AmountCents,
-		Status:            models.StatusDraft,
-		RequestedByUserID: principal.UserID,
-		CreatedAt:         now,
-		UpdatedAt:         now,
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetProcurementRepo().InsertProcurement(ctx, repo.InsertProcurementParams{
+			ID:                idutils.NewUUID(),
+			OrgID:             financeOrgID,
+			VerticalOrgID:     req.VerticalOrgID,
+			VenueID:           req.VenueID,
+			EventID:           req.EventID,
+			Title:             req.Title,
+			Description:       req.Description,
+			AmountCents:       req.AmountCents,
+			Status:            models.StatusDraft,
+			RequestedByUserID: principal.UserID,
+			CreatedAt:         now,
+			UpdatedAt:         now,
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if err := txs.appendTimeline(ctx, row.ID, models.TimelineCreated, "Procurement created", nil, principal.UserID, now); err != nil {
+			return err
+		}
+		out, err = txs.enrichProcurement(ctx, row)
+		return err
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	if err := s.appendTimeline(ctx, row.ID, models.TimelineCreated, "Procurement created", nil, principal.UserID, now); err != nil {
-		return out, err
-	}
-	return s.enrichProcurement(ctx, row)
+	return out, err
 }

@@ -177,7 +177,9 @@ func (s *impl) speakerTransport(ctx context.Context, userID uuid.UUID) (models.S
 		return models.SpeakerTransportDTO{Status: models.TransportStatusNone}, nil
 	}
 	status := models.TransportStatusNew
-	if strings.EqualFold(active.Status, models.TransportStatusAllotted) {
+	if active.Pickup.Status != nil && strings.EqualFold(*active.Pickup.Status, models.TransportStatusAllotted) {
+		status = models.TransportStatusAllotted
+	} else if active.Drop.Status != nil && strings.EqualFold(*active.Drop.Status, models.TransportStatusAllotted) {
 		status = models.TransportStatusAllotted
 	}
 	id := active.ID

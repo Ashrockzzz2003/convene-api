@@ -50,32 +50,36 @@ func (s *impl) CreateNotification(
 	req *models.CreateTransportNotificationRequest,
 ) (models.TransportNotificationDTO, error) {
 	var out models.TransportNotificationDTO
-	existing, err := s.store.GetTransportRepo().GetRequestByID(ctx, id)
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	if existing == nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
-	}
-	if err := s.authorize(principal, "transport.notify", &existing.OrgID); err != nil {
-		return out, err
-	}
-	row, err := s.store.GetTransportRepo().InsertNotification(ctx, repo.InsertNotificationParams{
-		ID:        idutils.NewUUID(),
-		RequestID: id,
-		Audience:  strings.ToUpper(strings.TrimSpace(req.Audience)),
-		Subject:   req.Subject,
-		Message:   req.Message,
-		Extras:    req.Extras,
-		SentBy:    principal.UserID,
-		SentAt:    nowUTC(),
+	err := s.inTx(ctx, func(txs *impl) error {
+		existing, err := txs.store.GetTransportRepo().GetRequestByID(ctx, id)
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if existing == nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+		}
+		if err := txs.authorize(principal, "transport.notify", &existing.OrgID); err != nil {
+			return err
+		}
+		row, err := txs.store.GetTransportRepo().InsertNotification(ctx, repo.InsertNotificationParams{
+			ID:        idutils.NewUUID(),
+			RequestID: id,
+			Audience:  strings.ToUpper(strings.TrimSpace(req.Audience)),
+			Subject:   req.Subject,
+			Message:   req.Message,
+			Extras:    req.Extras,
+			SentBy:    principal.UserID,
+			SentAt:    nowUTC(),
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		out = mapNotificationDTO(row)
+		return nil
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return mapNotificationDTO(row), nil
+	return out, err
 }
 
 func mapNotificationDTO(row *repo.TransportNotification) models.TransportNotificationDTO {

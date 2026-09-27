@@ -379,6 +379,7 @@ SET
   end_at = $8,
   updated_at = $9
 WHERE id = $1
+  AND status = $10
 RETURNING
   id,
   org_id,
@@ -405,6 +406,7 @@ type UpdateStaffAllotmentParams struct {
 	StartAt     pgtype.Timestamp `db:"start_at" json:"start_at"`
 	EndAt       pgtype.Timestamp `db:"end_at" json:"end_at"`
 	UpdatedAt   pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	FromStatus  string           `db:"from_status" json:"from_status"`
 }
 
 func (q *Queries) UpdateStaffAllotment(ctx context.Context, db DBTX, arg *UpdateStaffAllotmentParams) (*StaffAllotment, error) {
@@ -418,6 +420,7 @@ func (q *Queries) UpdateStaffAllotment(ctx context.Context, db DBTX, arg *Update
 		arg.StartAt,
 		arg.EndAt,
 		arg.UpdatedAt,
+		arg.FromStatus,
 	)
 	var i StaffAllotment
 	err := row.Scan(

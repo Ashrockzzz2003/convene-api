@@ -31,9 +31,14 @@ func (s *impl) Delete(
 
 	now := time.Now().UTC()
 	if s.isGlobalAdmin(principal) {
-		if err := s.store.GetStaffRepo().SuspendUser(ctx, id, principal.UserID, "removed via staff directory", now); err != nil {
-			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-				SetCustAppError(custerr.SetErr(err))
+		if err := s.inTx(ctx, func(txs *impl) error {
+			if err := txs.store.GetStaffRepo().SuspendUser(ctx, id, principal.UserID, "removed via staff directory", now); err != nil {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+					SetCustAppError(custerr.SetErr(err))
+			}
+			return nil
+		}); err != nil {
+			return out, err
 		}
 		out.Deleted = true
 		return out, nil
@@ -53,15 +58,20 @@ func (s *impl) Delete(
 		allow[oid] = struct{}{}
 	}
 	detached := false
-	for _, m := range memberships {
-		if _, ok := allow[m.OrgID]; !ok {
-			continue
+	if err := s.inTx(ctx, func(txs *impl) error {
+		for _, m := range memberships {
+			if _, ok := allow[m.OrgID]; !ok {
+				continue
+			}
+			if err := txs.store.GetStaffRepo().DetachOrgMembership(ctx, m.OrgMemberID, now); err != nil {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+					SetCustAppError(custerr.SetErr(err))
+			}
+			detached = true
 		}
-		if err := s.store.GetStaffRepo().DetachOrgMembership(ctx, m.OrgMemberID, now); err != nil {
-			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-				SetCustAppError(custerr.SetErr(err))
-		}
-		detached = true
+		return nil
+	}); err != nil {
+		return out, err
 	}
 	if !detached {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)

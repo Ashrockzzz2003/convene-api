@@ -127,7 +127,7 @@ type DataRepo interface {
 	ListHeadsByVenueID(ctx context.Context, venueID uuid.UUID) ([]Poster, error)
 	ListHeadsByEventID(ctx context.Context, eventID uuid.UUID) ([]Poster, error)
 	ListVersionsByLineageID(ctx context.Context, lineageID uuid.UUID) ([]Poster, error)
-	UpdateHeadStatus(ctx context.Context, rowID uuid.UUID, status string, rejectionReason *string, now time.Time) (*Poster, error)
+	UpdateHeadStatus(ctx context.Context, rowID uuid.UUID, status, fromStatus string, rejectionReason *string, now time.Time) (*Poster, error)
 
 	InsertAttachment(ctx context.Context, p InsertAttachmentParams) (*Attachment, error)
 	GetAttachmentByIDAndLineage(ctx context.Context, attachmentID, lineageID uuid.UUID) (*Attachment, error)
@@ -138,5 +138,7 @@ type DataRepo interface {
 	ListTimelineByLineage(ctx context.Context, lineageID uuid.UUID) ([]TimelineEvent, error)
 
 	UploadObject(ctx context.Context, objectKey, contentType string, body io.Reader) (string, error)
+	PresignUpload(ctx context.Context, objectKey, contentType string) (url, method string, headers map[string][]string, expiresAt time.Time, err error)
+	HeadObject(ctx context.Context, objectKey string) (contentType string, sizeBytes int64, err error)
 	PresignDownload(ctx context.Context, objectKey string) (url string, expiresAt time.Time, err error)
 }

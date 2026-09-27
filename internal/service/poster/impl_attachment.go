@@ -3,26 +3,76 @@ package poster
 import (
 	"context"
 	"fmt"
-	"io"
 	"path"
 	"strings"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
 	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/poster"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/poster"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/idutils"
 	"github.com/google/uuid"
 )
 
-func (s *impl) UploadAttachment(
+func (s *impl) PresignAttachment(
 	ctx context.Context,
 	principal authmodels.AuthenticatedPrincipal,
 	lineageID uuid.UUID,
-	name, kind, contentType string,
-	sizeBytes int64,
-	dimensions *string,
-	body io.Reader,
+	req *models.PresignAttachmentRequest,
+) (models.PresignAttachmentResponse, error) {
+	var out models.PresignAttachmentResponse
+	head, err := s.requireHead(ctx, lineageID)
+	if err != nil {
+		return out, err
+	}
+	if err := s.authorize(principal, "poster.write", &head.OrgID); err != nil {
+		return out, err
+	}
+	if !canEditStatus(head.Status) {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage("poster cannot be edited in current status"))
+	}
+	kind := strings.ToUpper(strings.TrimSpace(req.Kind))
+	if kind == "" {
+		kind = models.AttachmentImage
+	}
+	if err := models.ValidateAttachmentKind(kind); err != nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage(err.Error()))
+	}
+	name := strings.TrimSpace(req.Name)
+	contentType := strings.TrimSpace(req.ContentType)
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	attachmentID := idutils.NewUUID()
+	ext := path.Ext(name)
+	storageKey := fmt.Sprintf("poster/%s/v%d/%s%s", head.LineageID.String(), head.Version+1, attachmentID.String(), ext)
+	url, method, headers, expiresAt, err := s.store.GetPosterRepo().PresignUpload(ctx, storageKey, contentType)
+	if err != nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
+	}
+	return models.PresignAttachmentResponse{
+		AttachmentID: attachmentID,
+		StorageKey:   storageKey,
+		URL:          url,
+		Method:       method,
+		Headers:      headers,
+		ExpiresAt:    expiresAt,
+		Name:         name,
+		Kind:         kind,
+		ContentType:  contentType,
+		Dimensions:   req.Dimensions,
+	}, nil
+}
+
+func (s *impl) ConfirmAttachment(
+	ctx context.Context,
+	principal authmodels.AuthenticatedPrincipal,
+	lineageID uuid.UUID,
+	req *models.ConfirmAttachmentRequest,
 ) (models.PosterDTO, error) {
 	var out models.PosterDTO
 	head, err := s.requireHead(ctx, lineageID)
@@ -36,81 +86,87 @@ func (s *impl) UploadAttachment(
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage("poster cannot be edited in current status"))
 	}
-	kind = strings.ToUpper(strings.TrimSpace(kind))
+	kind := strings.ToUpper(strings.TrimSpace(req.Kind))
 	if err := models.ValidateAttachmentKind(kind); err != nil {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage(err.Error()))
 	}
-	name = strings.TrimSpace(name)
-	if name == "" {
-		name = "attachment"
+	prefix := fmt.Sprintf("poster/%s/", head.LineageID.String())
+	if !strings.HasPrefix(req.StorageKey, prefix) {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage("storage_key does not match poster"))
 	}
-	if contentType == "" {
-		contentType = "application/octet-stream"
+	_, sizeBytes, err := s.store.GetPosterRepo().HeadObject(ctx, req.StorageKey)
+	if err != nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage("uploaded object not found; complete PUT before confirm"))
 	}
-
+	if sizeBytes > 25<<20 {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage("file too large"))
+	}
 	now := nowUTC()
-	newRowID := idutils.NewUUID()
-	ext := path.Ext(name)
-	objectKey := fmt.Sprintf("poster/%s/v%d/%s%s", head.LineageID.String(), head.Version+1, newRowID.String(), ext)
-
-	storageKey, err := s.store.GetPosterRepo().UploadObject(ctx, objectKey, contentType, body)
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-
-	row, err := s.store.GetPosterRepo().InsertPoster(ctx, repo.InsertPosterParams{
-		ID:                newRowID,
-		LineageID:         head.LineageID,
-		Version:           head.Version + 1,
-		OrgID:             head.OrgID,
-		VenueID:           head.VenueID,
-		EventID:           head.EventID,
-		Title:             head.Title,
-		Details:           head.Details,
-		PosterType:        head.PosterType,
-		Status:            head.Status,
-		VenueName:         head.VenueName,
-		EventName:         head.EventName,
-		RequestedByUserID: head.RequestedByUserID,
-		AssignedDesigner:  head.AssignedDesigner,
-		RejectionReason:   head.RejectionReason,
-		DueAt:             head.DueAt,
-		CreatedAt:         now,
-	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-
-	if err := s.copyAttachmentsFrom(ctx, head.ID, row.ID, principal.UserID, now); err != nil {
-		return out, err
-	}
-
+	name := strings.TrimSpace(req.Name)
 	var sizePtr *int64
 	if sizeBytes > 0 {
 		sizePtr = &sizeBytes
 	}
-	if _, err := s.store.GetPosterRepo().InsertAttachment(ctx, repo.InsertAttachmentParams{
-		ID:         idutils.NewUUID(),
-		PosterID:   row.ID,
-		Name:       name,
-		Kind:       kind,
-		StorageKey: storageKey,
-		SizeBytes:  sizePtr,
-		Dimensions: dimensions,
-		UploadedBy: principal.UserID,
-		CreatedAt:  now,
-	}); err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetPosterRepo().InsertPoster(ctx, repo.InsertPosterParams{
+			ID:                idutils.NewUUID(),
+			LineageID:         head.LineageID,
+			Version:           head.Version + 1,
+			OrgID:             head.OrgID,
+			VenueID:           head.VenueID,
+			EventID:           head.EventID,
+			Title:             head.Title,
+			Details:           head.Details,
+			PosterType:        head.PosterType,
+			Status:            head.Status,
+			VenueName:         head.VenueName,
+			EventName:         head.EventName,
+			RequestedByUserID: head.RequestedByUserID,
+			AssignedDesigner:  head.AssignedDesigner,
+			RejectionReason:   head.RejectionReason,
+			DueAt:             head.DueAt,
+			CreatedAt:         now,
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if err := txs.copyAttachmentsFrom(ctx, head.ID, row.ID, principal.UserID, now); err != nil {
+			return err
+		}
+		if _, err := txs.store.GetPosterRepo().InsertAttachment(ctx, repo.InsertAttachmentParams{
+			ID:         req.AttachmentID,
+			PosterID:   row.ID,
+			Name:       name,
+			Kind:       kind,
+			StorageKey: req.StorageKey,
+			SizeBytes:  sizePtr,
+			Dimensions: req.Dimensions,
+			UploadedBy: principal.UserID,
+			CreatedAt:  now,
+		}); err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if err := txs.appendTimeline(ctx, row.ID, models.TimelineVersionUploaded, "Attachment uploaded", ptr(name), principal.UserID, now); err != nil {
+			return err
+		}
+		out, err = txs.enrichDetail(ctx, row)
+		return err
+	})
+	if err == nil {
+		s.log.Info(ctx, "poster.attachment.confirm",
+			logger.String("operation", "ConfirmAttachment"),
+			logger.String("lineage_id", lineageID.String()),
+			logger.String("attachment_id", req.AttachmentID.String()),
+			logger.String("org_id", head.OrgID.String()),
+		)
 	}
-
-	if err := s.appendTimeline(ctx, row.ID, models.TimelineVersionUploaded, "Attachment uploaded", ptr(name), principal.UserID, now); err != nil {
-		return out, err
-	}
-	return s.enrichDetail(ctx, row)
+	return out, err
 }
 
 func (s *impl) GetAttachmentDownload(

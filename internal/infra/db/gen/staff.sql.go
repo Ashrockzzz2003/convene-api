@@ -264,6 +264,7 @@ SET
   state = 'active',
   updated_at = $2
 WHERE id = $1
+  AND state = 'removed'
 `
 
 type ReactivateOrgMemberParams struct {
@@ -282,6 +283,7 @@ SET
   state = 'removed',
   updated_at = $2
 WHERE id = $1
+  AND state = 'active'
 `
 
 type SoftDeleteOrgMemberParams struct {

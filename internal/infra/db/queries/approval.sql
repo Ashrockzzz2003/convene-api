@@ -40,6 +40,7 @@ SET
   status = $2,
   updated_at = $3
 WHERE id = $1
+  AND status = sqlc.arg(from_status)
 RETURNING
   id,
   subject_type,
@@ -140,6 +141,7 @@ SET
   decided_at = $5,
   skipped = $6
 WHERE id = $1
+  AND status = 'PENDING'
 RETURNING
   id,
   case_id,

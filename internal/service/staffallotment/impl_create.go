@@ -43,25 +43,29 @@ func (s *impl) Create(
 		status = *req.Status
 	}
 
-	row, err := s.store.GetStaffAllotmentRepo().Insert(ctx, repo.InsertParams{
-		ID:          idutils.NewUUID(),
-		OrgID:       orgID,
-		OrgMemberID: member.ID,
-		TargetType:  req.TargetType,
-		TargetID:    req.TargetID,
-		VenueID:     venueID,
-		Title:       req.Title,
-		Description: req.Description,
-		Status:      status,
-		StartAt:     req.StartAt,
-		EndAt:       req.EndAt,
-		CreatedAt:   time.Now().UTC(),
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetStaffAllotmentRepo().Insert(ctx, repo.InsertParams{
+			ID:          idutils.NewUUID(),
+			OrgID:       orgID,
+			OrgMemberID: member.ID,
+			TargetType:  req.TargetType,
+			TargetID:    req.TargetID,
+			VenueID:     venueID,
+			Title:       req.Title,
+			Description: req.Description,
+			Status:      status,
+			StartAt:     req.StartAt,
+			EndAt:       req.EndAt,
+			CreatedAt:   time.Now().UTC(),
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		out = mapDTO(row)
+		return nil
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return mapDTO(row), nil
+	return out, err
 }
 
 func (s *impl) resolveVenueID(

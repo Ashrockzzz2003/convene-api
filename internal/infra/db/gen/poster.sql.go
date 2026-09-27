@@ -967,6 +967,7 @@ SET
   rejection_reason = $3,
   updated_at = $4
 WHERE id = $1
+  AND status = $5
 RETURNING
   id,
   lineage_id,
@@ -993,6 +994,7 @@ type UpdatePosterHeadStatusParams struct {
 	Status          string           `db:"status" json:"status"`
 	RejectionReason pgtype.Text      `db:"rejection_reason" json:"rejection_reason"`
 	UpdatedAt       pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	FromStatus      string           `db:"from_status" json:"from_status"`
 }
 
 func (q *Queries) UpdatePosterHeadStatus(ctx context.Context, db DBTX, arg *UpdatePosterHeadStatusParams) (*Poster, error) {
@@ -1001,6 +1003,7 @@ func (q *Queries) UpdatePosterHeadStatus(ctx context.Context, db DBTX, arg *Upda
 		arg.Status,
 		arg.RejectionReason,
 		arg.UpdatedAt,
+		arg.FromStatus,
 	)
 	var i Poster
 	err := row.Scan(

@@ -5,10 +5,11 @@ import (
 	"fmt"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/approval"
-	approvalrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/approval"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
+	approvalrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/approval"
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/procurement"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	"github.com/google/uuid"
 )
 
@@ -31,31 +32,47 @@ func (s *impl) Submit(
 			SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot submit from %s", row.Status)))
 	}
 
-	vert := row.VerticalOrgID
-	_, _, err = s.approvalEngine().OpenCase(ctx, approval.OpenCaseInput{
-		PolicyKey:       approval.PolicyProcurementDefault,
-		SubjectType:     approvalrepo.SubjectProcurement,
-		SubjectID:       row.ID,
-		ProposerUserID:  row.RequestedByUserID,
-		Fields:          approval.SubjectFields{OrgID: row.OrgID, VerticalOrgID: &vert},
-		StageAssignees:  toStageChoices(req.StageAssignees),
-		OptionalUserIDs: req.OptionalReviewerIDs,
-	})
-	if err != nil {
-		return out, err
-	}
-
 	now := nowUTC()
-	updated, err := s.store.GetProcurementRepo().UpdateProcurementStatus(ctx, row.ID, models.StatusInReview, nil, now)
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
+	err = s.inTx(ctx, func(txs *impl) error {
+		vert := row.VerticalOrgID
+		_, _, err := txs.approvalEngine().OpenCase(ctx, approval.OpenCaseInput{
+			PolicyKey:       approval.PolicyProcurementDefault,
+			SubjectType:     approvalrepo.SubjectProcurement,
+			SubjectID:       row.ID,
+			ProposerUserID:  row.RequestedByUserID,
+			Fields:          approval.SubjectFields{OrgID: row.OrgID, VerticalOrgID: &vert},
+			StageAssignees:  toStageChoices(req.StageAssignees),
+			OptionalUserIDs: req.OptionalReviewerIDs,
+		})
+		if err != nil {
+			return err
+		}
+
+		updated, err := txs.store.GetProcurementRepo().UpdateProcurementStatus(ctx, row.ID, models.StatusInReview, row.Status, nil, now)
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if updated == nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+				SetCustAppError(custerr.SetMessage("status changed concurrently"))
+		}
+		detail := fmt.Sprintf("%s → %s", row.Status, models.StatusInReview)
+		if err := txs.appendTimeline(ctx, row.ID, models.TimelineStatusChanged, "Status changed", &detail, principal.UserID, now); err != nil {
+			return err
+		}
+		out, err = txs.enrichProcurement(ctx, updated)
+		return err
+	})
+	if err == nil {
+		s.log.Info(ctx, "procurement.submit",
+			logger.String("operation", "Submit"),
+			logger.String("procurement_id", id.String()),
+			logger.String("org_id", row.OrgID.String()),
+			logger.String("vertical_org_id", row.VerticalOrgID.String()),
+		)
 	}
-	detail := fmt.Sprintf("%s → %s", row.Status, models.StatusInReview)
-	if err := s.appendTimeline(ctx, row.ID, models.TimelineStatusChanged, "Status changed", &detail, principal.UserID, now); err != nil {
-		return out, err
-	}
-	return s.enrichProcurement(ctx, updated)
+	return out, err
 }
 
 func (s *impl) Approve(
@@ -96,17 +113,27 @@ func (s *impl) Cancel(
 			SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot cancel from %s", row.Status)))
 	}
 	now := nowUTC()
-	updated, err := s.store.GetProcurementRepo().UpdateProcurementStatus(ctx, row.ID, models.StatusCancelled, nil, now)
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	_ = s.approvalEngine().CancelCase(ctx, approvalrepo.SubjectProcurement, row.ID)
-	detail := fmt.Sprintf("%s → %s", row.Status, models.StatusCancelled)
-	if err := s.appendTimeline(ctx, row.ID, models.TimelineStatusChanged, "Status changed", &detail, principal.UserID, now); err != nil {
-		return out, err
-	}
-	return s.enrichProcurement(ctx, updated)
+	err = s.inTx(ctx, func(txs *impl) error {
+		updated, err := txs.store.GetProcurementRepo().UpdateProcurementStatus(ctx, row.ID, models.StatusCancelled, row.Status, nil, now)
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if updated == nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+				SetCustAppError(custerr.SetMessage("status changed concurrently"))
+		}
+		if err := txs.approvalEngine().CancelCase(ctx, approvalrepo.SubjectProcurement, row.ID); err != nil {
+			return err
+		}
+		detail := fmt.Sprintf("%s → %s", row.Status, models.StatusCancelled)
+		if err := txs.appendTimeline(ctx, row.ID, models.TimelineStatusChanged, "Status changed", &detail, principal.UserID, now); err != nil {
+			return err
+		}
+		out, err = txs.enrichProcurement(ctx, updated)
+		return err
+	})
+	return out, err
 }
 
 func (s *impl) recordProcurementReview(
@@ -125,42 +152,62 @@ func (s *impl) recordProcurementReview(
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot review from %s", row.Status)))
 	}
-	openOK := false
-	if cur, err := s.approvalEngine().CurrentMandatory(ctx, approvalrepo.SubjectProcurement, id); err == nil && cur != nil && cur.OrgID != nil {
-		openOK = s.canAuthorize(principal, "procurement.approve", cur.OrgID)
-	}
-	result, err := s.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectProcurement, id, approval.DecisionInput{
-		ActorUserID:      principal.UserID,
-		Approve:          approve,
-		Reason:           reason,
-		OpenSlotEligible: openOK,
-		PlatformOverride: principal.IsPlatformAdministrator,
-	})
-	if err != nil {
-		return out, err
-	}
-	now := nowUTC()
-	detail := "review recorded"
-	if err := s.appendTimeline(ctx, row.ID, models.TimelineReviewRecorded, "Review recorded", &detail, principal.UserID, now); err != nil {
-		return out, err
-	}
-	if result.GatesStatusFlip {
-		to := models.StatusApproved
-		var headReason *string
-		if result.Rejected {
-			to = models.StatusRejected
-			headReason = reason
+	err = s.inTx(ctx, func(txs *impl) error {
+		openOK := false
+		if cur, err := txs.approvalEngine().CurrentMandatory(ctx, approvalrepo.SubjectProcurement, id); err == nil && cur != nil && cur.OrgID != nil {
+			openOK = txs.canAuthorize(principal, "procurement.approve", cur.OrgID)
 		}
-		updated, err := s.store.GetProcurementRepo().UpdateProcurementStatus(ctx, row.ID, to, headReason, now)
+		result, err := txs.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectProcurement, id, approval.DecisionInput{
+			ActorUserID:      principal.UserID,
+			Approve:          approve,
+			Reason:           reason,
+			OpenSlotEligible: openOK,
+			PlatformOverride: principal.IsPlatformAdministrator,
+		})
 		if err != nil {
-			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-				SetCustAppError(custerr.SetErr(err))
+			return err
 		}
-		statusDetail := fmt.Sprintf("%s → %s", row.Status, to)
-		if err := s.appendTimeline(ctx, row.ID, models.TimelineStatusChanged, "Status changed", &statusDetail, principal.UserID, now); err != nil {
-			return out, err
+		now := nowUTC()
+		detail := "review recorded"
+		if err := txs.appendTimeline(ctx, row.ID, models.TimelineReviewRecorded, "Review recorded", &detail, principal.UserID, now); err != nil {
+			return err
 		}
-		return s.enrichProcurement(ctx, updated)
+		if result.GatesStatusFlip {
+			to := models.StatusApproved
+			var headReason *string
+			if result.Rejected {
+				to = models.StatusRejected
+				headReason = reason
+			}
+			updated, err := txs.store.GetProcurementRepo().UpdateProcurementStatus(ctx, row.ID, to, row.Status, headReason, now)
+			if err != nil {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+					SetCustAppError(custerr.SetErr(err))
+			}
+			if updated == nil {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+					SetCustAppError(custerr.SetMessage("status changed concurrently"))
+			}
+			statusDetail := fmt.Sprintf("%s → %s", row.Status, to)
+			if err := txs.appendTimeline(ctx, row.ID, models.TimelineStatusChanged, "Status changed", &statusDetail, principal.UserID, now); err != nil {
+				return err
+			}
+			out, err = txs.enrichProcurement(ctx, updated)
+			return err
+		}
+		out, err = txs.enrichProcurement(ctx, row)
+		return err
+	})
+	if err == nil {
+		op := "Reject"
+		if approve {
+			op = "Approve"
+		}
+		s.log.Info(ctx, "procurement.review",
+			logger.String("operation", op),
+			logger.String("procurement_id", id.String()),
+			logger.String("org_id", row.OrgID.String()),
+		)
 	}
-	return s.enrichProcurement(ctx, row)
+	return out, err
 }

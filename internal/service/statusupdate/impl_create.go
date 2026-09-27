@@ -84,23 +84,27 @@ func (s *impl) Create(
 	}
 
 	now := time.Now().UTC()
-	row, err := s.store.GetStatusUpdateRepo().Insert(ctx, repo.InsertParams{
-		ID:           idutils.NewUUID(),
-		OrgID:        orgID,
-		TargetType:   req.TargetType,
-		TargetID:     req.TargetID,
-		Title:        req.Title,
-		Message:      req.Message,
-		Category:     normalizeOptional(req.Category, models.CategoryInfo),
-		Severity:     normalizeOptional(req.Severity, models.SeverityLow),
-		Source:       models.SourceManual,
-		AuthorUserID: principal.UserID,
-		Meta:         req.Meta,
-		CreatedAt:    now,
+	err := s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetStatusUpdateRepo().Insert(ctx, repo.InsertParams{
+			ID:           idutils.NewUUID(),
+			OrgID:        orgID,
+			TargetType:   req.TargetType,
+			TargetID:     req.TargetID,
+			Title:        req.Title,
+			Message:      req.Message,
+			Category:     normalizeOptional(req.Category, models.CategoryInfo),
+			Severity:     normalizeOptional(req.Severity, models.SeverityLow),
+			Source:       models.SourceManual,
+			AuthorUserID: principal.UserID,
+			Meta:         req.Meta,
+			CreatedAt:    now,
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		out = mapDTO(row)
+		return nil
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return mapDTO(row), nil
+	return out, err
 }

@@ -53,6 +53,16 @@ type AccommodationRoom struct {
 	UpdatedAt pgtype.Timestamp `db:"updated_at" json:"updated_at"`
 }
 
+type AppRelease struct {
+	Platform                string           `db:"platform" json:"platform"`
+	LatestVersionCode       int32            `db:"latest_version_code" json:"latest_version_code"`
+	LatestVersionName       string           `db:"latest_version_name" json:"latest_version_name"`
+	MinSupportedVersionCode int32            `db:"min_supported_version_code" json:"min_supported_version_code"`
+	DownloadUrl             string           `db:"download_url" json:"download_url"`
+	Message                 pgtype.Text      `db:"message" json:"message"`
+	UpdatedAt               pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
 type ApprovalAssignee struct {
 	ID        uuid.UUID        `db:"id" json:"id"`
 	CaseID    uuid.UUID        `db:"case_id" json:"case_id"`
@@ -321,23 +331,50 @@ type TransportNotification struct {
 }
 
 type TransportRequest struct {
-	ID                 uuid.UUID        `db:"id" json:"id"`
-	OrgID              uuid.UUID        `db:"org_id" json:"org_id"`
-	Status             string           `db:"status" json:"status"`
-	RequesterUserID    pgtype.UUID      `db:"requester_user_id" json:"requester_user_id"`
-	GuestName          string           `db:"guest_name" json:"guest_name"`
-	GuestEmail         string           `db:"guest_email" json:"guest_email"`
-	Notes              pgtype.Text      `db:"notes" json:"notes"`
-	PickupLocation     string           `db:"pickup_location" json:"pickup_location"`
-	PickupMapsUrl      pgtype.Text      `db:"pickup_maps_url" json:"pickup_maps_url"`
-	ExpectedAt         pgtype.Timestamp `db:"expected_at" json:"expected_at"`
-	FleetRegistration  pgtype.Text      `db:"fleet_registration" json:"fleet_registration"`
-	FleetDriverName    pgtype.Text      `db:"fleet_driver_name" json:"fleet_driver_name"`
-	FleetDriverContact pgtype.Text      `db:"fleet_driver_contact" json:"fleet_driver_contact"`
-	FleetCarModel      pgtype.Text      `db:"fleet_car_model" json:"fleet_car_model"`
-	CancellationReason pgtype.Text      `db:"cancellation_reason" json:"cancellation_reason"`
-	CreatedAt          pgtype.Timestamp `db:"created_at" json:"created_at"`
-	UpdatedAt          pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	ID                             uuid.UUID        `db:"id" json:"id"`
+	OrgID                          uuid.UUID        `db:"org_id" json:"org_id"`
+	RequesterUserID                pgtype.UUID      `db:"requester_user_id" json:"requester_user_id"`
+	GuestName                      string           `db:"guest_name" json:"guest_name"`
+	GuestEmail                     string           `db:"guest_email" json:"guest_email"`
+	Notes                          pgtype.Text      `db:"notes" json:"notes"`
+	PickupStatus                   pgtype.Text      `db:"pickup_status" json:"pickup_status"`
+	PickupLocation                 pgtype.Text      `db:"pickup_location" json:"pickup_location"`
+	PickupCampusLocation           pgtype.Text      `db:"pickup_campus_location" json:"pickup_campus_location"`
+	PickupMapsUrl                  pgtype.Text      `db:"pickup_maps_url" json:"pickup_maps_url"`
+	PickupExpectedAt               pgtype.Timestamp `db:"pickup_expected_at" json:"pickup_expected_at"`
+	PickupFleetRegistration        pgtype.Text      `db:"pickup_fleet_registration" json:"pickup_fleet_registration"`
+	PickupFleetDriverName          pgtype.Text      `db:"pickup_fleet_driver_name" json:"pickup_fleet_driver_name"`
+	PickupFleetDriverContact       pgtype.Text      `db:"pickup_fleet_driver_contact" json:"pickup_fleet_driver_contact"`
+	PickupFleetCarModel            pgtype.Text      `db:"pickup_fleet_car_model" json:"pickup_fleet_car_model"`
+	PickupCabType                  pgtype.Text      `db:"pickup_cab_type" json:"pickup_cab_type"`
+	PickupDistanceKm               pgtype.Numeric   `db:"pickup_distance_km" json:"pickup_distance_km"`
+	PickupCancellationReason       pgtype.Text      `db:"pickup_cancellation_reason" json:"pickup_cancellation_reason"`
+	PickupChangeIntent             pgtype.Text      `db:"pickup_change_intent" json:"pickup_change_intent"`
+	PickupChangeMessage            pgtype.Text      `db:"pickup_change_message" json:"pickup_change_message"`
+	PickupChangeProposedLocation   pgtype.Text      `db:"pickup_change_proposed_location" json:"pickup_change_proposed_location"`
+	PickupChangeProposedMapsUrl    pgtype.Text      `db:"pickup_change_proposed_maps_url" json:"pickup_change_proposed_maps_url"`
+	PickupChangeProposedExpectedAt pgtype.Timestamp `db:"pickup_change_proposed_expected_at" json:"pickup_change_proposed_expected_at"`
+	PickupChangeRequestedAt        pgtype.Timestamp `db:"pickup_change_requested_at" json:"pickup_change_requested_at"`
+	DropStatus                     pgtype.Text      `db:"drop_status" json:"drop_status"`
+	DropLocation                   pgtype.Text      `db:"drop_location" json:"drop_location"`
+	DropCampusLocation             pgtype.Text      `db:"drop_campus_location" json:"drop_campus_location"`
+	DropMapsUrl                    pgtype.Text      `db:"drop_maps_url" json:"drop_maps_url"`
+	DropExpectedAt                 pgtype.Timestamp `db:"drop_expected_at" json:"drop_expected_at"`
+	DropFleetRegistration          pgtype.Text      `db:"drop_fleet_registration" json:"drop_fleet_registration"`
+	DropFleetDriverName            pgtype.Text      `db:"drop_fleet_driver_name" json:"drop_fleet_driver_name"`
+	DropFleetDriverContact         pgtype.Text      `db:"drop_fleet_driver_contact" json:"drop_fleet_driver_contact"`
+	DropFleetCarModel              pgtype.Text      `db:"drop_fleet_car_model" json:"drop_fleet_car_model"`
+	DropCabType                    pgtype.Text      `db:"drop_cab_type" json:"drop_cab_type"`
+	DropDistanceKm                 pgtype.Numeric   `db:"drop_distance_km" json:"drop_distance_km"`
+	DropCancellationReason         pgtype.Text      `db:"drop_cancellation_reason" json:"drop_cancellation_reason"`
+	DropChangeIntent               pgtype.Text      `db:"drop_change_intent" json:"drop_change_intent"`
+	DropChangeMessage              pgtype.Text      `db:"drop_change_message" json:"drop_change_message"`
+	DropChangeProposedLocation     pgtype.Text      `db:"drop_change_proposed_location" json:"drop_change_proposed_location"`
+	DropChangeProposedMapsUrl      pgtype.Text      `db:"drop_change_proposed_maps_url" json:"drop_change_proposed_maps_url"`
+	DropChangeProposedExpectedAt   pgtype.Timestamp `db:"drop_change_proposed_expected_at" json:"drop_change_proposed_expected_at"`
+	DropChangeRequestedAt          pgtype.Timestamp `db:"drop_change_requested_at" json:"drop_change_requested_at"`
+	CreatedAt                      pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt                      pgtype.Timestamp `db:"updated_at" json:"updated_at"`
 }
 
 type User struct {

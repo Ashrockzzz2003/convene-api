@@ -5,8 +5,8 @@ import (
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
 	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/accommodation"
-	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/accommodation"
+	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/idutils"
 	"github.com/google/uuid"
 )
@@ -51,18 +51,22 @@ func (s *impl) CreatePool(
 	if err := s.authorize(principal, "accommodation.pool.write", &orgID); err != nil {
 		return out, err
 	}
-	row, err := s.store.GetAccommodationRepo().InsertPool(ctx, repo.InsertPoolParams{
-		ID:        idutils.NewUUID(),
-		OrgID:     orgID,
-		Name:      req.Name,
-		Location:  req.Location,
-		CreatedAt: nowUTC(),
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetAccommodationRepo().InsertPool(ctx, repo.InsertPoolParams{
+			ID:        idutils.NewUUID(),
+			OrgID:     orgID,
+			Name:      req.Name,
+			Location:  req.Location,
+			CreatedAt: nowUTC(),
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		out, err = txs.enrichPool(ctx, row)
+		return err
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return s.enrichPool(ctx, row)
+	return out, err
 }
 
 func (s *impl) GetPool(
@@ -103,17 +107,21 @@ func (s *impl) UpdatePool(
 	if req.Location != nil {
 		location = *req.Location
 	}
-	row, err := s.store.GetAccommodationRepo().UpdatePool(ctx, repo.UpdatePoolParams{
-		ID:        poolID,
-		Name:      name,
-		Location:  location,
-		UpdatedAt: nowUTC(),
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetAccommodationRepo().UpdatePool(ctx, repo.UpdatePoolParams{
+			ID:        poolID,
+			Name:      name,
+			Location:  location,
+			UpdatedAt: nowUTC(),
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		out, err = txs.enrichPool(ctx, row)
+		return err
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return s.enrichPool(ctx, row)
+	return out, err
 }
 
 func (s *impl) DeletePool(
@@ -137,9 +145,11 @@ func (s *impl) DeletePool(
 		return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage("pool still has rooms"))
 	}
-	if err := s.store.GetAccommodationRepo().DeletePool(ctx, poolID); err != nil {
-		return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return nil
+	return s.inTx(ctx, func(txs *impl) error {
+		if err := txs.store.GetAccommodationRepo().DeletePool(ctx, poolID); err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		return nil
+	})
 }

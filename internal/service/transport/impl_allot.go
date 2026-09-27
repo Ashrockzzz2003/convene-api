@@ -3,8 +3,6 @@ package transport
 import (
 	"context"
 
-	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
-	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/transport"
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/transport"
 	"github.com/google/uuid"
@@ -17,41 +15,47 @@ func (s *impl) Allot(
 	req *models.AllotTransportRequest,
 ) (models.TransportRequestDTO, error) {
 	var out models.TransportRequestDTO
-	existing, err := s.store.GetTransportRepo().GetRequestByID(ctx, id)
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
+	if err := req.Validate(); err != nil {
+		return out, invalidReq(err.Error())
 	}
-	if existing == nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
-	}
-	if err := s.authorize(principal, "transport.allot", &existing.OrgID); err != nil {
-		return out, err
-	}
-	switch existing.Status {
-	case models.StatusNew, models.StatusCancelled, models.StatusAllotted:
-		// allot / re-allot allowed
-	default:
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-			SetCustAppError(custerr.SetMessage("cannot allot fleet from status " + existing.Status))
-	}
+	legName := models.NormalizeLeg(req.Leg)
+	cabType := models.NormalizeCabType(req.CabType)
 
-	row, err := s.store.GetTransportRepo().UpdateRequest(ctx, repo.UpdateRequestParams{
-		ID:                 id,
-		Status:             models.StatusAllotted,
-		FleetRegistration:  ptr(req.RegistrationNumber),
-		FleetDriverName:    ptr(req.DriverName),
-		FleetDriverContact: ptr(req.DriverContact),
-		FleetCarModel:      ptr(req.CarModel),
-		CancellationReason: nil,
-		UpdatedAt:          nowUTC(),
+	err := s.inTx(ctx, func(txs *impl) error {
+		existing, err := txs.loadRequestForWrite(ctx, principal, id, "transport.allot")
+		if err != nil {
+			return err
+		}
+
+		pickup := cloneLeg(existing.Pickup)
+		drop := cloneLeg(existing.Drop)
+		leg := legRef(&pickup, &drop, legName)
+		if leg.Status == nil {
+			return invalidReq(legName + " leg is not scheduled")
+		}
+		switch *leg.Status {
+		case models.LegStatusScheduled, models.LegStatusAllotted, models.LegStatusCancelled:
+			// allot / re-allot
+		default:
+			return invalidReq("cannot allot fleet from status " + *leg.Status)
+		}
+
+		nextStatus := models.LegStatusAllotted
+		leg.Status = &nextStatus
+		leg.CabType = &cabType
+		leg.FleetRegistration = ptr(req.RegistrationNumber)
+		leg.FleetDriverName = ptr(req.DriverName)
+		leg.FleetDriverContact = ptr(req.DriverContact)
+		leg.FleetCarModel = ptr(req.CarModel)
+		leg.CancellationReason = nil
+		clearChangeRequest(leg)
+
+		row, err := txs.saveLegs(ctx, existing, pickup, drop)
+		if err != nil {
+			return err
+		}
+		out, err = txs.enrich(ctx, row)
+		return err
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	if row == nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
-	}
-	return s.enrich(ctx, row)
+	return out, err
 }

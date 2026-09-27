@@ -58,7 +58,8 @@ SET
   suspension_reason = $3,
   suspended_by = $4,
   updated_at = $2
-WHERE id = $1;
+WHERE id = $1
+  AND state = 'active';
 
 -- name: RestoreUserAccount :exec
 UPDATE "user"
@@ -68,4 +69,5 @@ SET
   suspension_reason = NULL,
   suspended_by = NULL,
   updated_at = $2
-WHERE id = $1;
+WHERE id = $1
+  AND state = 'suspended';

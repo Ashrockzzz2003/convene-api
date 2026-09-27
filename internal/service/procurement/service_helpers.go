@@ -45,6 +45,18 @@ func (s *impl) anyMembership(principal authmodels.AuthenticatedPrincipal) bool {
 	return principal.IsPlatformAdministrator || principal.IsGeneralAdmin || len(principal.Memberships) > 0
 }
 
+func (s *impl) isOrgAdmin(principal authmodels.AuthenticatedPrincipal, orgID uuid.UUID) bool {
+	if principal.IsPlatformAdministrator || principal.IsGeneralAdmin {
+		return true
+	}
+	for _, m := range principal.Memberships {
+		if m.OrgID == orgID && m.Role == acl.RoleAdmin {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *impl) requireProcurement(ctx context.Context, id uuid.UUID) (*repo.Procurement, error) {
 	row, err := s.store.GetProcurementRepo().GetProcurementByID(ctx, id)
 	if err != nil {
@@ -57,16 +69,16 @@ func (s *impl) requireProcurement(ctx context.Context, id uuid.UUID) (*repo.Proc
 	return row, nil
 }
 
+// authorizeRead: proposers see their own; finance/vertical admins see org scope;
+// members do not see others' proposals.
 func (s *impl) authorizeRead(principal authmodels.AuthenticatedPrincipal, row *repo.Procurement) error {
+	if principal.IsPlatformAdministrator || principal.IsGeneralAdmin {
+		return nil
+	}
 	if row.RequestedByUserID == principal.UserID {
 		return nil
 	}
-	if s.canAuthorize(principal, "procurement.read", &row.OrgID) ||
-		s.canAuthorize(principal, "procurement.read", &row.VerticalOrgID) ||
-		principal.IsPlatformAdministrator || principal.IsGeneralAdmin {
-		return nil
-	}
-	if s.anyMembership(principal) {
+	if s.isOrgAdmin(principal, row.OrgID) || s.isOrgAdmin(principal, row.VerticalOrgID) {
 		return nil
 	}
 	return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)

@@ -121,6 +121,32 @@ func (c *Client) PresignGet(ctx context.Context, objectKey string) (PresignedGet
 	}, nil
 }
 
+// ObjectHead is metadata returned by HeadObject.
+type ObjectHead struct {
+	ContentType   string
+	ContentLength int64
+	Exists        bool
+}
+
+// HeadObject checks whether an object exists and returns size/content-type.
+func (c *Client) HeadObject(ctx context.Context, objectKey string) (ObjectHead, error) {
+	out, err := c.s3.HeadObject(ctx, &s3.HeadObjectInput{
+		Bucket: aws.String(c.Bucket),
+		Key:    aws.String(objectKey),
+	})
+	if err != nil {
+		return ObjectHead{}, fmt.Errorf("head RustFS object %q: %w", objectKey, err)
+	}
+	head := ObjectHead{Exists: true}
+	if out.ContentType != nil {
+		head.ContentType = *out.ContentType
+	}
+	if out.ContentLength != nil {
+		head.ContentLength = *out.ContentLength
+	}
+	return head, nil
+}
+
 // UploadWithPresignedPut uploads body using a freshly-created pre-signed URL.
 func (c *Client) UploadWithPresignedPut(ctx context.Context, objectKey, contentType string, body io.Reader) (PresignedPut, error) {
 	request, err := c.PresignPut(ctx, objectKey, contentType)

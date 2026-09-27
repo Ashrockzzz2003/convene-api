@@ -100,6 +100,7 @@ SET
   rejection_reason = $3,
   updated_at = $4
 WHERE id = $1
+  AND status = sqlc.arg(from_status)
 RETURNING
   id,
   org_id,
@@ -285,6 +286,7 @@ SET
   rejection_reason = $3,
   updated_at = $4
 WHERE id = $1
+  AND status = sqlc.arg(from_status)
 RETURNING
   id,
   procurement_id,

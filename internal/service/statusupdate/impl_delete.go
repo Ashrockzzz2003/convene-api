@@ -27,9 +27,11 @@ func (s *impl) Delete(
 	if err := rejectIfAIGenerated(existing.Source); err != nil {
 		return err
 	}
-	if err := s.store.GetStatusUpdateRepo().Delete(ctx, id); err != nil {
-		return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return nil
+	return s.inTx(ctx, func(txs *impl) error {
+		if err := txs.store.GetStatusUpdateRepo().Delete(ctx, id); err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		return nil
+	})
 }

@@ -39,18 +39,22 @@ func (s *impl) CreateVenue(
 	if req.IsHidden != nil {
 		hidden = *req.IsHidden
 	}
-	row, err := s.store.GetVenueRepo().InsertVenue(ctx, venuerepo.CreateVenueParams{
-		ID:          idutils.NewUUID(),
-		OrgID:       orgID,
-		Name:        req.Name,
-		Description: req.Description,
-		Meta:        req.Meta,
-		IsHidden:    hidden,
-		CreatedAt:   now,
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetVenueRepo().InsertVenue(ctx, venuerepo.CreateVenueParams{
+			ID:          idutils.NewUUID(),
+			OrgID:       orgID,
+			Name:        req.Name,
+			Description: req.Description,
+			Meta:        req.Meta,
+			IsHidden:    hidden,
+			CreatedAt:   now,
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		out = mapDTO(row)
+		return nil
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return mapDTO(row), nil
+	return out, err
 }

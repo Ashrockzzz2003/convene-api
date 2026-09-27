@@ -2,6 +2,7 @@ package procurementmodels
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	v "github.com/go-ozzo/ozzo-validation/v4"
@@ -170,6 +171,54 @@ type CreateBillMeta struct {
 	FileName    string `json:"file_name"`
 	FileType    string `json:"file_type"`
 	AmountCents *int64 `json:"amount_cents,omitempty"`
+}
+
+// PresignBillRequest starts a direct client→object-store upload.
+type PresignBillRequest struct {
+	FileName    string `json:"file_name"`
+	FileType    string `json:"file_type"`
+	AmountCents *int64 `json:"amount_cents,omitempty"`
+}
+
+func (r *PresignBillRequest) Validate() error {
+	if strings.TrimSpace(r.FileName) == "" {
+		return fmt.Errorf("file_name is required")
+	}
+	if strings.TrimSpace(r.FileType) == "" {
+		return fmt.Errorf("file_type is required")
+	}
+	return nil
+}
+
+// PresignBillResponse tells the client how to PUT the file.
+type PresignBillResponse struct {
+	BillID     uuid.UUID           `json:"bill_id"`
+	StorageKey string              `json:"storage_key"`
+	URL        string              `json:"url"`
+	Method     string              `json:"method"`
+	Headers    map[string][]string `json:"headers"`
+	ExpiresAt  time.Time           `json:"expires_at"`
+}
+
+// ConfirmBillRequest finalizes a bill after the client PUT succeeded.
+type ConfirmBillRequest struct {
+	BillID      uuid.UUID `json:"bill_id"`
+	FileName    string    `json:"file_name"`
+	FileType    string    `json:"file_type"`
+	AmountCents *int64    `json:"amount_cents,omitempty"`
+}
+
+func (r *ConfirmBillRequest) Validate() error {
+	if r.BillID == uuid.Nil {
+		return fmt.Errorf("bill_id is required")
+	}
+	if strings.TrimSpace(r.FileName) == "" {
+		return fmt.Errorf("file_name is required")
+	}
+	if strings.TrimSpace(r.FileType) == "" {
+		return fmt.Errorf("file_type is required")
+	}
+	return nil
 }
 
 func ParseProcurementID(raw string) (uuid.UUID, error) {

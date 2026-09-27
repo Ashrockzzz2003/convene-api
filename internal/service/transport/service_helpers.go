@@ -2,6 +2,7 @@ package transport
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -56,12 +57,70 @@ func (s *impl) transportOrgID(ctx context.Context) (uuid.UUID, error) {
 	return org.ID, nil
 }
 
+func invalidReq(msg string) error {
+	return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+		SetCustAppError(custerr.SetMessage(msg))
+}
+
+func internalErr(err error) error {
+	return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+		SetCustAppError(custerr.SetErr(err))
+}
+
+// loadRequestForWrite loads a request and checks permission. Returns nil,err when not found / forbidden.
+func (s *impl) loadRequestForWrite(
+	ctx context.Context,
+	principal authmodels.AuthenticatedPrincipal,
+	id uuid.UUID,
+	permission string,
+) (*repo.TransportRequest, error) {
+	existing, err := s.store.GetTransportRepo().GetRequestByID(ctx, id)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	if existing == nil {
+		return nil, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+	}
+	if err := s.authorize(principal, permission, &existing.OrgID); err != nil {
+		return nil, err
+	}
+	return existing, nil
+}
+
+func (s *impl) saveLegs(
+	ctx context.Context,
+	existing *repo.TransportRequest,
+	pickup, drop repo.LegFields,
+) (*repo.TransportRequest, error) {
+	row, err := s.store.GetTransportRepo().UpdateRequest(ctx, repo.UpdateRequestParams{
+		ID:               existing.ID,
+		Pickup:           pickup,
+		Drop:             drop,
+		FromPickupStatus: existing.Pickup.Status,
+		FromDropStatus:   existing.Drop.Status,
+		UpdatedAt:        nowUTC(),
+	})
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	if row == nil {
+		return nil, invalidReq("request changed concurrently")
+	}
+	return row, nil
+}
+
+func legRef(pickup, drop *repo.LegFields, legName string) *repo.LegFields {
+	if models.NormalizeLeg(legName) == models.LegDrop {
+		return drop
+	}
+	return pickup
+}
+
 func (s *impl) enrich(ctx context.Context, row *repo.TransportRequest) (models.TransportRequestDTO, error) {
 	dto := mapDTO(row)
 	allots, err := s.store.GetStaffAllotmentRepo().ListByTarget(ctx, targetTypeTransportRequest, row.ID)
 	if err != nil {
-		return dto, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
+		return dto, internalErr(err)
 	}
 	if len(allots) > 0 {
 		summaries := make([]models.AllotmentSummaryDTO, 0, len(allots))
@@ -78,8 +137,7 @@ func (s *impl) enrich(ctx context.Context, row *repo.TransportRequest) (models.T
 	}
 	updates, err := s.store.GetStatusUpdateRepo().ListByTarget(ctx, targetTypeTransportRequest, row.ID)
 	if err != nil {
-		return dto, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
+		return dto, internalErr(err)
 	}
 	if len(updates) > 0 {
 		u := updates[0]
@@ -94,31 +152,237 @@ func (s *impl) enrich(ctx context.Context, row *repo.TransportRequest) (models.T
 }
 
 func mapDTO(row *repo.TransportRequest) models.TransportRequestDTO {
+	return models.TransportRequestDTO{
+		ID:              row.ID,
+		OrgID:           row.OrgID,
+		DerivedStatus:   models.DeriveStatus(row.Pickup.Status, row.Drop.Status),
+		RequesterUserID: row.RequesterUserID,
+		GuestName:       row.GuestName,
+		GuestEmail:      row.GuestEmail,
+		Notes:           row.Notes,
+		Pickup:          mapLegDTO(row.Pickup),
+		Drop:            mapLegDTO(row.Drop),
+		CreatedAt:       row.CreatedAt,
+		UpdatedAt:       row.UpdatedAt,
+	}
+}
+
+func mapLegDTO(leg repo.LegFields) *models.LegDTO {
+	if leg.Status == nil {
+		return nil
+	}
 	var fleet *models.FleetDTO
-	if row.FleetRegistration != nil || row.FleetDriverName != nil || row.FleetDriverContact != nil || row.FleetCarModel != nil {
+	if leg.FleetRegistration != nil || leg.FleetDriverName != nil || leg.FleetDriverContact != nil || leg.FleetCarModel != nil {
 		fleet = &models.FleetDTO{
-			RegistrationNumber: deref(row.FleetRegistration),
-			DriverName:         deref(row.FleetDriverName),
-			DriverContact:      deref(row.FleetDriverContact),
-			CarModel:           deref(row.FleetCarModel),
+			RegistrationNumber: deref(leg.FleetRegistration),
+			DriverName:         deref(leg.FleetDriverName),
+			DriverContact:      deref(leg.FleetDriverContact),
+			CarModel:           deref(leg.FleetCarModel),
 		}
 	}
-	return models.TransportRequestDTO{
-		ID:                 row.ID,
-		OrgID:              row.OrgID,
-		Status:             row.Status,
-		RequesterUserID:    row.RequesterUserID,
-		GuestName:          row.GuestName,
-		GuestEmail:         row.GuestEmail,
-		Notes:              row.Notes,
-		PickupLocation:     row.PickupLocation,
-		PickupMapsURL:      row.PickupMapsURL,
-		ExpectedAt:         row.ExpectedAt,
-		Fleet:              fleet,
-		CancellationReason: row.CancellationReason,
-		CreatedAt:          row.CreatedAt,
-		UpdatedAt:          row.UpdatedAt,
+	expected := time.Time{}
+	if leg.ExpectedAt != nil {
+		expected = *leg.ExpectedAt
 	}
+	return &models.LegDTO{
+		Status:             *leg.Status,
+		Location:           deref(leg.Location),
+		CampusLocation:     campusOrCollege(leg.CampusLocation),
+		MapsURL:            leg.MapsURL,
+		ExpectedAt:         expected,
+		CabType:            leg.CabType,
+		Fleet:              fleet,
+		DistanceKm:         leg.DistanceKm,
+		CancellationReason: leg.CancellationReason,
+		ChangeRequest:      mapChangeRequestDTO(leg),
+	}
+}
+
+func mapChangeRequestDTO(leg repo.LegFields) *models.ChangeRequestDTO {
+	if leg.ChangeIntent == nil || strings.TrimSpace(*leg.ChangeIntent) == "" {
+		return nil
+	}
+	out := &models.ChangeRequestDTO{
+		Intent:  *leg.ChangeIntent,
+		Message: deref(leg.ChangeMessage),
+	}
+	if leg.ChangeRequestedAt != nil {
+		out.RequestedAt = *leg.ChangeRequestedAt
+	}
+	if leg.ChangeProposedLocation != nil || leg.ChangeProposedExpectedAt != nil {
+		sched := &models.ScheduleLegBody{
+			Location: deref(leg.ChangeProposedLocation),
+			MapsURL:  leg.ChangeProposedMapsURL,
+		}
+		if leg.ChangeProposedExpectedAt != nil {
+			sched.ExpectedAt = *leg.ChangeProposedExpectedAt
+		}
+		out.ProposedSchedule = sched
+	}
+	return out
+}
+
+func campusOrCollege(s *string) string {
+	if s == nil || strings.TrimSpace(*s) == "" {
+		return models.LocationCollege
+	}
+	return *s
+}
+
+func scheduleToLeg(s *models.ScheduleLegBody, guest bool) repo.LegFields {
+	if s == nil {
+		return repo.LegFields{}
+	}
+	status := models.LegStatusScheduled
+	loc := models.NormalizeLocation(s.Location)
+	exp := s.ExpectedAt.UTC()
+	campus := models.LocationCollege
+	if !guest {
+		campus = resolveCampusLocation(s.CampusLocation)
+	}
+	return repo.LegFields{
+		Status:         &status,
+		Location:       &loc,
+		CampusLocation: &campus,
+		MapsURL:        s.MapsURL,
+		ExpectedAt:     &exp,
+	}
+}
+
+func resolveCampusLocation(raw *string) string {
+	if raw == nil || strings.TrimSpace(*raw) == "" {
+		return models.LocationCollege
+	}
+	return models.NormalizeLocation(*raw)
+}
+
+func cloneLeg(leg repo.LegFields) repo.LegFields {
+	return repo.LegFields{
+		Status:                       cloneStr(leg.Status),
+		Location:                     cloneStr(leg.Location),
+		CampusLocation:               cloneStr(leg.CampusLocation),
+		MapsURL:                      cloneStr(leg.MapsURL),
+		ExpectedAt:                   cloneTime(leg.ExpectedAt),
+		FleetRegistration:            cloneStr(leg.FleetRegistration),
+		FleetDriverName:              cloneStr(leg.FleetDriverName),
+		FleetDriverContact:           cloneStr(leg.FleetDriverContact),
+		FleetCarModel:                cloneStr(leg.FleetCarModel),
+		CabType:                      cloneStr(leg.CabType),
+		DistanceKm:                   cloneFloat(leg.DistanceKm),
+		CancellationReason:           cloneStr(leg.CancellationReason),
+		ChangeIntent:                 cloneStr(leg.ChangeIntent),
+		ChangeMessage:                cloneStr(leg.ChangeMessage),
+		ChangeProposedLocation:       cloneStr(leg.ChangeProposedLocation),
+		ChangeProposedMapsURL:        cloneStr(leg.ChangeProposedMapsURL),
+		ChangeProposedExpectedAt:     cloneTime(leg.ChangeProposedExpectedAt),
+		ChangeRequestedAt:            cloneTime(leg.ChangeRequestedAt),
+	}
+}
+
+func clearChangeRequest(leg *repo.LegFields) {
+	leg.ChangeIntent = nil
+	leg.ChangeMessage = nil
+	leg.ChangeProposedLocation = nil
+	leg.ChangeProposedMapsURL = nil
+	leg.ChangeProposedExpectedAt = nil
+	leg.ChangeRequestedAt = nil
+}
+
+func clearFleet(leg *repo.LegFields) {
+	leg.FleetRegistration = nil
+	leg.FleetDriverName = nil
+	leg.FleetDriverContact = nil
+	leg.FleetCarModel = nil
+	leg.CabType = nil
+}
+
+func applySchedule(leg *repo.LegFields, s *models.ScheduleLegBody, guest bool) error {
+	if leg.Status != nil && *leg.Status == models.LegStatusDone {
+		return invalidReq("cannot reschedule a DONE leg")
+	}
+	status := models.LegStatusScheduled
+	if leg.Status == nil || *leg.Status == models.LegStatusCancelled {
+		leg.Status = &status
+		leg.CancellationReason = nil
+	}
+	loc := models.NormalizeLocation(s.Location)
+	exp := s.ExpectedAt.UTC()
+	leg.Location = &loc
+	leg.MapsURL = s.MapsURL
+	leg.ExpectedAt = &exp
+	if guest {
+		college := models.LocationCollege
+		leg.CampusLocation = &college
+	} else {
+		campus := resolveCampusLocation(s.CampusLocation)
+		leg.CampusLocation = &campus
+	}
+	return nil
+}
+
+// applyLegStatus mutates leg for a PATCH status transition. Allotment must use Allot, not Patch.
+func applyLegStatus(leg *repo.LegFields, next string, req *models.PatchTransportRequest) error {
+	from := ""
+	if leg.Status != nil {
+		from = *leg.Status
+	}
+	if from == "" && next != models.LegStatusScheduled {
+		return invalidReq("schedule the leg before transitioning status")
+	}
+	if err := validateLegTransition(from, next); err != nil {
+		return err
+	}
+	switch next {
+	case models.LegStatusDone:
+		km := req.DistanceKm
+		if km == nil {
+			km = leg.DistanceKm
+		}
+		if km == nil || *km <= 0 {
+			return invalidReq("distance_km > 0 is required when marking DONE")
+		}
+		leg.DistanceKm = km
+	case models.LegStatusCancelled:
+		reason := req.CancellationReason
+		if reason == nil {
+			reason = leg.CancellationReason
+		}
+		if reason == nil || strings.TrimSpace(*reason) == "" {
+			return invalidReq("cancellation_reason is required when cancelling")
+		}
+		leg.CancellationReason = reason
+	case models.LegStatusScheduled:
+		clearFleet(leg)
+		if from == models.LegStatusCancelled {
+			leg.CancellationReason = nil
+		}
+	}
+	leg.Status = &next
+	return nil
+}
+
+func validateLegTransition(from, to string) error {
+	if from == to {
+		return nil
+	}
+	// ALLOTTED is only set via Allot endpoint (needs cab_type + fleet).
+	ok := false
+	switch from {
+	case "":
+		ok = to == models.LegStatusScheduled
+	case models.LegStatusScheduled:
+		ok = to == models.LegStatusCancelled
+	case models.LegStatusAllotted:
+		ok = to == models.LegStatusDone || to == models.LegStatusCancelled || to == models.LegStatusScheduled
+	case models.LegStatusCancelled:
+		ok = to == models.LegStatusScheduled
+	case models.LegStatusDone:
+		ok = false
+	}
+	if !ok {
+		return invalidReq(fmt.Sprintf("invalid status transition from %s to %s", from, to))
+	}
+	return nil
 }
 
 func deref(s *string) string {
@@ -128,8 +392,28 @@ func deref(s *string) string {
 	return *s
 }
 
-func normalizePickup(p string) string {
-	return strings.ToUpper(strings.TrimSpace(p))
+func cloneStr(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	v := *s
+	return &v
+}
+
+func cloneTime(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	v := *t
+	return &v
+}
+
+func cloneFloat(f *float64) *float64 {
+	if f == nil {
+		return nil
+	}
+	v := *f
+	return &v
 }
 
 func ptr(s string) *string { return &s }

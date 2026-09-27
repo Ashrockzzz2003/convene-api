@@ -58,28 +58,32 @@ func (s *impl) CreateComment(
 		return out, err
 	}
 	now := nowUTC()
-	row, err := s.store.GetPosterRepo().InsertComment(ctx, repo.InsertCommentParams{
-		ID:           idutils.NewUUID(),
-		PosterID:     head.ID,
-		AuthorUserID: principal.UserID,
-		Body:         req.Body,
-		CreatedAt:    now,
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetPosterRepo().InsertComment(ctx, repo.InsertCommentParams{
+			ID:           idutils.NewUUID(),
+			PosterID:     head.ID,
+			AuthorUserID: principal.UserID,
+			Body:         req.Body,
+			CreatedAt:    now,
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if err := txs.appendTimeline(ctx, head.ID, models.TimelineCommentAdded, "Comment added", nil, principal.UserID, now); err != nil {
+			return err
+		}
+		name, _ := txs.store.GetPosterRepo().GetUserName(ctx, principal.UserID)
+		out = models.CommentDTO{
+			ID:           row.ID,
+			AuthorUserID: row.AuthorUserID,
+			AuthorName:   name,
+			Body:         row.Body,
+			CreatedAt:    row.CreatedAt,
+		}
+		return nil
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	if err := s.appendTimeline(ctx, head.ID, models.TimelineCommentAdded, "Comment added", nil, principal.UserID, now); err != nil {
-		return out, err
-	}
-	name, _ := s.store.GetPosterRepo().GetUserName(ctx, principal.UserID)
-	return models.CommentDTO{
-		ID:           row.ID,
-		AuthorUserID: row.AuthorUserID,
-		AuthorName:   name,
-		Body:         row.Body,
-		CreatedAt:    row.CreatedAt,
-	}, nil
+	return out, err
 }
 
 func (s *impl) ListTimeline(

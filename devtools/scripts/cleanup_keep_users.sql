@@ -1,0 +1,46 @@
+-- Wipe hosted demo/operational data; keep logins and ACL.
+-- Preserves: "user", auth_identity, org, org_member*, org_head, permission,
+--            role, role_permission, legacy_user_*
+-- Clears: sessions/verification, all domain rows (transport, finance, posters, …)
+-- Does not touch atlas_schema_revisions.
+
+BEGIN;
+
+TRUNCATE TABLE
+  approval_assignee,
+  approval_case,
+  bill,
+  procurement_comment,
+  procurement_timeline,
+  procurement,
+  poster_attachment,
+  poster_comment,
+  poster_timeline,
+  poster,
+  staff_allotment,
+  status_update,
+  transport_notification,
+  transport_request,
+  accommodation_allotment,
+  accommodation_request,
+  accommodation_room,
+  accommodation_pool,
+  event_entry,
+  event_registration,
+  event_speaker,
+  event,
+  venue,
+  org_invite,
+  org_state_history,
+  org_member_state_history,
+  referral_step_completion,
+  referrals,
+  referral_code,
+  referral_flow_step,
+  referral_flow,
+  idempotency_record,
+  verification,
+  session
+RESTART IDENTITY CASCADE;
+
+COMMIT;

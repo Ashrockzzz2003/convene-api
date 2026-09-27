@@ -97,7 +97,7 @@ type Role struct {
 type DataRepo interface {
 	InsertCase(ctx context.Context, p InsertCaseParams) (*Case, error)
 	GetCaseBySubject(ctx context.Context, subjectType string, subjectID uuid.UUID) (*Case, error)
-	UpdateCaseStatus(ctx context.Context, caseID uuid.UUID, status string, now time.Time) (*Case, error)
+	UpdateCaseStatus(ctx context.Context, caseID uuid.UUID, status, fromStatus string, now time.Time) (*Case, error)
 
 	InsertAssignee(ctx context.Context, p InsertAssigneeParams) (*Assignee, error)
 	ListAssigneesByCaseID(ctx context.Context, caseID uuid.UUID) ([]Assignee, error)

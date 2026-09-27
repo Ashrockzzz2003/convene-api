@@ -24,11 +24,7 @@ func (s *impl) List(
 	if err := s.authorize(principal, "transport.read", &orgID); err != nil {
 		return resp, err
 	}
-	var status *string
-	if query.Status != "" {
-		status = &query.Status
-	}
-	rows, err := s.store.GetTransportRepo().ListRequestsByOrgID(ctx, orgID, status)
+	rows, err := s.store.GetTransportRepo().ListRequestsByOrgID(ctx, orgID)
 	if err != nil {
 		return resp, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
@@ -38,6 +34,9 @@ func (s *impl) List(
 		dto, err := s.enrich(ctx, &rows[i])
 		if err != nil {
 			return resp, err
+		}
+		if query.Status != "" && dto.DerivedStatus != query.Status {
+			continue
 		}
 		out = append(out, dto)
 	}

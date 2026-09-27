@@ -80,6 +80,12 @@ routes:
   - { method: DELETE, path: /statusupdate/:id, permission: status.write, scope: org }
 
   # Transport desk + self
+  # Rules match first-wins, so /transport/self must precede /transport/:id.
+  - { method: GET, path: /transport/self, access: self }
+  - { method: POST, path: /transport/self, access: self }
+  - { method: PATCH, path: /transport/self, access: self }
+  - { method: POST, path: /transport/self/change-request, access: self }
+  - { method: DELETE, path: /transport/self/change-request, access: self }
   - { method: GET, path: /transport, permission: transport.read, scope: org }
   - { method: GET, path: /transport/:id, permission: transport.read, scope: org }
   - { method: POST, path: /transport/new, permission: transport.request, scope: org }
@@ -87,8 +93,6 @@ routes:
   - { method: PATCH, path: /transport/:id, permission: transport.allot, scope: org }
   - { method: POST, path: /transport/:id/notify, permission: transport.notify, scope: org }
   - { method: GET, path: /transport/:id/notify, permission: notify.read, scope: org }
-  - { method: GET, path: /transport/self, access: self }
-  - { method: POST, path: /transport/self, access: self }
 
   # Accommodation
   - { method: GET, path: /accommodation/pool, permission: accommodation.pool.read, scope: org }
@@ -121,7 +125,8 @@ routes:
   - { method: POST, path: /procurement/:id/reject, permission: procurement.approve, scope: org }
   - { method: GET, path: /procurement/:id/timeline, permission: procurement.read, scope: org }
   - { method: GET, path: /procurement/:id/bills, permission: bill.read, scope: org }
-  - { method: POST, path: /procurement/:id/bills, permission: bill.write, scope: org }
+  - { method: POST, path: /procurement/:id/bills/presign, permission: bill.write, scope: org }
+  - { method: POST, path: /procurement/:id/bills/confirm, permission: bill.write, scope: org }
   - { method: GET, path: /procurement/bill/:billId, permission: bill.read, scope: org }
   - { method: POST, path: /procurement/bill/:billId/submit, permission: bill.write, scope: org }
   - { method: POST, path: /procurement/bill/:billId/approve, permission: procurement.approve, scope: org }
@@ -140,9 +145,14 @@ routes:
   - { method: GET, path: /poster/:id/comment, permission: poster.read, scope: org }
   - { method: POST, path: /poster/:id/comment, permission: poster.write, scope: org }
   - { method: GET, path: /poster/:id/timeline, permission: poster.read, scope: org }
-  - { method: POST, path: /poster/:id/attachment, permission: poster.write, scope: org }
+  - { method: POST, path: /poster/:id/attachment/presign, permission: poster.write, scope: org }
+  - { method: POST, path: /poster/:id/attachment/confirm, permission: poster.write, scope: org }
   - { method: GET, path: /poster/:id/attachment/:attachmentId, permission: poster.read, scope: org }
   - { method: POST, path: /poster/:id/reviewer, permission: poster.write, scope: org }
   - { method: DELETE, path: /poster/:id/reviewer/:userId, permission: poster.write, scope: org }
   - { method: GET, path: /poster/:id/version, permission: poster.read, scope: org }
   - { method: GET, path: /poster/:id/version/:version, permission: poster.read, scope: org }
+
+  # App release (mobile update channel)
+  - { method: GET, path: /apprelease/check, access: public }
+  - { method: PUT, path: /apprelease, access: authenticated }

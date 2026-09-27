@@ -669,6 +669,7 @@ SET
   rejection_reason = $3,
   updated_at = $4
 WHERE id = $1
+  AND status = $5
 RETURNING
   id,
   procurement_id,
@@ -691,6 +692,7 @@ type UpdateBillStatusParams struct {
 	Status          string           `db:"status" json:"status"`
 	RejectionReason pgtype.Text      `db:"rejection_reason" json:"rejection_reason"`
 	UpdatedAt       pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	FromStatus      string           `db:"from_status" json:"from_status"`
 }
 
 func (q *Queries) UpdateBillStatus(ctx context.Context, db DBTX, arg *UpdateBillStatusParams) (*Bill, error) {
@@ -699,6 +701,7 @@ func (q *Queries) UpdateBillStatus(ctx context.Context, db DBTX, arg *UpdateBill
 		arg.Status,
 		arg.RejectionReason,
 		arg.UpdatedAt,
+		arg.FromStatus,
 	)
 	var i Bill
 	err := row.Scan(
@@ -793,6 +796,7 @@ SET
   rejection_reason = $3,
   updated_at = $4
 WHERE id = $1
+  AND status = $5
 RETURNING
   id,
   org_id,
@@ -814,6 +818,7 @@ type UpdateProcurementStatusParams struct {
 	Status          string           `db:"status" json:"status"`
 	RejectionReason pgtype.Text      `db:"rejection_reason" json:"rejection_reason"`
 	UpdatedAt       pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	FromStatus      string           `db:"from_status" json:"from_status"`
 }
 
 func (q *Queries) UpdateProcurementStatus(ctx context.Context, db DBTX, arg *UpdateProcurementStatusParams) (*Procurement, error) {
@@ -822,6 +827,7 @@ func (q *Queries) UpdateProcurementStatus(ctx context.Context, db DBTX, arg *Upd
 		arg.Status,
 		arg.RejectionReason,
 		arg.UpdatedAt,
+		arg.FromStatus,
 	)
 	var i Procurement
 	err := row.Scan(

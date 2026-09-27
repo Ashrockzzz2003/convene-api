@@ -36,6 +36,10 @@ func (s *impl) CreateSelf(
 	req *models.CreateTransportRequestBody,
 ) (models.TransportRequestDTO, error) {
 	var out models.TransportRequestDTO
+	if err := req.ValidateGuest(); err != nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage(err.Error()))
+	}
 	orgID, err := s.transportOrgID(ctx)
 	if err != nil {
 		return out, err
@@ -58,22 +62,24 @@ func (s *impl) CreateSelf(
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage("guest_email is required"))
 	}
-	row, err := s.store.GetTransportRepo().InsertRequest(ctx, repo.InsertRequestParams{
-		ID:              idutils.NewUUID(),
-		OrgID:           orgID,
-		Status:          models.StatusNew,
-		RequesterUserID: &uid,
-		GuestName:       req.GuestName,
-		GuestEmail:      email,
-		Notes:           req.Notes,
-		PickupLocation:  normalizePickup(req.PickupLocation),
-		PickupMapsURL:   req.PickupMapsURL,
-		ExpectedAt:      req.ExpectedAt.UTC(),
-		CreatedAt:       nowUTC(),
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetTransportRepo().InsertRequest(ctx, repo.InsertRequestParams{
+			ID:              idutils.NewUUID(),
+			OrgID:           orgID,
+			RequesterUserID: &uid,
+			GuestName:       req.GuestName,
+			GuestEmail:      email,
+			Notes:           req.Notes,
+			Pickup:          scheduleToLeg(req.Pickup, true),
+			Drop:            scheduleToLeg(req.Drop, true),
+			CreatedAt:       nowUTC(),
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		out, err = txs.enrich(ctx, row)
+		return err
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return s.enrich(ctx, row)
+	return out, err
 }

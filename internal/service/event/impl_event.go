@@ -60,22 +60,26 @@ func (s *impl) Create(
 		return out, err
 	}
 	now := nowUTC()
-	row, err := s.store.GetEventRepo().InsertEvent(ctx, repo.InsertEventParams{
-		ID:          idutils.NewUUID(),
-		OrgID:       orgID,
-		VenueID:     req.VenueID,
-		Name:        strings.TrimSpace(req.Name),
-		Description: strings.TrimSpace(req.Description),
-		StartAt:     req.StartAt.UTC(),
-		EndAt:       req.EndAt.UTC(),
-		PosterURL:   req.PosterURL,
-		CreatedAt:   now,
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetEventRepo().InsertEvent(ctx, repo.InsertEventParams{
+			ID:          idutils.NewUUID(),
+			OrgID:       orgID,
+			VenueID:     req.VenueID,
+			Name:        strings.TrimSpace(req.Name),
+			Description: strings.TrimSpace(req.Description),
+			StartAt:     req.StartAt.UTC(),
+			EndAt:       req.EndAt.UTC(),
+			PosterURL:   req.PosterURL,
+			CreatedAt:   now,
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		out, err = txs.enrichEvent(ctx, row, venueName, true)
+		return err
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return s.enrichEvent(ctx, row, venueName, true)
+	return out, err
 }
 
 func (s *impl) Get(
@@ -153,24 +157,28 @@ func (s *impl) Update(
 		return out, err
 	}
 
-	row, err := s.store.GetEventRepo().UpdateEvent(ctx, repo.UpdateEventParams{
-		ID:          id,
-		VenueID:     venueID,
-		Name:        name,
-		Description: description,
-		StartAt:     startAt,
-		EndAt:       endAt,
-		PosterURL:   posterURL,
-		UpdatedAt:   nowUTC(),
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetEventRepo().UpdateEvent(ctx, repo.UpdateEventParams{
+			ID:          id,
+			VenueID:     venueID,
+			Name:        name,
+			Description: description,
+			StartAt:     startAt,
+			EndAt:       endAt,
+			PosterURL:   posterURL,
+			UpdatedAt:   nowUTC(),
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if row == nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+		}
+		out, err = txs.enrichEvent(ctx, row, venueName, true)
+		return err
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	if row == nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
-	}
-	return s.enrichEvent(ctx, row, venueName, true)
+	return out, err
 }
 
 func (s *impl) Delete(
@@ -194,9 +202,11 @@ func (s *impl) Delete(
 		return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage("cannot delete event with gate entries"))
 	}
-	if err := s.store.GetEventRepo().DeleteEvent(ctx, id); err != nil {
-		return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return nil
+	return s.inTx(ctx, func(txs *impl) error {
+		if err := txs.store.GetEventRepo().DeleteEvent(ctx, id); err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		return nil
+	})
 }

@@ -28,13 +28,17 @@ func (s *impl) DeleteVenue(
 	if err := s.authorize(principal, "venue.write", &orgID); err != nil {
 		return out, err
 	}
-	row, err := s.store.GetVenueRepo().SoftHideVenue(ctx, id, time.Now().UTC())
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	if row == nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
-	}
-	return mapDTO(row), nil
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetVenueRepo().SoftHideVenue(ctx, id, time.Now().UTC())
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if row == nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+		}
+		out = mapDTO(row)
+		return nil
+	})
+	return out, err
 }

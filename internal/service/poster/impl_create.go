@@ -31,30 +31,34 @@ func (s *impl) Create(
 
 	now := nowUTC()
 	lineageID := idutils.NewUUID()
-	row, err := s.store.GetPosterRepo().InsertPoster(ctx, repo.InsertPosterParams{
-		ID:                lineageID,
-		LineageID:         lineageID,
-		Version:           1,
-		OrgID:             prOrgID,
-		VenueID:           venueID,
-		EventID:           eventID,
-		Title:             req.Title,
-		Details:           req.Details,
-		PosterType:        req.PosterType,
-		Status:            models.StatusDraft,
-		VenueName:         venueName,
-		EventName:         eventName,
-		RequestedByUserID: principal.UserID,
-		AssignedDesigner:  req.AssignedDesigner,
-		DueAt:             req.DueAt,
-		CreatedAt:         now,
+	err = s.inTx(ctx, func(txs *impl) error {
+		row, err := txs.store.GetPosterRepo().InsertPoster(ctx, repo.InsertPosterParams{
+			ID:                lineageID,
+			LineageID:         lineageID,
+			Version:           1,
+			OrgID:             prOrgID,
+			VenueID:           venueID,
+			EventID:           eventID,
+			Title:             req.Title,
+			Details:           req.Details,
+			PosterType:        req.PosterType,
+			Status:            models.StatusDraft,
+			VenueName:         venueName,
+			EventName:         eventName,
+			RequestedByUserID: principal.UserID,
+			AssignedDesigner:  req.AssignedDesigner,
+			DueAt:             req.DueAt,
+			CreatedAt:         now,
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if err := txs.appendTimeline(ctx, row.ID, models.TimelineCreated, "Poster created", nil, principal.UserID, now); err != nil {
+			return err
+		}
+		out, err = txs.enrichDetail(ctx, row)
+		return err
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	if err := s.appendTimeline(ctx, row.ID, models.TimelineCreated, "Poster created", nil, principal.UserID, now); err != nil {
-		return out, err
-	}
-	return s.enrichDetail(ctx, row)
+	return out, err
 }

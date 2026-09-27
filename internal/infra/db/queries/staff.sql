@@ -110,11 +110,13 @@ UPDATE org_member
 SET
   state = 'removed',
   updated_at = $2
-WHERE id = $1;
+WHERE id = $1
+  AND state = 'active';
 
 -- name: ReactivateOrgMember :exec
 UPDATE org_member
 SET
   state = 'active',
   updated_at = $2
-WHERE id = $1;
+WHERE id = $1
+  AND state = 'removed';

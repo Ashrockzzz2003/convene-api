@@ -44,7 +44,8 @@ func (c *Controller) ConfigRouter() {
 			{Endpoint: "/{id}/comment/{commentId}", Method: http.MethodDelete, Handler: c.deleteComment, Middlewares: access},
 			{Endpoint: "/{id}/timeline", Method: http.MethodGet, Handler: c.listTimeline, Middlewares: access},
 			{Endpoint: "/{id}/bills", Method: http.MethodGet, Handler: c.listBills, Middlewares: access},
-			{Endpoint: "/{id}/bills", Method: http.MethodPost, Handler: c.uploadBill, Middlewares: access},
+			{Endpoint: "/{id}/bills/presign", Method: http.MethodPost, Handler: c.presignBill, Middlewares: jsonAccess},
+			{Endpoint: "/{id}/bills/confirm", Method: http.MethodPost, Handler: c.confirmBill, Middlewares: jsonAccess},
 		},
 	}
 	c.Router = routes

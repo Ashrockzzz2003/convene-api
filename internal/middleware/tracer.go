@@ -29,16 +29,28 @@ func TraceHandler(log *logger.Logger) func(http.Handler) http.Handler {
 				spanID = tracer.NewTraceID()
 			}
 
+			// Parent span is optional — only propagate when the client sent one.
+			// Do not invent a parent from a missing span-id (prior bug).
 			parentSpanID := tracer.TraceFromHeader(r, literals.ContextKeyParentSpanID)
-			if len(spanID) == 0 {
-				parentSpanID = tracer.NewTraceID()
-			}
 
 			ctx = tracer.AddTraceID(ctx, literals.ContextKeyTraceID, traceID)
 			ctx = tracer.AddTraceID(ctx, literals.ContextKeyRequestID, requestID)
 			ctx = tracer.AddTraceID(ctx, literals.ContextKeySpanID, spanID)
-			ctx = tracer.AddTraceID(ctx, literals.ContextKeyParentSpanID, parentSpanID)
+			if len(parentSpanID) > 0 {
+				ctx = tracer.AddTraceID(ctx, literals.ContextKeyParentSpanID, parentSpanID)
+			}
+			logFields := []logger.Field{
+				logger.String("request-id", requestID),
+				logger.String("trace-id", traceID),
+				logger.String("span-id", spanID),
+			}
+			if len(parentSpanID) > 0 {
+				logFields = append(logFields, logger.String("parent-span-id", parentSpanID))
+			}
+			ctx = logger.AppendFieldsToContext(ctx, logFields...)
 			r = r.WithContext(ctx)
+
+			w.Header().Set(literals.ContextKeyRequestID, requestID)
 
 			next.ServeHTTP(w, r)
 

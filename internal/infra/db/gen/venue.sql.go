@@ -206,6 +206,7 @@ SET
   is_hidden = true,
   updated_at = $2
 WHERE id = $1
+  AND is_hidden = false
 RETURNING
   id,
   org_id,

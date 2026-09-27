@@ -61,10 +61,6 @@ func (s *impl) CreateSpeaker(
 	}
 	name := strings.TrimSpace(req.Name)
 	email := textutils.NormalizeEmail(req.Email)
-	userID, _, err := s.resolveGuestRequester(ctx, name, email)
-	if err != nil {
-		return out, err
-	}
 	var title *string
 	if req.Title != nil {
 		t := strings.TrimSpace(*req.Title)
@@ -72,25 +68,33 @@ func (s *impl) CreateSpeaker(
 			title = &t
 		}
 	}
-	row, err := s.store.GetEventRepo().InsertSpeaker(ctx, repo.InsertSpeakerParams{
-		ID:        idutils.NewUUID(),
-		EventID:   eventID,
-		UserID:    userID,
-		Name:      name,
-		Email:     email,
-		Title:     title,
-		CreatedAt: nowUTC(),
-	})
-	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-				SetCustAppError(custerr.SetMessage("speaker email already exists for this event"))
+	err = s.inTx(ctx, func(txs *impl) error {
+		userID, _, err := txs.resolveGuestRequester(ctx, name, email)
+		if err != nil {
+			return err
 		}
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return s.enrichSpeaker(ctx, row)
+		row, err := txs.store.GetEventRepo().InsertSpeaker(ctx, repo.InsertSpeakerParams{
+			ID:        idutils.NewUUID(),
+			EventID:   eventID,
+			UserID:    userID,
+			Name:      name,
+			Email:     email,
+			Title:     title,
+			CreatedAt: nowUTC(),
+		})
+		if err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+					SetCustAppError(custerr.SetMessage("speaker email already exists for this event"))
+			}
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		out, err = txs.enrichSpeaker(ctx, row)
+		return err
+	})
+	return out, err
 }
 
 func (s *impl) UpdateSpeaker(
@@ -126,12 +130,6 @@ func (s *impl) UpdateSpeaker(
 	}
 	if req.Email != nil {
 		email = textutils.NormalizeEmail(*req.Email)
-		if email != existing.Email {
-			userID, _, err = s.resolveGuestRequester(ctx, name, email)
-			if err != nil {
-				return out, err
-			}
-		}
 	}
 	if req.Title != nil {
 		t := strings.TrimSpace(*req.Title)
@@ -142,27 +140,37 @@ func (s *impl) UpdateSpeaker(
 		}
 	}
 
-	row, err := s.store.GetEventRepo().UpdateSpeaker(ctx, repo.UpdateSpeakerParams{
-		ID:        speakerID,
-		UserID:    userID,
-		Name:      name,
-		Email:     email,
-		Title:     title,
-		UpdatedAt: nowUTC(),
-	})
-	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-				SetCustAppError(custerr.SetMessage("speaker email already exists for this event"))
+	err = s.inTx(ctx, func(txs *impl) error {
+		if email != existing.Email {
+			userID, _, err = txs.resolveGuestRequester(ctx, name, email)
+			if err != nil {
+				return err
+			}
 		}
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	if row == nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
-	}
-	return s.enrichSpeaker(ctx, row)
+		row, err := txs.store.GetEventRepo().UpdateSpeaker(ctx, repo.UpdateSpeakerParams{
+			ID:        speakerID,
+			UserID:    userID,
+			Name:      name,
+			Email:     email,
+			Title:     title,
+			UpdatedAt: nowUTC(),
+		})
+		if err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+					SetCustAppError(custerr.SetMessage("speaker email already exists for this event"))
+			}
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if row == nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+		}
+		out, err = txs.enrichSpeaker(ctx, row)
+		return err
+	})
+	return out, err
 }
 
 func (s *impl) DeleteSpeaker(
@@ -185,9 +193,11 @@ func (s *impl) DeleteSpeaker(
 	if existing == nil || existing.EventID != eventID {
 		return custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
 	}
-	if err := s.store.GetEventRepo().DeleteSpeaker(ctx, speakerID); err != nil {
-		return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return nil
+	return s.inTx(ctx, func(txs *impl) error {
+		if err := txs.store.GetEventRepo().DeleteSpeaker(ctx, speakerID); err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		return nil
+	})
 }

@@ -1,15 +1,16 @@
 package procurement
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"path"
+	"strings"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/approval"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
 	approvalrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/approval"
 	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/procurement"
-	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/procurement"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/idutils"
@@ -40,13 +41,45 @@ func (s *impl) ListBills(ctx context.Context, principal authmodels.Authenticated
 	return out, nil
 }
 
-func (s *impl) UploadBill(
+func (s *impl) PresignBill(
 	ctx context.Context,
 	principal authmodels.AuthenticatedPrincipal,
 	procurementID uuid.UUID,
-	fileName, fileType string,
-	amountCents *int64,
-	body []byte,
+	req *models.PresignBillRequest,
+) (models.PresignBillResponse, error) {
+	var out models.PresignBillResponse
+	row, err := s.requireProcurement(ctx, procurementID)
+	if err != nil {
+		return out, err
+	}
+	if !s.anyMembership(principal) {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
+	}
+	fileName := strings.TrimSpace(req.FileName)
+	fileType := strings.TrimSpace(req.FileType)
+	billID := idutils.NewUUID()
+	storageKey := path.Join("procurement", procurementID.String(), "bills", billID.String()+"_"+fileName)
+	url, method, headers, expiresAt, err := s.store.GetProcurementRepo().PresignUpload(ctx, storageKey, fileType)
+	if err != nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
+	}
+	_ = row
+	return models.PresignBillResponse{
+		BillID:     billID,
+		StorageKey: storageKey,
+		URL:        url,
+		Method:     method,
+		Headers:    headers,
+		ExpiresAt:  expiresAt,
+	}, nil
+}
+
+func (s *impl) ConfirmBill(
+	ctx context.Context,
+	principal authmodels.AuthenticatedPrincipal,
+	procurementID uuid.UUID,
+	req *models.ConfirmBillRequest,
 ) (models.BillDTO, error) {
 	var out models.BillDTO
 	row, err := s.requireProcurement(ctx, procurementID)
@@ -56,30 +89,45 @@ func (s *impl) UploadBill(
 	if !s.anyMembership(principal) {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
 	}
-	if fileName == "" || fileType == "" {
+	fileName := strings.TrimSpace(req.FileName)
+	fileType := strings.TrimSpace(req.FileType)
+	storageKey := path.Join("procurement", procurementID.String(), "bills", req.BillID.String()+"_"+fileName)
+	_, size, err := s.store.GetProcurementRepo().HeadObject(ctx, storageKey)
+	if err != nil {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-			SetCustAppError(custerr.SetMessage("file_name and file_type required"))
+			SetCustAppError(custerr.SetMessage("uploaded object not found; complete PUT before confirm"))
 	}
-	billID := idutils.NewUUID()
-	storageKey := path.Join("procurement", procurementID.String(), "bills", billID.String()+"_"+fileName)
-	size := int64(len(body))
-	if _, err := s.store.GetProcurementRepo().UploadObject(ctx, storageKey, fileType, bytes.NewReader(body)); err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
+	if size > 25<<20 {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage("file too large"))
 	}
 	now := nowUTC()
-	bill, err := s.store.GetProcurementRepo().InsertBill(ctx, repo.InsertBillParams{
-		ID: billID, ProcurementID: procurementID, OrgID: row.OrgID, VerticalOrgID: row.VerticalOrgID,
-		FileName: fileName, FileType: fileType, StorageKey: storageKey, SizeBytes: &size,
-		AmountCents: amountCents, Status: models.StatusDraft, UploadedByUserID: principal.UserID,
-		CreatedAt: now, UpdatedAt: now,
+	err = s.inTx(ctx, func(txs *impl) error {
+		bill, err := txs.store.GetProcurementRepo().InsertBill(ctx, repo.InsertBillParams{
+			ID: req.BillID, ProcurementID: procurementID, OrgID: row.OrgID, VerticalOrgID: row.VerticalOrgID,
+			FileName: fileName, FileType: fileType, StorageKey: storageKey, SizeBytes: &size,
+			AmountCents: req.AmountCents, Status: models.StatusDraft, UploadedByUserID: principal.UserID,
+			CreatedAt: now, UpdatedAt: now,
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if err := txs.appendTimeline(ctx, procurementID, models.TimelineBillAdded, "Bill uploaded", nil, principal.UserID, now); err != nil {
+			return err
+		}
+		out, err = txs.mapBillDTO(ctx, bill)
+		return err
 	})
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
+	if err == nil {
+		s.log.Info(ctx, "bill.confirm",
+			logger.String("operation", "ConfirmBill"),
+			logger.String("bill_id", req.BillID.String()),
+			logger.String("procurement_id", procurementID.String()),
+			logger.String("org_id", row.OrgID.String()),
+		)
 	}
-	_ = s.appendTimeline(ctx, procurementID, models.TimelineBillAdded, "Bill uploaded", nil, principal.UserID, now)
-	return s.mapBillDTO(ctx, bill)
+	return out, err
 }
 
 func (s *impl) GetBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID) (models.BillDTO, error) {
@@ -111,26 +159,34 @@ func (s *impl) SubmitBill(ctx context.Context, principal authmodels.Authenticate
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot submit bill from %s", bill.Status)))
 	}
-	vert := bill.VerticalOrgID
-	_, _, err = s.approvalEngine().OpenCase(ctx, approval.OpenCaseInput{
-		PolicyKey:       approval.PolicyBillDefault,
-		SubjectType:     approvalrepo.SubjectBill,
-		SubjectID:       bill.ID,
-		ProposerUserID:  bill.UploadedByUserID,
-		Fields:          approval.SubjectFields{OrgID: bill.OrgID, VerticalOrgID: &vert},
-		StageAssignees:  toStageChoices(req.StageAssignees),
-		OptionalUserIDs: req.OptionalReviewerIDs,
-	})
-	if err != nil {
-		return out, err
-	}
 	now := nowUTC()
-	updated, err := s.store.GetProcurementRepo().UpdateBillStatus(ctx, bill.ID, models.StatusInReview, nil, now)
-	if err != nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	return s.mapBillDTO(ctx, updated)
+	err = s.inTx(ctx, func(txs *impl) error {
+		vert := bill.VerticalOrgID
+		_, _, err := txs.approvalEngine().OpenCase(ctx, approval.OpenCaseInput{
+			PolicyKey:       approval.PolicyBillDefault,
+			SubjectType:     approvalrepo.SubjectBill,
+			SubjectID:       bill.ID,
+			ProposerUserID:  bill.UploadedByUserID,
+			Fields:          approval.SubjectFields{OrgID: bill.OrgID, VerticalOrgID: &vert},
+			StageAssignees:  toStageChoices(req.StageAssignees),
+			OptionalUserIDs: req.OptionalReviewerIDs,
+		})
+		if err != nil {
+			return err
+		}
+		updated, err := txs.store.GetProcurementRepo().UpdateBillStatus(ctx, bill.ID, models.StatusInReview, bill.Status, nil, now)
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if updated == nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+				SetCustAppError(custerr.SetMessage("status changed concurrently"))
+		}
+		out, err = txs.mapBillDTO(ctx, updated)
+		return err
+	})
+	return out, err
 }
 
 func (s *impl) ApproveBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID) (models.BillDTO, error) {
@@ -150,16 +206,18 @@ func (s *impl) DeleteBill(ctx context.Context, principal authmodels.Authenticate
 	if bill.UploadedByUserID != principal.UserID && !s.canAuthorize(principal, "bill.write", &bill.OrgID) {
 		return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
 	}
-	n, err := s.store.GetProcurementRepo().DeleteBill(ctx, billID)
-	if err != nil {
-		return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-			SetCustAppError(custerr.SetErr(err))
-	}
-	if n == 0 {
-		return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-			SetCustAppError(custerr.SetMessage("only DRAFT bills can be deleted"))
-	}
-	return nil
+	return s.inTx(ctx, func(txs *impl) error {
+		n, err := txs.store.GetProcurementRepo().DeleteBill(ctx, billID)
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if n == 0 {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+				SetCustAppError(custerr.SetMessage("only DRAFT bills can be deleted"))
+		}
+		return nil
+	})
 }
 
 func (s *impl) recordBillReview(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID, approve bool, reason *string) (models.BillDTO, error) {
@@ -172,33 +230,42 @@ func (s *impl) recordBillReview(ctx context.Context, principal authmodels.Authen
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot review bill from %s", bill.Status)))
 	}
-	openOK := false
-	if cur, err := s.approvalEngine().CurrentMandatory(ctx, approvalrepo.SubjectBill, billID); err == nil && cur != nil && cur.OrgID != nil {
-		openOK = s.canAuthorize(principal, "procurement.approve", cur.OrgID)
-	}
-	result, err := s.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectBill, billID, approval.DecisionInput{
-		ActorUserID:      principal.UserID,
-		Approve:          approve,
-		Reason:           reason,
-		OpenSlotEligible: openOK,
-		PlatformOverride: principal.IsPlatformAdministrator,
-	})
-	if err != nil {
-		return out, err
-	}
-	if result.GatesStatusFlip {
-		to := models.StatusApproved
-		var headReason *string
-		if result.Rejected {
-			to = models.StatusRejected
-			headReason = reason
+	err = s.inTx(ctx, func(txs *impl) error {
+		openOK := false
+		if cur, err := txs.approvalEngine().CurrentMandatory(ctx, approvalrepo.SubjectBill, billID); err == nil && cur != nil && cur.OrgID != nil {
+			openOK = txs.canAuthorize(principal, "procurement.approve", cur.OrgID)
 		}
-		updated, err := s.store.GetProcurementRepo().UpdateBillStatus(ctx, bill.ID, to, headReason, nowUTC())
+		result, err := txs.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectBill, billID, approval.DecisionInput{
+			ActorUserID:      principal.UserID,
+			Approve:          approve,
+			Reason:           reason,
+			OpenSlotEligible: openOK,
+			PlatformOverride: principal.IsPlatformAdministrator,
+		})
 		if err != nil {
-			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-				SetCustAppError(custerr.SetErr(err))
+			return err
 		}
-		return s.mapBillDTO(ctx, updated)
-	}
-	return s.mapBillDTO(ctx, bill)
+		if result.GatesStatusFlip {
+			to := models.StatusApproved
+			var headReason *string
+			if result.Rejected {
+				to = models.StatusRejected
+				headReason = reason
+			}
+			updated, err := txs.store.GetProcurementRepo().UpdateBillStatus(ctx, bill.ID, to, bill.Status, headReason, nowUTC())
+			if err != nil {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+					SetCustAppError(custerr.SetErr(err))
+			}
+			if updated == nil {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+					SetCustAppError(custerr.SetMessage("status changed concurrently"))
+			}
+			out, err = txs.mapBillDTO(ctx, updated)
+			return err
+		}
+		out, err = txs.mapBillDTO(ctx, bill)
+		return err
+	})
+	return out, err
 }
