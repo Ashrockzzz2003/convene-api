@@ -12,9 +12,10 @@ import (
 )
 
 type OrgRefDTO struct {
-	OrgID   uuid.UUID `json:"org_id"`
-	OrgSlug string    `json:"org_slug"`
-	Role    string    `json:"role"`
+	OrgID    uuid.UUID `json:"org_id"`
+	OrgSlug  string    `json:"org_slug"`
+	Role     string    `json:"role"`
+	MemberID uuid.UUID `json:"member_id"`
 }
 
 type UserDTO struct {

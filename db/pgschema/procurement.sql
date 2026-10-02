@@ -60,7 +60,7 @@ CREATE TABLE "procurement_timeline" (
   FOREIGN KEY ("procurement_id") REFERENCES "procurement"("id") ON DELETE NO ACTION,
   FOREIGN KEY ("actor_user_id") REFERENCES "user"("id") ON DELETE NO ACTION,
   CONSTRAINT "procurement_timeline_kind_check" CHECK ("kind" IN (
-    'CREATED', 'EDITED', 'STATUS_CHANGED', 'COMMENT_ADDED', 'REVIEW_RECORDED', 'BILL_ADDED'
+    'CREATED', 'EDITED', 'STATUS_CHANGED', 'COMMENT_ADDED', 'REVIEW_RECORDED', 'BILL_ADDED', 'BILL_EDITED'
   ))
 );
 
@@ -95,3 +95,22 @@ CREATE TABLE "bill" (
 CREATE INDEX "bill__procurement_id__idx" ON "bill"("procurement_id");
 CREATE INDEX "bill__org_id__idx" ON "bill"("org_id");
 CREATE INDEX "bill__uploaded_by_user_id__idx" ON "bill"("uploaded_by_user_id");
+
+CREATE TABLE "bill_timeline" (
+  "id" UUID PRIMARY KEY NOT NULL,
+  "bill_id" UUID NOT NULL,
+  "kind" TEXT NOT NULL,
+  "message" TEXT NOT NULL,
+  "detail" TEXT,
+  "actor_user_id" UUID NOT NULL,
+  "occurred_at" TIMESTAMP NOT NULL,
+
+  FOREIGN KEY ("bill_id") REFERENCES "bill"("id") ON DELETE NO ACTION,
+  FOREIGN KEY ("actor_user_id") REFERENCES "user"("id") ON DELETE NO ACTION,
+  CONSTRAINT "bill_timeline_kind_check" CHECK ("kind" IN (
+    'CREATED', 'EDITED', 'STATUS_CHANGED', 'REVIEW_RECORDED'
+  ))
+);
+
+CREATE INDEX "bill_timeline__bill_id__occurred_at__idx"
+  ON "bill_timeline"("bill_id", "occurred_at" DESC);

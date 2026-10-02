@@ -100,7 +100,8 @@ SELECT
   a.created_at,
   o.slug AS org_slug,
   r.name AS role_name,
-  u.name AS user_name
+  u.name AS user_name,
+  u.email_normalized AS user_email
 FROM approval_assignee a
 LEFT JOIN org o
   ON o.id = a.org_id
@@ -163,6 +164,29 @@ WHERE case_id = $1
   AND user_id = $2
   AND kind = 'OPTIONAL'
   AND status = 'PENDING';
+
+-- name: ResetApprovalDecidedAssignees :exec
+UPDATE approval_assignee
+SET
+  status = 'PENDING',
+  reason = NULL,
+  decided_at = NULL,
+  skipped = false
+WHERE case_id = $1
+  AND skipped = false
+  AND status <> 'PENDING';
+
+-- name: ResetApprovalAssigneesByKind :exec
+UPDATE approval_assignee
+SET
+  status = 'PENDING',
+  reason = NULL,
+  decided_at = NULL,
+  skipped = false
+WHERE case_id = $1
+  AND kind = $2
+  AND skipped = false
+  AND status <> 'PENDING';
 
 -- name: UserHoldsOrgRole :one
 SELECT EXISTS (

@@ -46,6 +46,8 @@ type StatusUpdateDTO struct {
 	Severity     string          `json:"severity"`
 	Source       string          `json:"source"`
 	AuthorUserID uuid.UUID       `json:"author_user_id"`
+	AuthorName   string          `json:"author_name,omitempty"`
+	AuthorEmail  string          `json:"author_email,omitempty"`
 	Meta         json.RawMessage `json:"meta,omitempty"`
 	CreatedAt    time.Time       `json:"created_at"`
 	UpdatedAt    time.Time       `json:"updated_at"`

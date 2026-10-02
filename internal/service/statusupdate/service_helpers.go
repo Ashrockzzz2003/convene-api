@@ -1,6 +1,7 @@
 package statusupdate
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 
@@ -40,11 +41,20 @@ func (s *impl) authorize(principal authmodels.AuthenticatedPrincipal, permission
 	return nil
 }
 
-func mapDTO(row *repo.StatusUpdate) models.StatusUpdateDTO {
+func (s *impl) lookupUserDisplay(ctx context.Context, userID uuid.UUID) (name, email string) {
+	u, err := s.store.GetStaffRepo().GetUserByID(ctx, userID)
+	if err != nil || u == nil {
+		return "", ""
+	}
+	return u.Name, u.EmailNormalized
+}
+
+func (s *impl) mapDTO(ctx context.Context, row *repo.StatusUpdate) models.StatusUpdateDTO {
 	meta := row.Meta
 	if len(meta) == 0 {
 		meta = nil
 	}
+	name, email := s.lookupUserDisplay(ctx, row.AuthorUserID)
 	return models.StatusUpdateDTO{
 		ID:           row.ID,
 		OrgID:        row.OrgID,
@@ -56,16 +66,46 @@ func mapDTO(row *repo.StatusUpdate) models.StatusUpdateDTO {
 		Severity:     row.Severity,
 		Source:       row.Source,
 		AuthorUserID: row.AuthorUserID,
+		AuthorName:   name,
+		AuthorEmail:  email,
 		Meta:         json.RawMessage(meta),
 		CreatedAt:    row.CreatedAt,
 		UpdatedAt:    row.UpdatedAt,
 	}
 }
 
-func mapDTOList(rows []repo.StatusUpdate) []models.StatusUpdateDTO {
+func (s *impl) mapDTOList(ctx context.Context, rows []repo.StatusUpdate) []models.StatusUpdateDTO {
 	out := make([]models.StatusUpdateDTO, 0, len(rows))
+	cache := map[uuid.UUID][2]string{}
 	for i := range rows {
-		out = append(out, mapDTO(&rows[i]))
+		uid := rows[i].AuthorUserID
+		display, ok := cache[uid]
+		if !ok {
+			name, email := s.lookupUserDisplay(ctx, uid)
+			display = [2]string{name, email}
+			cache[uid] = display
+		}
+		meta := rows[i].Meta
+		if len(meta) == 0 {
+			meta = nil
+		}
+		out = append(out, models.StatusUpdateDTO{
+			ID:           rows[i].ID,
+			OrgID:        rows[i].OrgID,
+			TargetType:   rows[i].TargetType,
+			TargetID:     rows[i].TargetID,
+			Title:        rows[i].Title,
+			Message:      rows[i].Message,
+			Category:     rows[i].Category,
+			Severity:     rows[i].Severity,
+			Source:       rows[i].Source,
+			AuthorUserID: uid,
+			AuthorName:   display[0],
+			AuthorEmail:  display[1],
+			Meta:         json.RawMessage(meta),
+			CreatedAt:    rows[i].CreatedAt,
+			UpdatedAt:    rows[i].UpdatedAt,
+		})
 	}
 	return out
 }

@@ -662,6 +662,58 @@ func (q *Queries) SoftDeleteProcurementComment(ctx context.Context, db DBTX, arg
 	return result.RowsAffected(), nil
 }
 
+const updateBillAmount = `-- name: UpdateBillAmount :one
+UPDATE bill
+SET
+  amount_cents = $2,
+  updated_at = $3
+WHERE id = $1
+  AND status IN ('DRAFT', 'REJECTED', 'APPROVED')
+RETURNING
+  id,
+  procurement_id,
+  org_id,
+  vertical_org_id,
+  file_name,
+  file_type,
+  storage_key,
+  size_bytes,
+  amount_cents,
+  status,
+  uploaded_by_user_id,
+  rejection_reason,
+  created_at,
+  updated_at
+`
+
+type UpdateBillAmountParams struct {
+	ID          uuid.UUID        `db:"id" json:"id"`
+	AmountCents pgtype.Int8      `db:"amount_cents" json:"amount_cents"`
+	UpdatedAt   pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
+func (q *Queries) UpdateBillAmount(ctx context.Context, db DBTX, arg *UpdateBillAmountParams) (*Bill, error) {
+	row := db.QueryRow(ctx, updateBillAmount, arg.ID, arg.AmountCents, arg.UpdatedAt)
+	var i Bill
+	err := row.Scan(
+		&i.ID,
+		&i.ProcurementID,
+		&i.OrgID,
+		&i.VerticalOrgID,
+		&i.FileName,
+		&i.FileType,
+		&i.StorageKey,
+		&i.SizeBytes,
+		&i.AmountCents,
+		&i.Status,
+		&i.UploadedByUserID,
+		&i.RejectionReason,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return &i, err
+}
+
 const updateBillStatus = `-- name: UpdateBillStatus :one
 UPDATE bill
 SET

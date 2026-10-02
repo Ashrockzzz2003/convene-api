@@ -103,9 +103,10 @@ func mapDTO(u *repo.User, orgs []repo.OrgMembership, provisional string, isGener
 			continue
 		}
 		refs = append(refs, models.OrgRefDTO{
-			OrgID:   o.OrgID,
-			OrgSlug: o.OrgSlug,
-			Role:    o.Role,
+			OrgID:    o.OrgID,
+			OrgSlug:  o.OrgSlug,
+			Role:     o.Role,
+			MemberID: o.OrgMemberID,
 		})
 	}
 	dto := models.UserDTO{

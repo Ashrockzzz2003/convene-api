@@ -27,6 +27,7 @@ func (c *Controller) ConfigRouter() {
 		Routes: []router.CommonRouter{
 			{Endpoint: "/", Method: http.MethodGet, Handler: c.listPosters, Middlewares: access},
 			{Endpoint: "/", Method: http.MethodPost, Handler: c.createPoster, Middlewares: jsonAccess},
+			{Endpoint: "/people", Method: http.MethodGet, Handler: c.searchPeople, Middlewares: access},
 			{Endpoint: "/{id}", Method: http.MethodGet, Handler: c.getPoster, Middlewares: access},
 			{Endpoint: "/{id}", Method: http.MethodPatch, Handler: c.updatePoster, Middlewares: jsonAccess},
 			{Endpoint: "/{id}/submit", Method: http.MethodPost, Handler: c.submitPoster, Middlewares: access},

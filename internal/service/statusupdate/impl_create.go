@@ -103,7 +103,7 @@ func (s *impl) Create(
 			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 				SetCustAppError(custerr.SetErr(err))
 		}
-		out = mapDTO(row)
+		out = txs.mapDTO(ctx, row)
 		return nil
 	})
 	return out, err

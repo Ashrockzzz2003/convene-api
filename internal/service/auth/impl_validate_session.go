@@ -13,20 +13,21 @@ import (
 )
 
 func (s *impl) ValidateSession(ctx context.Context, token string) (models.AuthenticatedPrincipal, error) {
-	var (
-		resp   = models.AuthenticatedPrincipal{}
-		appErr = custerr.AppError{
-			Kind: custerr.ERR_KIND_INTERNAL,
-			Code: custerr.ERR_CODE_DEF_INTERNAL,
-		}
-	)
+	var resp models.AuthenticatedPrincipal
+	unauthorized := custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_UNAUTHORIZED)
+	internal := custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL)
+
+	if token == "" {
+		return resp, unauthorized
+	}
 
 	session, err := s.store.GetAuthRepo().GetActiveSessionByTokenHash(ctx, pkg.HashOpaqueToken(token), time.Now().UTC())
 	if errors.Is(err, pgx.ErrNoRows) {
-		return resp, appErr
+		// Missing/expired/forged session cookie — signed-out, not a server fault.
+		return resp, unauthorized
 	}
 	if err != nil {
-		return models.AuthenticatedPrincipal{}, err
+		return models.AuthenticatedPrincipal{}, internal.SetCustAppError(custerr.SetErr(err))
 	}
 	resp.UserID = session.UserID
 	resp.SessionID = session.ID
@@ -35,8 +36,7 @@ func (s *impl) ValidateSession(ctx context.Context, token string) (models.Authen
 	resp.IsPlatformAdministrator = session.IsPlatformAdministrator
 
 	if err := s.attachGrants(ctx, &resp); err != nil {
-		appErr.Err = err
-		return models.AuthenticatedPrincipal{}, appErr
+		return models.AuthenticatedPrincipal{}, internal.SetCustAppError(custerr.SetErr(err))
 	}
 
 	return resp, nil

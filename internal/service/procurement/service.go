@@ -31,6 +31,7 @@ type Service interface {
 	PresignBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, procurementID uuid.UUID, req *models.PresignBillRequest) (models.PresignBillResponse, error)
 	ConfirmBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, procurementID uuid.UUID, req *models.ConfirmBillRequest) (models.BillDTO, error)
 	GetBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID) (models.BillDTO, error)
+	UpdateBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID, req *models.UpdateBillRequest) (models.BillDTO, error)
 	SubmitBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID, req *models.SubmitProcurementRequest) (models.BillDTO, error)
 	ApproveBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID) (models.BillDTO, error)
 	RejectBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID, req *models.RejectRequest) (models.BillDTO, error)

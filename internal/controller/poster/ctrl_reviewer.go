@@ -60,3 +60,17 @@ func (c *Controller) removeReviewer(w http.ResponseWriter, r *http.Request) {
 	}
 	c.resp.HTTPSuccess(r, w, http.StatusOK, resp)
 }
+
+func (c *Controller) searchPeople(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	principal, ok := middleware.RequirePrincipal(w, r, c.resp)
+	if !ok {
+		return
+	}
+	resp, err := c.srv.SearchPeople(ctx, principal, models.ParseSearchPeopleQuery(r.URL.Query()))
+	if err != nil {
+		c.resp.HTTPFail(r, w, literals.FailedToProcessReq, err)
+		return
+	}
+	c.resp.HTTPSuccess(r, w, http.StatusOK, resp)
+}

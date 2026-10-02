@@ -7,9 +7,9 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/approval"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
 	approvalrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/approval"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/procurement"
-	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	"github.com/google/uuid"
 )
 
@@ -34,6 +34,11 @@ func (s *impl) Submit(
 
 	now := nowUTC()
 	err = s.inTx(ctx, func(txs *impl) error {
+		if row.Status == models.StatusRejected {
+			if err := txs.approvalEngine().ReopenCase(ctx, approvalrepo.SubjectProcurement, row.ID); err != nil {
+				return err
+			}
+		}
 		vert := row.VerticalOrgID
 		_, _, err := txs.approvalEngine().OpenCase(ctx, approval.OpenCaseInput{
 			PolicyKey:       approval.PolicyProcurementDefault,
@@ -107,7 +112,7 @@ func (s *impl) Cancel(
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
 	}
 	switch row.Status {
-	case models.StatusDraft, models.StatusInReview, models.StatusRejected:
+	case models.StatusDraft, models.StatusInReview, models.StatusRejected, models.StatusApproved:
 	default:
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot cancel from %s", row.Status)))
@@ -148,27 +153,47 @@ func (s *impl) recordProcurementReview(
 	if err != nil {
 		return out, err
 	}
-	if row.Status != models.StatusInReview {
+	if approve && row.Status != models.StatusInReview {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot review from %s", row.Status)))
+	}
+	if !approve && row.Status != models.StatusInReview && row.Status != models.StatusApproved {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot review from %s", row.Status)))
 	}
 	err = s.inTx(ctx, func(txs *impl) error {
+		if row.Status == models.StatusApproved {
+			if err := txs.approvalEngine().ReopenCase(ctx, approvalrepo.SubjectProcurement, id); err != nil {
+				return err
+			}
+		}
 		openOK := false
 		if cur, err := txs.approvalEngine().CurrentMandatory(ctx, approvalrepo.SubjectProcurement, id); err == nil && cur != nil && cur.OrgID != nil {
 			openOK = txs.canAuthorize(principal, "procurement.approve", cur.OrgID)
+		}
+		global := principal.IsPlatformAdministrator || principal.IsGeneralAdmin
+		overrideBy := ""
+		if principal.IsPlatformAdministrator {
+			overrideBy = "platform administrator"
+		} else if principal.IsGeneralAdmin {
+			overrideBy = "general administrator"
 		}
 		result, err := txs.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectProcurement, id, approval.DecisionInput{
 			ActorUserID:      principal.UserID,
 			Approve:          approve,
 			Reason:           reason,
-			OpenSlotEligible: openOK,
-			PlatformOverride: principal.IsPlatformAdministrator,
+			OpenSlotEligible: openOK || principal.IsGeneralAdmin,
+			PlatformOverride: global,
+			OverrideBy:       overrideBy,
 		})
 		if err != nil {
 			return err
 		}
 		now := nowUTC()
 		detail := "review recorded"
+		if approve && global {
+			detail = "GLOBAL APPROVED"
+		}
 		if err := txs.appendTimeline(ctx, row.ID, models.TimelineReviewRecorded, "Review recorded", &detail, principal.UserID, now); err != nil {
 			return err
 		}

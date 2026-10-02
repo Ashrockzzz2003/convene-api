@@ -269,7 +269,8 @@ SELECT
   a.created_at,
   o.slug AS org_slug,
   r.name AS role_name,
-  u.name AS user_name
+  u.name AS user_name,
+  u.email_normalized AS user_email
 FROM approval_assignee a
 LEFT JOIN org o
   ON o.id = a.org_id
@@ -301,6 +302,7 @@ type ListApprovalAssigneesByCaseIDRow struct {
 	OrgSlug   pgtype.Text      `db:"org_slug" json:"org_slug"`
 	RoleName  pgtype.Text      `db:"role_name" json:"role_name"`
 	UserName  pgtype.Text      `db:"user_name" json:"user_name"`
+	UserEmail pgtype.Text      `db:"user_email" json:"user_email"`
 }
 
 func (q *Queries) ListApprovalAssigneesByCaseID(ctx context.Context, db DBTX, caseID uuid.UUID) ([]*ListApprovalAssigneesByCaseIDRow, error) {
@@ -329,6 +331,7 @@ func (q *Queries) ListApprovalAssigneesByCaseID(ctx context.Context, db DBTX, ca
 			&i.OrgSlug,
 			&i.RoleName,
 			&i.UserName,
+			&i.UserEmail,
 		); err != nil {
 			return nil, err
 		}
@@ -338,6 +341,46 @@ func (q *Queries) ListApprovalAssigneesByCaseID(ctx context.Context, db DBTX, ca
 		return nil, err
 	}
 	return items, nil
+}
+
+const resetApprovalAssigneesByKind = `-- name: ResetApprovalAssigneesByKind :exec
+UPDATE approval_assignee
+SET
+  status = 'PENDING',
+  reason = NULL,
+  decided_at = NULL,
+  skipped = false
+WHERE case_id = $1
+  AND kind = $2
+  AND skipped = false
+  AND status <> 'PENDING'
+`
+
+type ResetApprovalAssigneesByKindParams struct {
+	CaseID uuid.UUID `db:"case_id" json:"case_id"`
+	Kind   string    `db:"kind" json:"kind"`
+}
+
+func (q *Queries) ResetApprovalAssigneesByKind(ctx context.Context, db DBTX, arg *ResetApprovalAssigneesByKindParams) error {
+	_, err := db.Exec(ctx, resetApprovalAssigneesByKind, arg.CaseID, arg.Kind)
+	return err
+}
+
+const resetApprovalDecidedAssignees = `-- name: ResetApprovalDecidedAssignees :exec
+UPDATE approval_assignee
+SET
+  status = 'PENDING',
+  reason = NULL,
+  decided_at = NULL,
+  skipped = false
+WHERE case_id = $1
+  AND skipped = false
+  AND status <> 'PENDING'
+`
+
+func (q *Queries) ResetApprovalDecidedAssignees(ctx context.Context, db DBTX, caseID uuid.UUID) error {
+	_, err := db.Exec(ctx, resetApprovalDecidedAssignees, caseID)
+	return err
 }
 
 const updateApprovalAssigneeDecision = `-- name: UpdateApprovalAssigneeDecision :one

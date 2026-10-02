@@ -123,6 +123,7 @@ type DataRepo interface {
 	ListBillsByProcurementID(ctx context.Context, procurementID uuid.UUID) ([]Bill, error)
 	ListBills(ctx context.Context, limit, offset int32) ([]Bill, error)
 	UpdateBillStatus(ctx context.Context, id uuid.UUID, status, fromStatus string, reason *string, now time.Time) (*Bill, error)
+	UpdateBillAmount(ctx context.Context, id uuid.UUID, amountCents *int64, now time.Time) (*Bill, error)
 	DeleteBill(ctx context.Context, id uuid.UUID) (int64, error)
 
 	UploadObject(ctx context.Context, objectKey, contentType string, body io.Reader) (string, error)

@@ -303,6 +303,29 @@ RETURNING
   created_at,
   updated_at;
 
+-- name: UpdateBillAmount :one
+UPDATE bill
+SET
+  amount_cents = $2,
+  updated_at = $3
+WHERE id = $1
+  AND status IN ('DRAFT', 'REJECTED', 'APPROVED')
+RETURNING
+  id,
+  procurement_id,
+  org_id,
+  vertical_org_id,
+  file_name,
+  file_type,
+  storage_key,
+  size_bytes,
+  amount_cents,
+  status,
+  uploaded_by_user_id,
+  rejection_reason,
+  created_at,
+  updated_at;
+
 -- name: DeleteBill :execrows
 DELETE FROM bill
 WHERE id = $1

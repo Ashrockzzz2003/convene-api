@@ -17,20 +17,20 @@ type authenticatedPrincipalKey struct{}
 
 func RequireSession(log *logger.Logger, resp *response.Response, service auth.Service) func(http.Handler) http.Handler {
 	log = log.Named(literals.MiddlewareAuth)
-	appErr := custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_UNAUTHORIZED)
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			unauthorized := custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_UNAUTHORIZED)
+
 			cookie, err := r.Cookie(cookieutils.SessionCookieName)
-			if err != nil {
-				appErr.SetCustAppError(custerr.SetErr(err))
-				resp.HTTPFail(r, w, "session authentication failed", appErr)
+			if err != nil || cookie.Value == "" {
+				resp.HTTPFail(r, w, "session authentication failed", unauthorized)
 				return
 			}
 
 			principal, err := service.ValidateSession(r.Context(), cookie.Value)
 			if err != nil {
-				appErr.SetCustAppError(custerr.SetErr(err))
+				// ValidateSession already maps missing/invalid sessions to UNAUTHORIZED.
 				resp.HTTPFail(r, w, "session authentication failed", err)
 				return
 			}

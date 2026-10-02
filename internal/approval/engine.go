@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
@@ -257,9 +258,13 @@ type DecisionInput struct {
 	// OpenSlotEligible is true when the actor may fill the current open
 	// (unassigned) mandatory slot via ACL (org role / general admin).
 	OpenSlotEligible bool
-	// PlatformOverride lets platform admins act on named mandatory slots and,
-	// on approve, skip remaining mandatory stages so one decision closes the case.
+	// PlatformOverride lets platform/general admins act on named mandatory
+	// slots and, on approve, skip remaining mandatory stages so one decision
+	// closes the case (global approval).
 	PlatformOverride bool
+	// OverrideBy labels who triggered a global override, e.g.
+	// "platform administrator" or "general administrator".
+	OverrideBy string
 }
 
 func (e *Engine) RecordDecision(
@@ -313,7 +318,16 @@ func (e *Engine) RecordDecision(
 	}
 
 	uid := in.ActorUserID
-	updated, err := e.repo.UpdateAssigneeDecision(ctx, target.ID, &uid, decision, in.Reason, &now, false)
+	decisionReason := in.Reason
+	if in.Approve && in.PlatformOverride && (decisionReason == nil || strings.TrimSpace(*decisionReason) == "") {
+		by := strings.TrimSpace(in.OverrideBy)
+		if by == "" {
+			by = "platform administrator"
+		}
+		msg := "Global approval by " + by
+		decisionReason = &msg
+	}
+	updated, err := e.repo.UpdateAssigneeDecision(ctx, target.ID, &uid, decision, decisionReason, &now, false)
 	if err != nil {
 		return nil, err
 	}
@@ -345,12 +359,17 @@ func (e *Engine) RecordDecision(
 
 	_ = updated
 
-	// Platform admin approve: skip remaining pending mandatory stages.
+	// Global approve: skip remaining pending mandatory stages.
 	if in.PlatformOverride {
 		assignees, err = e.repo.ListAssigneesByCaseID(ctx, caseRow.ID)
 		if err != nil {
 			return nil, err
 		}
+		by := strings.TrimSpace(in.OverrideBy)
+		if by == "" {
+			by = "platform administrator"
+		}
+		skipReason := "Global approval — stage skipped by " + by
 		for i := range assignees {
 			a := &assignees[i]
 			if a.Kind != repo.KindMandatory || a.Status != repo.StatusPending || a.Skipped {
@@ -359,7 +378,6 @@ func (e *Engine) RecordDecision(
 			if a.ID == target.ID {
 				continue
 			}
-			skipReason := "superseded by platform administrator"
 			if _, err := e.repo.UpdateAssigneeDecision(ctx, a.ID, &uid, repo.StatusSkipped, &skipReason, &now, true); err != nil {
 				return nil, err
 			}
@@ -408,6 +426,41 @@ func (e *Engine) CancelCase(ctx context.Context, subjectType string, subjectID u
 	}
 	_, err = e.updateCaseStatus(ctx, caseRow, repo.CaseCancelled, time.Now().UTC())
 	return err
+}
+
+// ReopenCase moves a REJECTED or APPROVED case back to OPEN and clears decided
+// assignees so a resubmit, new upload, or post-approval reject can be reviewed.
+// Skip-if-proposer rows stay skipped.
+func (e *Engine) ReopenCase(ctx context.Context, subjectType string, subjectID uuid.UUID) error {
+	caseRow, err := e.repo.GetCaseBySubject(ctx, subjectType, subjectID)
+	if err != nil || caseRow == nil {
+		return err
+	}
+	if caseRow.Status == repo.CaseOpen {
+		return nil
+	}
+	if caseRow.Status != repo.CaseRejected && caseRow.Status != repo.CaseApproved {
+		return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage("approval case cannot be reopened"))
+	}
+	now := time.Now().UTC()
+	if _, err := e.updateCaseStatus(ctx, caseRow, repo.CaseOpen, now); err != nil {
+		return err
+	}
+	return e.repo.ResetDecidedAssignees(ctx, caseRow.ID)
+}
+
+// ResetOptionalDecisions clears optional reviewer chips after artwork changes
+// while the case is still open. No-op when there is no open case.
+func (e *Engine) ResetOptionalDecisions(ctx context.Context, subjectType string, subjectID uuid.UUID) error {
+	caseRow, err := e.repo.GetCaseBySubject(ctx, subjectType, subjectID)
+	if err != nil || caseRow == nil {
+		return err
+	}
+	if caseRow.Status != repo.CaseOpen {
+		return nil
+	}
+	return e.repo.ResetAssigneesByKind(ctx, caseRow.ID, repo.KindOptional)
 }
 
 func (e *Engine) updateCaseStatus(ctx context.Context, caseRow *repo.Case, status string, now time.Time) (*repo.Case, error) {

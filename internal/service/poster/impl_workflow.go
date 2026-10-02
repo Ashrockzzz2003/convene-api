@@ -38,6 +38,11 @@ func (s *impl) Submit(
 		if err != nil {
 			return err
 		}
+		if head.Status == models.StatusRejected {
+			if err := txs.approvalEngine().ReopenCase(ctx, approvalrepo.SubjectPoster, lineageID); err != nil {
+				return err
+			}
+		}
 		if err := txs.ensurePosterCase(ctx, head.OrgID, lineageID, head.RequestedByUserID); err != nil {
 			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 				SetCustAppError(custerr.SetErr(err))
@@ -62,6 +67,7 @@ func (s *impl) Cancel(
 			models.StatusDraft:    true,
 			models.StatusInReview: true,
 			models.StatusRejected: true,
+			models.StatusApproved: true,
 		})
 		if err != nil {
 			return err
@@ -106,21 +112,38 @@ func (s *impl) recordReview(
 		if err != nil {
 			return err
 		}
-		if head.Status != models.StatusInReview {
+		if approve && head.Status != models.StatusInReview {
 			return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 				SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot review from status %s", head.Status)))
+		}
+		if !approve && head.Status != models.StatusInReview && head.Status != models.StatusApproved {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+				SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot review from status %s", head.Status)))
+		}
+		if head.Status == models.StatusApproved {
+			if err := txs.approvalEngine().ReopenCase(ctx, approvalrepo.SubjectPoster, lineageID); err != nil {
+				return err
+			}
 		}
 		if err := txs.ensurePosterCase(ctx, head.OrgID, lineageID, head.RequestedByUserID); err != nil {
 			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 				SetCustAppError(custerr.SetErr(err))
 		}
 
+		global := principal.IsPlatformAdministrator || principal.IsGeneralAdmin
+		overrideBy := ""
+		if principal.IsPlatformAdministrator {
+			overrideBy = "platform administrator"
+		} else if principal.IsGeneralAdmin {
+			overrideBy = "general administrator"
+		}
 		result, err := txs.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectPoster, lineageID, approval.DecisionInput{
 			ActorUserID:      principal.UserID,
 			Approve:          approve,
 			Reason:           reason,
-			OpenSlotEligible: txs.canAuthorize(principal, "poster.review", &head.OrgID),
-			PlatformOverride: principal.IsPlatformAdministrator,
+			OpenSlotEligible: txs.canAuthorize(principal, "poster.review", &head.OrgID) || principal.IsGeneralAdmin,
+			PlatformOverride: global,
+			OverrideBy:       overrideBy,
 		})
 		if err != nil {
 			return err
@@ -133,6 +156,9 @@ func (s *impl) recordReview(
 		}
 		if approve {
 			detail += " APPROVED"
+			if global {
+				detail += " GLOBAL"
+			}
 		} else {
 			detail += " REJECTED"
 		}

@@ -51,6 +51,21 @@ func (s *impl) Update(
 		dueAt = req.DueAt
 	}
 
+	venueID := head.VenueID
+	eventID := head.EventID
+	venueName := head.VenueName
+	eventName := head.EventName
+	if req.UpdateLinks {
+		resolvedVenue, resolvedEvent, resolvedVenueName, resolvedEventName, _, _, resolveErr := s.resolveVenueEvent(ctx, req.VenueID, req.EventID)
+		if resolveErr != nil {
+			return out, resolveErr
+		}
+		venueID = resolvedVenue
+		eventID = resolvedEvent
+		venueName = resolvedVenueName
+		eventName = resolvedEventName
+	}
+
 	now := nowUTC()
 	err = s.inTx(ctx, func(txs *impl) error {
 		row, err := txs.store.GetPosterRepo().InsertPoster(ctx, repo.InsertPosterParams{
@@ -58,14 +73,14 @@ func (s *impl) Update(
 			LineageID:         head.LineageID,
 			Version:           head.Version + 1,
 			OrgID:             head.OrgID,
-			VenueID:           head.VenueID,
-			EventID:           head.EventID,
+			VenueID:           venueID,
+			EventID:           eventID,
 			Title:             title,
 			Details:           details,
 			PosterType:        posterType,
 			Status:            head.Status,
-			VenueName:         head.VenueName,
-			EventName:         head.EventName,
+			VenueName:         venueName,
+			EventName:         eventName,
 			RequestedByUserID: head.RequestedByUserID,
 			AssignedDesigner:  designer,
 			RejectionReason:   head.RejectionReason,

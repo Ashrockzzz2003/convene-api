@@ -36,4 +36,5 @@ type Service interface {
 
 	AddReviewers(ctx context.Context, principal authmodels.AuthenticatedPrincipal, lineageID uuid.UUID, req *models.AddReviewersRequest) (models.PosterDTO, error)
 	RemoveReviewer(ctx context.Context, principal authmodels.AuthenticatedPrincipal, lineageID, userID uuid.UUID) (models.PosterDTO, error)
+	SearchPeople(ctx context.Context, principal authmodels.AuthenticatedPrincipal, q string) (models.SearchPeopleResponse, error)
 }

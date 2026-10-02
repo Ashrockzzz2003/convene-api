@@ -18,6 +18,14 @@ import (
 
 const targetTypePoster = "poster"
 
+func (s *impl) lookupUserDisplay(ctx context.Context, userID uuid.UUID) (name, email string) {
+	u, err := s.store.GetStaffRepo().GetUserByID(ctx, userID)
+	if err != nil || u == nil {
+		return "", ""
+	}
+	return u.Name, u.EmailNormalized
+}
+
 func toACLPrincipal(p authmodels.AuthenticatedPrincipal) acl.Principal {
 	ms := make([]acl.Membership, 0, len(p.Memberships))
 	for _, m := range p.Memberships {
@@ -274,11 +282,12 @@ func (s *impl) enrichDetail(ctx context.Context, head *repo.Poster) (models.Post
 	}
 	dto.Comments = make([]models.CommentDTO, 0, len(comments))
 	for _, c := range comments {
-		name, _ := s.store.GetPosterRepo().GetUserName(ctx, c.AuthorUserID)
+		name, email := s.lookupUserDisplay(ctx, c.AuthorUserID)
 		dto.Comments = append(dto.Comments, models.CommentDTO{
 			ID:           c.ID,
 			AuthorUserID: c.AuthorUserID,
 			AuthorName:   name,
+			AuthorEmail:  email,
 			Body:         c.Body,
 			CreatedAt:    c.CreatedAt,
 		})
@@ -289,7 +298,7 @@ func (s *impl) enrichDetail(ctx context.Context, head *repo.Poster) (models.Post
 		return dto, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
 	}
-	dto.Timeline = mapTimeline(timeline)
+	dto.Timeline = s.mapTimeline(ctx, timeline)
 
 	if err := s.attachReviewers(ctx, &dto, head.LineageID); err != nil {
 		return dto, err
@@ -371,6 +380,7 @@ func (s *impl) attachReviewers(ctx context.Context, dto *models.PosterDTO, linea
 		}
 		var userID uuid.UUID
 		name := ""
+		email := ""
 		if a.UserID != nil {
 			userID = *a.UserID
 			if a.UserName != nil {
@@ -378,14 +388,15 @@ func (s *impl) attachReviewers(ctx context.Context, dto *models.PosterDTO, linea
 			} else {
 				name, _ = s.store.GetPosterRepo().GetUserName(ctx, userID)
 			}
+			if a.UserEmail != nil {
+				email = *a.UserEmail
+			}
 		}
 		status := a.Status
-		if status == approvalrepo.StatusSkipped {
-			status = models.ReviewerStatusApproved
-		}
 		dto.Reviewers = append(dto.Reviewers, models.ReviewerDTO{
 			UserID:    userID,
 			Name:      name,
+			Email:     email,
 			Kind:      kind,
 			Status:    status,
 			Reason:    a.Reason,
@@ -421,9 +432,10 @@ func (s *impl) mapAttachmentsWithURL(ctx context.Context, rows []repo.Attachment
 	return out
 }
 
-func mapTimeline(rows []repo.TimelineEvent) []models.TimelineDTO {
+func (s *impl) mapTimeline(ctx context.Context, rows []repo.TimelineEvent) []models.TimelineDTO {
 	out := make([]models.TimelineDTO, 0, len(rows))
 	for _, t := range rows {
+		name, email := s.lookupUserDisplay(ctx, t.ActorUserID)
 		out = append(out, models.TimelineDTO{
 			ID:          t.ID,
 			Version:     t.Version,
@@ -431,6 +443,8 @@ func mapTimeline(rows []repo.TimelineEvent) []models.TimelineDTO {
 			Message:     t.Message,
 			Detail:      t.Detail,
 			ActorUserID: t.ActorUserID,
+			ActorName:   name,
+			ActorEmail:  email,
 			OccurredAt:  t.OccurredAt,
 		})
 	}
@@ -469,7 +483,7 @@ func filterHeads(rows []repo.Poster, query models.ListPostersQuery) []repo.Poste
 
 func canEditStatus(status string) bool {
 	switch status {
-	case models.StatusDraft, models.StatusInReview, models.StatusRejected:
+	case models.StatusDraft, models.StatusInReview, models.StatusRejected, models.StatusApproved:
 		return true
 	default:
 		return false

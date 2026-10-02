@@ -46,6 +46,7 @@ const (
 	ReviewerStatusPending  = "PENDING"
 	ReviewerStatusApproved = "APPROVED"
 	ReviewerStatusRejected = "REJECTED"
+	ReviewerStatusSkipped  = "SKIPPED"
 
 	TargetTypePoster = "poster"
 )
@@ -75,6 +76,7 @@ type CommentDTO struct {
 	ID           uuid.UUID `json:"id"`
 	AuthorUserID uuid.UUID `json:"author_user_id"`
 	AuthorName   string    `json:"author_name,omitempty"`
+	AuthorEmail  string    `json:"author_email,omitempty"`
 	Body         string    `json:"body"`
 	CreatedAt    time.Time `json:"created_at"`
 }
@@ -86,6 +88,8 @@ type TimelineDTO struct {
 	Message     string    `json:"message"`
 	Detail      *string   `json:"detail,omitempty"`
 	ActorUserID uuid.UUID `json:"actor_user_id"`
+	ActorName   string    `json:"actor_name,omitempty"`
+	ActorEmail  string    `json:"actor_email,omitempty"`
 	OccurredAt  time.Time `json:"occurred_at"`
 }
 
@@ -112,6 +116,7 @@ type ReviewSummaryDTO struct {
 type ReviewerDTO struct {
 	UserID    uuid.UUID  `json:"user_id"`
 	Name      string     `json:"name,omitempty"`
+	Email     string     `json:"email,omitempty"`
 	Kind      string     `json:"kind"`
 	Status    string     `json:"status"`
 	Reason    *string    `json:"reason,omitempty"`
@@ -259,11 +264,16 @@ type UpdatePosterRequest struct {
 	PosterType       *string    `json:"poster_type"`
 	AssignedDesigner *string    `json:"assigned_designer"`
 	DueAt            *time.Time `json:"due_at"`
+	// UpdateLinks applies VenueID/EventID (nil clears). Needed because JSON null
+	// can't be distinguished from "field omitted" on *uuid.UUID alone.
+	UpdateLinks bool       `json:"update_links"`
+	VenueID     *uuid.UUID `json:"venue_id"`
+	EventID     *uuid.UUID `json:"event_id"`
 }
 
 func (r *UpdatePosterRequest) Validate() error {
 	if r.Title == nil && r.Details == nil && r.PosterType == nil &&
-		r.AssignedDesigner == nil && r.DueAt == nil {
+		r.AssignedDesigner == nil && r.DueAt == nil && !r.UpdateLinks {
 		return fmt.Errorf("at least one field is required")
 	}
 	if r.Title != nil {
@@ -326,6 +336,20 @@ func ParseUserID(raw string) (uuid.UUID, error) {
 		return uuid.Nil, fmt.Errorf("invalid user id")
 	}
 	return id, nil
+}
+
+type PersonDTO struct {
+	ID    uuid.UUID `json:"id"`
+	Name  string    `json:"name"`
+	Email string    `json:"email"`
+}
+
+type SearchPeopleResponse struct {
+	People []PersonDTO `json:"people"`
+}
+
+func ParseSearchPeopleQuery(q url.Values) string {
+	return strings.TrimSpace(q.Get("q"))
 }
 
 type UploadAttachmentInput struct {

@@ -377,6 +377,7 @@ ORDER BY occurred_at DESC;
 -- name: GetUserNameByID :one
 SELECT
   id,
-  name
+  name,
+  email_normalized
 FROM "user"
 WHERE id = $1;

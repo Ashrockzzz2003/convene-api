@@ -228,20 +228,22 @@ func (q *Queries) GetPosterHeadByLineageID(ctx context.Context, db DBTX, lineage
 const getUserNameByID = `-- name: GetUserNameByID :one
 SELECT
   id,
-  name
+  name,
+  email_normalized
 FROM "user"
 WHERE id = $1
 `
 
 type GetUserNameByIDRow struct {
-	ID   uuid.UUID `db:"id" json:"id"`
-	Name string    `db:"name" json:"name"`
+	ID              uuid.UUID `db:"id" json:"id"`
+	Name            string    `db:"name" json:"name"`
+	EmailNormalized string    `db:"email_normalized" json:"email_normalized"`
 }
 
 func (q *Queries) GetUserNameByID(ctx context.Context, db DBTX, id uuid.UUID) (*GetUserNameByIDRow, error) {
 	row := db.QueryRow(ctx, getUserNameByID, id)
 	var i GetUserNameByIDRow
-	err := row.Scan(&i.ID, &i.Name)
+	err := row.Scan(&i.ID, &i.Name, &i.EmailNormalized)
 	return &i, err
 }
 

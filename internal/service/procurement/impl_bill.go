@@ -146,6 +146,68 @@ func (s *impl) GetBill(ctx context.Context, principal authmodels.AuthenticatedPr
 	return s.mapBillDTO(ctx, bill)
 }
 
+func (s *impl) UpdateBill(
+	ctx context.Context,
+	principal authmodels.AuthenticatedPrincipal,
+	billID uuid.UUID,
+	req *models.UpdateBillRequest,
+) (models.BillDTO, error) {
+	var out models.BillDTO
+	bill, err := s.store.GetProcurementRepo().GetBillByID(ctx, billID)
+	if err != nil || bill == nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+	}
+	if bill.UploadedByUserID != principal.UserID && !s.canAuthorize(principal, "bill.write", &bill.OrgID) {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
+	}
+	switch bill.Status {
+	case models.StatusDraft, models.StatusRejected, models.StatusApproved:
+	default:
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot edit bill from %s", bill.Status)))
+	}
+
+	now := nowUTC()
+	err = s.inTx(ctx, func(txs *impl) error {
+		updated, err := txs.store.GetProcurementRepo().UpdateBillAmount(ctx, bill.ID, req.AmountCents, now)
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if updated == nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+				SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot edit bill from %s", bill.Status)))
+		}
+		// Approved edit withdraws approval so the uploader can re-submit for review
+		// (same reopen path as rejected → submit).
+		if bill.Status == models.StatusApproved {
+			if err := txs.approvalEngine().ReopenCase(ctx, approvalrepo.SubjectBill, bill.ID); err != nil {
+				return err
+			}
+			flipped, err := txs.store.GetProcurementRepo().UpdateBillStatus(ctx, bill.ID, models.StatusDraft, models.StatusApproved, nil, now)
+			if err != nil {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+					SetCustAppError(custerr.SetErr(err))
+			}
+			if flipped == nil {
+				return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+					SetCustAppError(custerr.SetMessage("status changed concurrently"))
+			}
+			updated = flipped
+			detail := fmt.Sprintf("%s → %s", models.StatusApproved, models.StatusDraft)
+			if err := txs.appendTimeline(ctx, bill.ProcurementID, models.TimelineStatusChanged, "Status changed", &detail, principal.UserID, now); err != nil {
+				return err
+			}
+		}
+		if err := txs.appendTimeline(ctx, bill.ProcurementID, models.TimelineBillEdited, "Bill edited", nil, principal.UserID, now); err != nil {
+			return err
+		}
+		out, err = txs.mapBillDTO(ctx, updated)
+		return err
+	})
+	return out, err
+}
+
 func (s *impl) SubmitBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID, req *models.SubmitProcurementRequest) (models.BillDTO, error) {
 	var out models.BillDTO
 	bill, err := s.store.GetProcurementRepo().GetBillByID(ctx, billID)
@@ -161,6 +223,11 @@ func (s *impl) SubmitBill(ctx context.Context, principal authmodels.Authenticate
 	}
 	now := nowUTC()
 	err = s.inTx(ctx, func(txs *impl) error {
+		if bill.Status == models.StatusRejected {
+			if err := txs.approvalEngine().ReopenCase(ctx, approvalrepo.SubjectBill, bill.ID); err != nil {
+				return err
+			}
+		}
 		vert := bill.VerticalOrgID
 		_, _, err := txs.approvalEngine().OpenCase(ctx, approval.OpenCaseInput{
 			PolicyKey:       approval.PolicyBillDefault,
@@ -226,21 +293,38 @@ func (s *impl) recordBillReview(ctx context.Context, principal authmodels.Authen
 	if err != nil || bill == nil {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
 	}
-	if bill.Status != models.StatusInReview {
+	if approve && bill.Status != models.StatusInReview {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot review bill from %s", bill.Status)))
+	}
+	if !approve && bill.Status != models.StatusInReview && bill.Status != models.StatusApproved {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot review bill from %s", bill.Status)))
 	}
 	err = s.inTx(ctx, func(txs *impl) error {
+		if bill.Status == models.StatusApproved {
+			if err := txs.approvalEngine().ReopenCase(ctx, approvalrepo.SubjectBill, billID); err != nil {
+				return err
+			}
+		}
 		openOK := false
 		if cur, err := txs.approvalEngine().CurrentMandatory(ctx, approvalrepo.SubjectBill, billID); err == nil && cur != nil && cur.OrgID != nil {
 			openOK = txs.canAuthorize(principal, "procurement.approve", cur.OrgID)
+		}
+		global := principal.IsPlatformAdministrator || principal.IsGeneralAdmin
+		overrideBy := ""
+		if principal.IsPlatformAdministrator {
+			overrideBy = "platform administrator"
+		} else if principal.IsGeneralAdmin {
+			overrideBy = "general administrator"
 		}
 		result, err := txs.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectBill, billID, approval.DecisionInput{
 			ActorUserID:      principal.UserID,
 			Approve:          approve,
 			Reason:           reason,
-			OpenSlotEligible: openOK,
-			PlatformOverride: principal.IsPlatformAdministrator,
+			OpenSlotEligible: openOK || principal.IsGeneralAdmin,
+			PlatformOverride: global,
+			OverrideBy:       overrideBy,
 		})
 		if err != nil {
 			return err

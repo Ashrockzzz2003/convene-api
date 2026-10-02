@@ -27,7 +27,7 @@ func (s *impl) List(
 			if err := s.authorize(principal, "status.read", &rows[i].OrgID); err != nil {
 				continue
 			}
-			filtered = append(filtered, mapDTO(&rows[i]))
+			filtered = append(filtered, s.mapDTO(ctx, &rows[i]))
 		}
 		resp.Updates = filtered
 		return resp, nil
@@ -41,6 +41,6 @@ func (s *impl) List(
 		return resp, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
 	}
-	resp.Updates = mapDTOList(rows)
+	resp.Updates = s.mapDTOList(ctx, rows)
 	return resp, nil
 }

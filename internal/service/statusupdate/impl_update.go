@@ -71,7 +71,7 @@ func (s *impl) Update(
 		if row == nil {
 			return custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
 		}
-		out = mapDTO(row)
+		out = txs.mapDTO(ctx, row)
 		return nil
 	})
 	return out, err

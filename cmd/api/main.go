@@ -14,9 +14,10 @@ import (
 )
 
 func Serve(appID, env string) {
-	// TODO: Find out a better way to setup log-level and file-path
-	// than reading from env.
-	log, err := logger.New(appID, env, "info", true)
+	// File sink needs a writable CWD; Cloud Run (distroless nonroot) does not.
+	// Prefer stdout/stderr so logs land in the platform log stream.
+	logToFile := env == "dev"
+	log, err := logger.New(appID, env, "info", logToFile)
 	if err != nil {
 		panic(err)
 	}

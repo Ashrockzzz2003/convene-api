@@ -115,6 +115,14 @@ func mapProcurement(row *repo.Procurement) models.ProcurementDTO {
 	}
 }
 
+func (s *impl) lookupUserDisplay(ctx context.Context, userID uuid.UUID) (name, email string) {
+	u, err := s.store.GetStaffRepo().GetUserByID(ctx, userID)
+	if err != nil || u == nil {
+		return "", ""
+	}
+	return u.Name, u.EmailNormalized
+}
+
 func (s *impl) enrichProcurement(ctx context.Context, row *repo.Procurement) (models.ProcurementDTO, error) {
 	dto := mapProcurement(row)
 	assignees, _, err := s.approvalEngine().Enrich(ctx, approvalrepo.SubjectProcurement, row.ID)
@@ -131,9 +139,10 @@ func (s *impl) enrichProcurement(ctx context.Context, row *repo.Procurement) (mo
 	}
 	dto.Comments = make([]models.CommentDTO, 0, len(comments))
 	for _, c := range comments {
-		name, _ := s.store.GetProcurementRepo().GetUserName(ctx, c.AuthorUserID)
+		name, email := s.lookupUserDisplay(ctx, c.AuthorUserID)
 		dto.Comments = append(dto.Comments, models.CommentDTO{
-			ID: c.ID, AuthorUserID: c.AuthorUserID, AuthorName: name, Body: c.Body, CreatedAt: c.CreatedAt,
+			ID: c.ID, AuthorUserID: c.AuthorUserID, AuthorName: name, AuthorEmail: email,
+			Body: c.Body, CreatedAt: c.CreatedAt,
 		})
 	}
 
@@ -144,8 +153,10 @@ func (s *impl) enrichProcurement(ctx context.Context, row *repo.Procurement) (mo
 	}
 	dto.Timeline = make([]models.TimelineDTO, 0, len(timeline))
 	for _, t := range timeline {
+		name, email := s.lookupUserDisplay(ctx, t.ActorUserID)
 		dto.Timeline = append(dto.Timeline, models.TimelineDTO{
-			ID: t.ID, Kind: t.Kind, Message: t.Message, Detail: t.Detail, ActorUserID: t.ActorUserID, OccurredAt: t.OccurredAt,
+			ID: t.ID, Kind: t.Kind, Message: t.Message, Detail: t.Detail,
+			ActorUserID: t.ActorUserID, ActorName: name, ActorEmail: email, OccurredAt: t.OccurredAt,
 		})
 	}
 
@@ -178,6 +189,9 @@ func mapAssignees(assignees []approvalrepo.Assignee) ([]models.ReviewerDTO, *mod
 		}
 		if a.UserName != nil {
 			dto.Name = *a.UserName
+		}
+		if a.UserEmail != nil {
+			dto.Email = *a.UserEmail
 		}
 		out = append(out, dto)
 		if a.Kind != approvalrepo.KindMandatory {

@@ -128,6 +128,7 @@ routes:
   - { method: POST, path: /procurement/:id/bills/presign, permission: bill.write, scope: org }
   - { method: POST, path: /procurement/:id/bills/confirm, permission: bill.write, scope: org }
   - { method: GET, path: /procurement/bill/:billId, permission: bill.read, scope: org }
+  - { method: PATCH, path: /procurement/bill/:billId, permission: bill.write, scope: org }
   - { method: POST, path: /procurement/bill/:billId/submit, permission: bill.write, scope: org }
   - { method: POST, path: /procurement/bill/:billId/approve, permission: procurement.approve, scope: org }
   - { method: POST, path: /procurement/bill/:billId/reject, permission: procurement.approve, scope: org }

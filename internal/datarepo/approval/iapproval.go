@@ -8,9 +8,9 @@ import (
 )
 
 const (
-	SubjectPoster       = "POSTER"
-	SubjectProcurement  = "PROCUREMENT"
-	SubjectBill         = "BILL"
+	SubjectPoster      = "POSTER"
+	SubjectProcurement = "PROCUREMENT"
+	SubjectBill        = "BILL"
 
 	CaseOpen      = "OPEN"
 	CaseApproved  = "APPROVED"
@@ -27,14 +27,14 @@ const (
 )
 
 type Case struct {
-	ID              uuid.UUID
-	SubjectType     string
-	SubjectID       uuid.UUID
-	PolicyKey       string
-	ProposerUserID  uuid.UUID
-	Status          string
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	ID             uuid.UUID
+	SubjectType    string
+	SubjectID      uuid.UUID
+	PolicyKey      string
+	ProposerUserID uuid.UUID
+	Status         string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 type Assignee struct {
@@ -54,6 +54,7 @@ type Assignee struct {
 	OrgSlug   *string
 	RoleName  *string
 	UserName  *string
+	UserEmail *string
 }
 
 type InsertCaseParams struct {
@@ -103,6 +104,8 @@ type DataRepo interface {
 	ListAssigneesByCaseID(ctx context.Context, caseID uuid.UUID) ([]Assignee, error)
 	UpdateAssigneeDecision(ctx context.Context, id uuid.UUID, userID *uuid.UUID, status string, reason *string, decidedAt *time.Time, skipped bool) (*Assignee, error)
 	DeleteOptionalAssigneePending(ctx context.Context, caseID, userID uuid.UUID) (int64, error)
+	ResetDecidedAssignees(ctx context.Context, caseID uuid.UUID) error
+	ResetAssigneesByKind(ctx context.Context, caseID uuid.UUID, kind string) error
 
 	GetOrganizationBySlug(ctx context.Context, slug string) (*Org, error)
 	GetOrganizationByID(ctx context.Context, id uuid.UUID) (*Org, error)

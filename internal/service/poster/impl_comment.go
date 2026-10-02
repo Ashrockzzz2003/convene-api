@@ -31,11 +31,12 @@ func (s *impl) ListComments(
 	}
 	out.Comments = make([]models.CommentDTO, 0, len(comments))
 	for _, c := range comments {
-		name, _ := s.store.GetPosterRepo().GetUserName(ctx, c.AuthorUserID)
+		name, email := s.lookupUserDisplay(ctx, c.AuthorUserID)
 		out.Comments = append(out.Comments, models.CommentDTO{
 			ID:           c.ID,
 			AuthorUserID: c.AuthorUserID,
 			AuthorName:   name,
+			AuthorEmail:  email,
 			Body:         c.Body,
 			CreatedAt:    c.CreatedAt,
 		})
@@ -73,11 +74,12 @@ func (s *impl) CreateComment(
 		if err := txs.appendTimeline(ctx, head.ID, models.TimelineCommentAdded, "Comment added", nil, principal.UserID, now); err != nil {
 			return err
 		}
-		name, _ := txs.store.GetPosterRepo().GetUserName(ctx, principal.UserID)
+		name, email := txs.lookupUserDisplay(ctx, principal.UserID)
 		out = models.CommentDTO{
 			ID:           row.ID,
 			AuthorUserID: row.AuthorUserID,
 			AuthorName:   name,
+			AuthorEmail:  email,
 			Body:         row.Body,
 			CreatedAt:    row.CreatedAt,
 		}
@@ -104,6 +106,6 @@ func (s *impl) ListTimeline(
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
 	}
-	out.Timeline = mapTimeline(rows)
+	out.Timeline = s.mapTimeline(ctx, rows)
 	return out, nil
 }

@@ -25,8 +25,11 @@ func (s *impl) ListComments(ctx context.Context, principal authmodels.Authentica
 	}
 	out := make([]models.CommentDTO, 0, len(comments))
 	for _, c := range comments {
-		name, _ := s.store.GetProcurementRepo().GetUserName(ctx, c.AuthorUserID)
-		out = append(out, models.CommentDTO{ID: c.ID, AuthorUserID: c.AuthorUserID, AuthorName: name, Body: c.Body, CreatedAt: c.CreatedAt})
+		name, email := s.lookupUserDisplay(ctx, c.AuthorUserID)
+		out = append(out, models.CommentDTO{
+			ID: c.ID, AuthorUserID: c.AuthorUserID, AuthorName: name, AuthorEmail: email,
+			Body: c.Body, CreatedAt: c.CreatedAt,
+		})
 	}
 	return out, nil
 }
@@ -52,8 +55,11 @@ func (s *impl) AddComment(ctx context.Context, principal authmodels.Authenticate
 		if err := txs.appendTimeline(ctx, id, models.TimelineCommentAdded, "Comment added", nil, principal.UserID, now); err != nil {
 			return err
 		}
-		name, _ := txs.store.GetProcurementRepo().GetUserName(ctx, principal.UserID)
-		out = models.CommentDTO{ID: c.ID, AuthorUserID: c.AuthorUserID, AuthorName: name, Body: c.Body, CreatedAt: c.CreatedAt}
+		name, email := txs.lookupUserDisplay(ctx, principal.UserID)
+		out = models.CommentDTO{
+			ID: c.ID, AuthorUserID: c.AuthorUserID, AuthorName: name, AuthorEmail: email,
+			Body: c.Body, CreatedAt: c.CreatedAt,
+		}
 		return nil
 	})
 	return out, err
@@ -95,7 +101,11 @@ func (s *impl) ListTimeline(ctx context.Context, principal authmodels.Authentica
 	}
 	out := make([]models.TimelineDTO, 0, len(rows))
 	for _, t := range rows {
-		out = append(out, models.TimelineDTO{ID: t.ID, Kind: t.Kind, Message: t.Message, Detail: t.Detail, ActorUserID: t.ActorUserID, OccurredAt: t.OccurredAt})
+		name, email := s.lookupUserDisplay(ctx, t.ActorUserID)
+		out = append(out, models.TimelineDTO{
+			ID: t.ID, Kind: t.Kind, Message: t.Message, Detail: t.Detail,
+			ActorUserID: t.ActorUserID, ActorName: name, ActorEmail: email, OccurredAt: t.OccurredAt,
+		})
 	}
 	return out, nil
 }

@@ -314,6 +314,22 @@ func (r *repoImpl) UpdateBillStatus(ctx context.Context, id uuid.UUID, status, f
 	return mapBill(row), nil
 }
 
+func (r *repoImpl) UpdateBillAmount(ctx context.Context, id uuid.UUID, amountCents *int64, now time.Time) (*Bill, error) {
+	q := dbqueries.New()
+	row, err := q.UpdateBillAmount(ctx, r.dbtx, &dbqueries.UpdateBillAmountParams{
+		ID:          id,
+		AmountCents: int8Ptr(amountCents),
+		UpdatedAt:   timeVal(now),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return mapBill(row), nil
+}
+
 func (r *repoImpl) DeleteBill(ctx context.Context, id uuid.UUID) (int64, error) {
 	q := dbqueries.New()
 	return q.DeleteBill(ctx, r.dbtx, id)

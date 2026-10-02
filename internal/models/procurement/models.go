@@ -25,6 +25,7 @@ const (
 	TimelineCommentAdded   = "COMMENT_ADDED"
 	TimelineReviewRecorded = "REVIEW_RECORDED"
 	TimelineBillAdded      = "BILL_ADDED"
+	TimelineBillEdited     = "BILL_EDITED"
 )
 
 type StageAssigneeDTO struct {
@@ -35,6 +36,7 @@ type StageAssigneeDTO struct {
 type ReviewerDTO struct {
 	UserID    *uuid.UUID `json:"user_id,omitempty"`
 	Name      string     `json:"name,omitempty"`
+	Email     string     `json:"email,omitempty"`
 	Kind      string     `json:"kind"`
 	OrgSlug   *string    `json:"org_slug,omitempty"`
 	RoleName  *string    `json:"role_name,omitempty"`
@@ -133,6 +135,7 @@ type CommentDTO struct {
 	ID           uuid.UUID `json:"id"`
 	AuthorUserID uuid.UUID `json:"author_user_id"`
 	AuthorName   string    `json:"author_name,omitempty"`
+	AuthorEmail  string    `json:"author_email,omitempty"`
 	Body         string    `json:"body"`
 	CreatedAt    time.Time `json:"created_at"`
 }
@@ -143,6 +146,8 @@ type TimelineDTO struct {
 	Message     string    `json:"message"`
 	Detail      *string   `json:"detail,omitempty"`
 	ActorUserID uuid.UUID `json:"actor_user_id"`
+	ActorName   string    `json:"actor_name,omitempty"`
+	ActorEmail  string    `json:"actor_email,omitempty"`
 	OccurredAt  time.Time `json:"occurred_at"`
 }
 
@@ -217,6 +222,21 @@ func (r *ConfirmBillRequest) Validate() error {
 	}
 	if strings.TrimSpace(r.FileType) == "" {
 		return fmt.Errorf("file_type is required")
+	}
+	return nil
+}
+
+// UpdateBillRequest edits mutable bill metadata (DRAFT / REJECTED only).
+type UpdateBillRequest struct {
+	AmountCents *int64 `json:"amount_cents"`
+}
+
+func (r *UpdateBillRequest) Validate() error {
+	if r.AmountCents == nil {
+		return fmt.Errorf("amount_cents is required")
+	}
+	if *r.AmountCents < 0 {
+		return fmt.Errorf("amount_cents must be >= 0")
 	}
 	return nil
 }

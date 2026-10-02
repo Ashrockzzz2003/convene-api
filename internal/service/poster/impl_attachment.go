@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
+	approvalrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/approval"
 	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/poster"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
@@ -111,6 +112,10 @@ func (s *impl) ConfirmAttachment(
 	if sizeBytes > 0 {
 		sizePtr = &sizeBytes
 	}
+	nextStatus := head.Status
+	if head.Status == models.StatusApproved {
+		nextStatus = models.StatusInReview
+	}
 	err = s.inTx(ctx, func(txs *impl) error {
 		row, err := txs.store.GetPosterRepo().InsertPoster(ctx, repo.InsertPosterParams{
 			ID:                idutils.NewUUID(),
@@ -122,12 +127,12 @@ func (s *impl) ConfirmAttachment(
 			Title:             head.Title,
 			Details:           head.Details,
 			PosterType:        head.PosterType,
-			Status:            head.Status,
+			Status:            nextStatus,
 			VenueName:         head.VenueName,
 			EventName:         head.EventName,
 			RequestedByUserID: head.RequestedByUserID,
 			AssignedDesigner:  head.AssignedDesigner,
-			RejectionReason:   head.RejectionReason,
+			RejectionReason:   nil,
 			DueAt:             head.DueAt,
 			CreatedAt:         now,
 		})
@@ -154,6 +159,19 @@ func (s *impl) ConfirmAttachment(
 		}
 		if err := txs.appendTimeline(ctx, row.ID, models.TimelineVersionUploaded, "Attachment uploaded", ptr(name), principal.UserID, now); err != nil {
 			return err
+		}
+		if head.Status == models.StatusApproved {
+			if err := txs.approvalEngine().ReopenCase(ctx, approvalrepo.SubjectPoster, lineageID); err != nil {
+				return err
+			}
+			statusDetail := fmt.Sprintf("%s → %s", models.StatusApproved, models.StatusInReview)
+			if err := txs.appendTimeline(ctx, row.ID, models.TimelineStatusChanged, "Status changed", &statusDetail, principal.UserID, now); err != nil {
+				return err
+			}
+		} else if head.Status == models.StatusInReview {
+			if err := txs.approvalEngine().ResetOptionalDecisions(ctx, approvalrepo.SubjectPoster, lineageID); err != nil {
+				return err
+			}
 		}
 		out, err = txs.enrichDetail(ctx, row)
 		return err

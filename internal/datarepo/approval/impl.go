@@ -137,6 +137,19 @@ func (r *repoImpl) DeleteOptionalAssigneePending(ctx context.Context, caseID, us
 	})
 }
 
+func (r *repoImpl) ResetDecidedAssignees(ctx context.Context, caseID uuid.UUID) error {
+	q := dbqueries.New()
+	return q.ResetApprovalDecidedAssignees(ctx, r.dbtx, caseID)
+}
+
+func (r *repoImpl) ResetAssigneesByKind(ctx context.Context, caseID uuid.UUID, kind string) error {
+	q := dbqueries.New()
+	return q.ResetApprovalAssigneesByKind(ctx, r.dbtx, &dbqueries.ResetApprovalAssigneesByKindParams{
+		CaseID: caseID,
+		Kind:   kind,
+	})
+}
+
 func (r *repoImpl) GetOrganizationBySlug(ctx context.Context, slug string) (*Org, error) {
 	q := dbqueries.New()
 	row, err := q.GetOrganizationBySlug(ctx, r.dbtx, slug)
@@ -240,6 +253,7 @@ func mapAssigneeList(row *dbqueries.ListApprovalAssigneesByCaseIDRow) Assignee {
 		OrgSlug:   fromPgText(row.OrgSlug),
 		RoleName:  fromPgText(row.RoleName),
 		UserName:  fromPgText(row.UserName),
+		UserEmail: fromPgText(row.UserEmail),
 	}
 }
 
