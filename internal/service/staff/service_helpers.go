@@ -114,6 +114,8 @@ func mapDTO(u *repo.User, orgs []repo.OrgMembership, provisional string, isGener
 		Name:           u.Name,
 		Email:          u.EmailNormalized,
 		Phone:          u.Phone,
+		Type:           u.UserType,
+		DemoPassword:   u.DemoPassword,
 		State:          u.State,
 		IsGeneralAdmin: isGeneralAdmin,
 		Orgs:           refs,

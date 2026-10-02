@@ -450,6 +450,30 @@ func (e *Engine) ReopenCase(ctx context.Context, subjectType string, subjectID u
 	return e.repo.ResetDecidedAssignees(ctx, caseRow.ID)
 }
 
+// WithdrawCaseForEdit clears review progress after the subject is edited so it
+// must go through approval again. OPEN cases only reset decisions; terminal
+// cases (APPROVED / REJECTED / CANCELLED) move back to OPEN then reset.
+// No-op when there is no case.
+func (e *Engine) WithdrawCaseForEdit(ctx context.Context, subjectType string, subjectID uuid.UUID) error {
+	caseRow, err := e.repo.GetCaseBySubject(ctx, subjectType, subjectID)
+	if err != nil || caseRow == nil {
+		return err
+	}
+	now := time.Now().UTC()
+	switch caseRow.Status {
+	case repo.CaseOpen:
+		return e.repo.ResetDecidedAssignees(ctx, caseRow.ID)
+	case repo.CaseApproved, repo.CaseRejected, repo.CaseCancelled:
+		if _, err := e.updateCaseStatus(ctx, caseRow, repo.CaseOpen, now); err != nil {
+			return err
+		}
+		return e.repo.ResetDecidedAssignees(ctx, caseRow.ID)
+	default:
+		return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage("approval case cannot be withdrawn for edit"))
+	}
+}
+
 // ResetOptionalDecisions clears optional reviewer chips after artwork changes
 // while the case is still open. No-op when there is no open case.
 func (e *Engine) ResetOptionalDecisions(ctx context.Context, subjectType string, subjectID uuid.UUID) error {

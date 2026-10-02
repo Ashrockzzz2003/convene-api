@@ -13,6 +13,8 @@ type User struct {
 	EmailNormalized         string
 	EmailVerified           bool
 	Phone                   *string
+	UserType                string
+	DemoPassword            bool
 	State                   string
 	IsPlatformAdministrator bool
 	CreatedAt               time.Time
@@ -28,10 +30,12 @@ type OrgMembership struct {
 }
 
 type UpdateProfileParams struct {
-	ID    uuid.UUID
-	Name  *string
-	Phone *string
-	Now   time.Time
+	ID           uuid.UUID
+	Name         *string
+	Phone        *string
+	UserType     *string
+	DemoPassword *bool
+	Now          time.Time
 }
 
 type EnsureMembershipParams struct {

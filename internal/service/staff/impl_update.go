@@ -44,7 +44,7 @@ func (s *impl) Update(
 
 	err = s.inTx(ctx, func(txs *impl) error {
 		now := time.Now().UTC()
-		if req.Name != nil || req.Phone != nil {
+		if req.Name != nil || req.Phone != nil || req.Type != nil {
 			var name *string
 			if req.Name != nil {
 				n := strings.TrimSpace(*req.Name)
@@ -55,11 +55,21 @@ func (s *impl) Update(
 				p := strings.TrimSpace(*req.Phone)
 				phone = &p
 			}
+			var userType *string
+			if req.Type != nil {
+				t, err := models.NormalizeUserType(*req.Type)
+				if err != nil {
+					return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+						SetCustAppError(custerr.SetMessage(err.Error()))
+				}
+				userType = &t
+			}
 			user, err = txs.store.GetStaffRepo().UpdateUserProfile(ctx, repo.UpdateProfileParams{
-				ID:    id,
-				Name:  name,
-				Phone: phone,
-				Now:   now,
+				ID:       id,
+				Name:     name,
+				Phone:    phone,
+				UserType: userType,
+				Now:      now,
 			})
 			if err != nil {
 				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).

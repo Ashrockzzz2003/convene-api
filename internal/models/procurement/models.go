@@ -170,6 +170,7 @@ type BillDTO struct {
 	UpdatedAt        time.Time         `json:"updated_at"`
 	Reviewers        []ReviewerDTO     `json:"reviewers,omitempty"`
 	ReviewSummary    *ReviewSummaryDTO `json:"review_summary,omitempty"`
+	Timeline         []TimelineDTO     `json:"timeline,omitempty"`
 }
 
 type CreateBillMeta struct {

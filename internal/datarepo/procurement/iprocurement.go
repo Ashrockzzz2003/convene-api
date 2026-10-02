@@ -42,6 +42,16 @@ type TimelineEvent struct {
 	OccurredAt    time.Time
 }
 
+type BillTimelineEvent struct {
+	ID          uuid.UUID
+	BillID      uuid.UUID
+	Kind        string
+	Message     string
+	Detail      *string
+	ActorUserID uuid.UUID
+	OccurredAt  time.Time
+}
+
 type Bill struct {
 	ID               uuid.UUID
 	ProcurementID    uuid.UUID
@@ -117,6 +127,9 @@ type DataRepo interface {
 
 	InsertTimeline(ctx context.Context, id, procurementID uuid.UUID, kind, message string, detail *string, actor uuid.UUID, at time.Time) (*TimelineEvent, error)
 	ListTimeline(ctx context.Context, procurementID uuid.UUID) ([]TimelineEvent, error)
+
+	InsertBillTimeline(ctx context.Context, id, billID uuid.UUID, kind, message string, detail *string, actor uuid.UUID, at time.Time) (*BillTimelineEvent, error)
+	ListBillTimeline(ctx context.Context, billID uuid.UUID) ([]BillTimelineEvent, error)
 
 	InsertBill(ctx context.Context, p InsertBillParams) (*Bill, error)
 	GetBillByID(ctx context.Context, id uuid.UUID) (*Bill, error)

@@ -234,6 +234,52 @@ func (r *repoImpl) ListTimeline(ctx context.Context, procurementID uuid.UUID) ([
 	return out, nil
 }
 
+func (r *repoImpl) InsertBillTimeline(ctx context.Context, id, billID uuid.UUID, kind, message string, detail *string, actor uuid.UUID, at time.Time) (*BillTimelineEvent, error) {
+	q := dbqueries.New()
+	row, err := q.InsertBillTimeline(ctx, r.dbtx, &dbqueries.InsertBillTimelineParams{
+		ID:          id,
+		BillID:      billID,
+		Kind:        kind,
+		Message:     message,
+		Detail:      textPtr(detail),
+		ActorUserID: actor,
+		OccurredAt:  timeVal(at),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &BillTimelineEvent{
+		ID:          row.ID,
+		BillID:      row.BillID,
+		Kind:        row.Kind,
+		Message:     row.Message,
+		Detail:      fromPgText(row.Detail),
+		ActorUserID: row.ActorUserID,
+		OccurredAt:  fromPgTime(row.OccurredAt),
+	}, nil
+}
+
+func (r *repoImpl) ListBillTimeline(ctx context.Context, billID uuid.UUID) ([]BillTimelineEvent, error) {
+	q := dbqueries.New()
+	rows, err := q.ListBillTimeline(ctx, r.dbtx, billID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]BillTimelineEvent, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, BillTimelineEvent{
+			ID:          row.ID,
+			BillID:      row.BillID,
+			Kind:        row.Kind,
+			Message:     row.Message,
+			Detail:      fromPgText(row.Detail),
+			ActorUserID: row.ActorUserID,
+			OccurredAt:  fromPgTime(row.OccurredAt),
+		})
+	}
+	return out, nil
+}
+
 func (r *repoImpl) InsertBill(ctx context.Context, p InsertBillParams) (*Bill, error) {
 	q := dbqueries.New()
 	row, err := q.InsertBill(ctx, r.dbtx, &dbqueries.InsertBillParams{

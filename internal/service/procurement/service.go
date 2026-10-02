@@ -36,4 +36,5 @@ type Service interface {
 	ApproveBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID) (models.BillDTO, error)
 	RejectBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID, req *models.RejectRequest) (models.BillDTO, error)
 	DeleteBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID) error
+	ListBillTimeline(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID) ([]models.TimelineDTO, error)
 }

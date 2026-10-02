@@ -46,6 +46,8 @@ SELECT
   email_normalized,
   email_verified,
   phone,
+  user_type,
+  demo_password,
   state,
   is_platform_administrator,
   created_at,
@@ -60,6 +62,8 @@ type GetUserByIDRow struct {
 	EmailNormalized         string           `db:"email_normalized" json:"email_normalized"`
 	EmailVerified           bool             `db:"email_verified" json:"email_verified"`
 	Phone                   pgtype.Text      `db:"phone" json:"phone"`
+	UserType                string           `db:"user_type" json:"user_type"`
+	DemoPassword            bool             `db:"demo_password" json:"demo_password"`
 	State                   string           `db:"state" json:"state"`
 	IsPlatformAdministrator bool             `db:"is_platform_administrator" json:"is_platform_administrator"`
 	CreatedAt               pgtype.Timestamp `db:"created_at" json:"created_at"`
@@ -75,6 +79,8 @@ func (q *Queries) GetUserByID(ctx context.Context, db DBTX, id uuid.UUID) (*GetU
 		&i.EmailNormalized,
 		&i.EmailVerified,
 		&i.Phone,
+		&i.UserType,
+		&i.DemoPassword,
 		&i.State,
 		&i.IsPlatformAdministrator,
 		&i.CreatedAt,
@@ -147,6 +153,8 @@ SELECT
   email_normalized,
   email_verified,
   phone,
+  user_type,
+  demo_password,
   state,
   is_platform_administrator,
   created_at,
@@ -161,6 +169,8 @@ type ListUsersRow struct {
 	EmailNormalized         string           `db:"email_normalized" json:"email_normalized"`
 	EmailVerified           bool             `db:"email_verified" json:"email_verified"`
 	Phone                   pgtype.Text      `db:"phone" json:"phone"`
+	UserType                string           `db:"user_type" json:"user_type"`
+	DemoPassword            bool             `db:"demo_password" json:"demo_password"`
 	State                   string           `db:"state" json:"state"`
 	IsPlatformAdministrator bool             `db:"is_platform_administrator" json:"is_platform_administrator"`
 	CreatedAt               pgtype.Timestamp `db:"created_at" json:"created_at"`
@@ -182,6 +192,8 @@ func (q *Queries) ListUsers(ctx context.Context, db DBTX) ([]*ListUsersRow, erro
 			&i.EmailNormalized,
 			&i.EmailVerified,
 			&i.Phone,
+			&i.UserType,
+			&i.DemoPassword,
 			&i.State,
 			&i.IsPlatformAdministrator,
 			&i.CreatedAt,
@@ -204,6 +216,8 @@ SELECT DISTINCT
   u.email_normalized,
   u.email_verified,
   u.phone,
+  u.user_type,
+  u.demo_password,
   u.state,
   u.is_platform_administrator,
   u.created_at,
@@ -222,6 +236,8 @@ type ListUsersByOrgIDsRow struct {
 	EmailNormalized         string           `db:"email_normalized" json:"email_normalized"`
 	EmailVerified           bool             `db:"email_verified" json:"email_verified"`
 	Phone                   pgtype.Text      `db:"phone" json:"phone"`
+	UserType                string           `db:"user_type" json:"user_type"`
+	DemoPassword            bool             `db:"demo_password" json:"demo_password"`
 	State                   string           `db:"state" json:"state"`
 	IsPlatformAdministrator bool             `db:"is_platform_administrator" json:"is_platform_administrator"`
 	CreatedAt               pgtype.Timestamp `db:"created_at" json:"created_at"`
@@ -243,6 +259,8 @@ func (q *Queries) ListUsersByOrgIDs(ctx context.Context, db DBTX, dollar_1 []uui
 			&i.EmailNormalized,
 			&i.EmailVerified,
 			&i.Phone,
+			&i.UserType,
+			&i.DemoPassword,
 			&i.State,
 			&i.IsPlatformAdministrator,
 			&i.CreatedAt,
@@ -301,6 +319,8 @@ UPDATE "user"
 SET
   name = COALESCE($3, name),
   phone = COALESCE($4, phone),
+  user_type = COALESCE($5, user_type),
+  demo_password = COALESCE($6, demo_password),
   updated_at = $2
 WHERE id = $1
 RETURNING
@@ -309,6 +329,8 @@ RETURNING
   email_normalized,
   email_verified,
   phone,
+  user_type,
+  demo_password,
   state,
   is_platform_administrator,
   created_at,
@@ -316,10 +338,12 @@ RETURNING
 `
 
 type UpdateUserProfileParams struct {
-	ID        uuid.UUID        `db:"id" json:"id"`
-	UpdatedAt pgtype.Timestamp `db:"updated_at" json:"updated_at"`
-	Name      pgtype.Text      `db:"name" json:"name"`
-	Phone     pgtype.Text      `db:"phone" json:"phone"`
+	ID           uuid.UUID        `db:"id" json:"id"`
+	UpdatedAt    pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	Name         pgtype.Text      `db:"name" json:"name"`
+	Phone        pgtype.Text      `db:"phone" json:"phone"`
+	UserType     pgtype.Text      `db:"user_type" json:"user_type"`
+	DemoPassword pgtype.Bool      `db:"demo_password" json:"demo_password"`
 }
 
 type UpdateUserProfileRow struct {
@@ -328,6 +352,8 @@ type UpdateUserProfileRow struct {
 	EmailNormalized         string           `db:"email_normalized" json:"email_normalized"`
 	EmailVerified           bool             `db:"email_verified" json:"email_verified"`
 	Phone                   pgtype.Text      `db:"phone" json:"phone"`
+	UserType                string           `db:"user_type" json:"user_type"`
+	DemoPassword            bool             `db:"demo_password" json:"demo_password"`
 	State                   string           `db:"state" json:"state"`
 	IsPlatformAdministrator bool             `db:"is_platform_administrator" json:"is_platform_administrator"`
 	CreatedAt               pgtype.Timestamp `db:"created_at" json:"created_at"`
@@ -340,6 +366,8 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, db DBTX, arg *UpdateUse
 		arg.UpdatedAt,
 		arg.Name,
 		arg.Phone,
+		arg.UserType,
+		arg.DemoPassword,
 	)
 	var i UpdateUserProfileRow
 	err := row.Scan(
@@ -348,6 +376,8 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, db DBTX, arg *UpdateUse
 		&i.EmailNormalized,
 		&i.EmailVerified,
 		&i.Phone,
+		&i.UserType,
+		&i.DemoPassword,
 		&i.State,
 		&i.IsPlatformAdministrator,
 		&i.CreatedAt,

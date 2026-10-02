@@ -15,6 +15,13 @@ INSERT INTO auth_identity (
 VALUES ($1, $2, $3)
 RETURNING *;
 
+-- name: UpdateAuthIdentityPasswordHash :exec
+UPDATE auth_identity
+SET
+  password_hash = $2,
+  updated_at = now()
+WHERE user_id = $1;
+
 -- name: GetUserByEmailNormalized :one
 SELECT
   id,

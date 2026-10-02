@@ -30,6 +30,7 @@ func (c *Controller) ConfigRouter() {
 			// Static /bill/* before /{id} so "bill" is not captured as an id.
 			{Endpoint: "/bill/{billId}", Method: http.MethodGet, Handler: c.getBill, Middlewares: access},
 			{Endpoint: "/bill/{billId}", Method: http.MethodPatch, Handler: c.updateBill, Middlewares: jsonAccess},
+			{Endpoint: "/bill/{billId}/timeline", Method: http.MethodGet, Handler: c.listBillTimeline, Middlewares: access},
 			{Endpoint: "/bill/{billId}/submit", Method: http.MethodPost, Handler: c.submitBill, Middlewares: jsonAccess},
 			{Endpoint: "/bill/{billId}/approve", Method: http.MethodPost, Handler: c.approveBill, Middlewares: access},
 			{Endpoint: "/bill/{billId}/reject", Method: http.MethodPost, Handler: c.rejectBill, Middlewares: jsonAccess},

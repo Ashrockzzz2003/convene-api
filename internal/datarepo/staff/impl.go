@@ -32,7 +32,7 @@ func (r *repoImpl) GetUserByID(ctx context.Context, id uuid.UUID) (*User, error)
 		}
 		return nil, err
 	}
-	return mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt), nil
+	return mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.UserType, row.DemoPassword, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt), nil
 }
 
 func (r *repoImpl) ListUsers(ctx context.Context) ([]User, error) {
@@ -43,7 +43,7 @@ func (r *repoImpl) ListUsers(ctx context.Context) ([]User, error) {
 	}
 	out := make([]User, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, *mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt))
+		out = append(out, *mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.UserType, row.DemoPassword, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt))
 	}
 	return out, nil
 }
@@ -59,7 +59,7 @@ func (r *repoImpl) ListUsersByOrgIDs(ctx context.Context, orgIDs []uuid.UUID) ([
 	}
 	out := make([]User, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, *mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt))
+		out = append(out, *mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.UserType, row.DemoPassword, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt))
 	}
 	return out, nil
 }
@@ -67,10 +67,12 @@ func (r *repoImpl) ListUsersByOrgIDs(ctx context.Context, orgIDs []uuid.UUID) ([
 func (r *repoImpl) UpdateUserProfile(ctx context.Context, p UpdateProfileParams) (*User, error) {
 	q := dbqueries.New()
 	row, err := q.UpdateUserProfile(ctx, r.dbtx, &dbqueries.UpdateUserProfileParams{
-		ID:        p.ID,
-		UpdatedAt: pgTimestamp(p.Now),
-		Name:      optionalText(p.Name),
-		Phone:     optionalText(p.Phone),
+		ID:           p.ID,
+		UpdatedAt:    pgTimestamp(p.Now),
+		Name:         optionalText(p.Name),
+		Phone:        optionalText(p.Phone),
+		UserType:     optionalText(p.UserType),
+		DemoPassword: optionalBool(p.DemoPassword),
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -78,7 +80,7 @@ func (r *repoImpl) UpdateUserProfile(ctx context.Context, p UpdateProfileParams)
 		}
 		return nil, err
 	}
-	return mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt), nil
+	return mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.UserType, row.DemoPassword, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt), nil
 }
 
 func (r *repoImpl) SuspendUser(ctx context.Context, userID, suspendedBy uuid.UUID, reason string, now time.Time) error {
@@ -215,6 +217,8 @@ func mapUserRow(
 	name, email string,
 	verified bool,
 	phone pgtype.Text,
+	userType string,
+	demoPassword bool,
 	state string,
 	isAdmin bool,
 	createdAt, updatedAt pgtype.Timestamp,
@@ -224,6 +228,8 @@ func mapUserRow(
 		Name:                    name,
 		EmailNormalized:         email,
 		EmailVerified:           verified,
+		UserType:                userType,
+		DemoPassword:            demoPassword,
 		State:                   state,
 		IsPlatformAdministrator: isAdmin,
 		CreatedAt:               fromPgTime(createdAt),
@@ -252,4 +258,11 @@ func optionalText(v *string) pgtype.Text {
 		return pgtype.Text{}
 	}
 	return pgtype.Text{String: *v, Valid: true}
+}
+
+func optionalBool(v *bool) pgtype.Bool {
+	if v == nil {
+		return pgtype.Bool{}
+	}
+	return pgtype.Bool{Bool: *v, Valid: true}
 }

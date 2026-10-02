@@ -124,6 +124,16 @@ type Bill struct {
 	UpdatedAt        pgtype.Timestamp `db:"updated_at" json:"updated_at"`
 }
 
+type BillTimeline struct {
+	ID          uuid.UUID        `db:"id" json:"id"`
+	BillID      uuid.UUID        `db:"bill_id" json:"bill_id"`
+	Kind        string           `db:"kind" json:"kind"`
+	Message     string           `db:"message" json:"message"`
+	Detail      pgtype.Text      `db:"detail" json:"detail"`
+	ActorUserID uuid.UUID        `db:"actor_user_id" json:"actor_user_id"`
+	OccurredAt  pgtype.Timestamp `db:"occurred_at" json:"occurred_at"`
+}
+
 type Event struct {
 	ID          uuid.UUID        `db:"id" json:"id"`
 	OrgID       uuid.UUID        `db:"org_id" json:"org_id"`
@@ -384,6 +394,8 @@ type User struct {
 	EmailVerified           bool             `db:"email_verified" json:"email_verified"`
 	AvatarUrl               pgtype.Text      `db:"avatar_url" json:"avatar_url"`
 	Phone                   pgtype.Text      `db:"phone" json:"phone"`
+	UserType                string           `db:"user_type" json:"user_type"`
+	DemoPassword            bool             `db:"demo_password" json:"demo_password"`
 	IsPlatformAdministrator bool             `db:"is_platform_administrator" json:"is_platform_administrator"`
 	State                   string           `db:"state" json:"state"`
 	SuspendedAt             pgtype.Timestamp `db:"suspended_at" json:"suspended_at"`

@@ -23,6 +23,8 @@ type UserDTO struct {
 	Name                string      `json:"name"`
 	Email               string      `json:"email"`
 	Phone               *string     `json:"phone,omitempty"`
+	Type                string      `json:"type"`
+	DemoPassword        bool        `json:"demo_password"`
 	State               string      `json:"state"`
 	IsGeneralAdmin      bool        `json:"is_general_admin"`
 	Orgs                []OrgRefDTO `json:"orgs"`
@@ -60,15 +62,26 @@ func ParseUserID(raw string) (uuid.UUID, error) {
 	return id, nil
 }
 
+const (
+	UserTypeCollege = "COLLEGE"
+	UserTypeStudent = "STUDENT"
+	UserTypeOther   = "OTHER"
+)
+
 type CreateUserRequest struct {
 	Name           string      `json:"name"`
 	Email          string      `json:"email"`
 	Phone          *string     `json:"phone"`
+	Type           string      `json:"type"`
 	OrgIDs         []uuid.UUID `json:"org_ids"`
 	// OrgRole is the ORGANIZATION role for all org_ids: "admin" or "member" (default).
 	// Assigning "admin" requires platform or general admin.
 	OrgRole        string `json:"org_role"`
 	IsGeneralAdmin bool   `json:"is_general_admin"`
+	// DemoPassword is temporary: when true, the account password is set to
+	// "acmamrita" (including resets for existing emails) and returned as
+	// provisional_password. Remove once real invite/password flow is live.
+	DemoPassword bool `json:"demo_password"`
 }
 
 func (r *CreateUserRequest) Validate() error {
@@ -86,24 +99,48 @@ func (r *CreateUserRequest) Validate() error {
 	if role != "" && role != "admin" && role != "member" {
 		return fmt.Errorf("org_role must be admin or member")
 	}
+	if _, err := NormalizeUserType(r.Type); err != nil {
+		return err
+	}
 	return nil
 }
 
 type UpdateUserRequest struct {
-	Name          *string     `json:"name"`
-	Phone         *string     `json:"phone"`
-	AddOrgIDs     []uuid.UUID `json:"add_org_ids"`
-	RemoveOrgIDs  []uuid.UUID `json:"remove_org_ids"`
+	Name         *string     `json:"name"`
+	Phone        *string     `json:"phone"`
+	Type         *string     `json:"type"`
+	AddOrgIDs    []uuid.UUID `json:"add_org_ids"`
+	RemoveOrgIDs []uuid.UUID `json:"remove_org_ids"`
 }
 
 func (r *UpdateUserRequest) Validate() error {
-	if r.Name == nil && r.Phone == nil && len(r.AddOrgIDs) == 0 && len(r.RemoveOrgIDs) == 0 {
+	if r.Name == nil && r.Phone == nil && r.Type == nil && len(r.AddOrgIDs) == 0 && len(r.RemoveOrgIDs) == 0 {
 		return fmt.Errorf("at least one field is required")
 	}
 	if r.Name != nil && strings.TrimSpace(*r.Name) == "" {
 		return fmt.Errorf("name cannot be empty")
 	}
+	if r.Type != nil {
+		if _, err := NormalizeUserType(*r.Type); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// NormalizeUserType maps client input to COLLEGE|STUDENT|OTHER.
+// Empty input defaults to OTHER.
+func NormalizeUserType(raw string) (string, error) {
+	switch strings.ToUpper(strings.TrimSpace(raw)) {
+	case "", UserTypeOther:
+		return UserTypeOther, nil
+	case UserTypeCollege:
+		return UserTypeCollege, nil
+	case UserTypeStudent:
+		return UserTypeStudent, nil
+	default:
+		return "", fmt.Errorf("type must be COLLEGE, STUDENT, or OTHER")
+	}
 }
 
 type DeleteUserResponse struct {

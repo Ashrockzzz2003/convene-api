@@ -186,6 +186,39 @@ FROM procurement_timeline
 WHERE procurement_id = $1
 ORDER BY occurred_at DESC;
 
+-- name: InsertBillTimeline :one
+INSERT INTO bill_timeline (
+  id,
+  bill_id,
+  kind,
+  message,
+  detail,
+  actor_user_id,
+  occurred_at
+) VALUES (
+  $1, $2, $3, $4, $5, $6, $7
+) RETURNING
+  id,
+  bill_id,
+  kind,
+  message,
+  detail,
+  actor_user_id,
+  occurred_at;
+
+-- name: ListBillTimeline :many
+SELECT
+  id,
+  bill_id,
+  kind,
+  message,
+  detail,
+  actor_user_id,
+  occurred_at
+FROM bill_timeline
+WHERE bill_id = $1
+ORDER BY occurred_at DESC;
+
 -- name: InsertBill :one
 INSERT INTO bill (
   id,
@@ -309,7 +342,6 @@ SET
   amount_cents = $2,
   updated_at = $3
 WHERE id = $1
-  AND status IN ('DRAFT', 'REJECTED', 'APPROVED')
 RETURNING
   id,
   procurement_id,

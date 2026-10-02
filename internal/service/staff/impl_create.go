@@ -53,6 +53,11 @@ func (s *impl) Create(
 
 	email := textutils.NormalizeEmail(req.Email)
 	name := strings.TrimSpace(req.Name)
+	userType, err := models.NormalizeUserType(req.Type)
+	if err != nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage(err.Error()))
+	}
 	orgRole := strings.TrimSpace(req.OrgRole)
 	if orgRole == "" {
 		orgRole = acl.RoleMember
@@ -66,27 +71,37 @@ func (s *impl) Create(
 
 	var userID uuid.UUID
 	var provisional string
+	plainPassword := ""
+	if req.DemoPassword {
+		plainPassword = userprovision.DemoPassword
+	}
 	err = s.inTx(ctx, func(txs *impl) error {
 		var err error
-		userID, provisional, err = userprovision.EnsureVerifiedUser(ctx, txs.store, name, email)
+		userID, provisional, err = userprovision.EnsureVerifiedUserWithPassword(ctx, txs.store, name, email, plainPassword)
 		if err != nil {
 			return err
 		}
 
 		now := time.Now().UTC()
+		profile := repo.UpdateProfileParams{
+			ID:       userID,
+			Name:     &name,
+			UserType: &userType,
+			Now:      now,
+		}
+		if req.DemoPassword {
+			demo := true
+			profile.DemoPassword = &demo
+		}
 		if req.Phone != nil {
 			phone := strings.TrimSpace(*req.Phone)
 			if phone != "" {
-				if _, err := txs.store.GetStaffRepo().UpdateUserProfile(ctx, repo.UpdateProfileParams{
-					ID:    userID,
-					Name:  &name,
-					Phone: &phone,
-					Now:   now,
-				}); err != nil {
-					return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-						SetCustAppError(custerr.SetErr(err))
-				}
+				profile.Phone = &phone
 			}
+		}
+		if _, err := txs.store.GetStaffRepo().UpdateUserProfile(ctx, profile); err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
 		}
 
 		for _, orgID := range orgIDs {

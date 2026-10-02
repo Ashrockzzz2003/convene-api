@@ -5,6 +5,8 @@ SELECT
   email_normalized,
   email_verified,
   phone,
+  user_type,
+  demo_password,
   state,
   is_platform_administrator,
   created_at,
@@ -19,6 +21,8 @@ SELECT
   email_normalized,
   email_verified,
   phone,
+  user_type,
+  demo_password,
   state,
   is_platform_administrator,
   created_at,
@@ -33,6 +37,8 @@ SELECT DISTINCT
   u.email_normalized,
   u.email_verified,
   u.phone,
+  u.user_type,
+  u.demo_password,
   u.state,
   u.is_platform_administrator,
   u.created_at,
@@ -49,6 +55,8 @@ UPDATE "user"
 SET
   name = COALESCE(sqlc.narg('name'), name),
   phone = COALESCE(sqlc.narg('phone'), phone),
+  user_type = COALESCE(sqlc.narg('user_type'), user_type),
+  demo_password = COALESCE(sqlc.narg('demo_password'), demo_password),
   updated_at = $2
 WHERE id = $1
 RETURNING
@@ -57,6 +65,8 @@ RETURNING
   email_normalized,
   email_verified,
   phone,
+  user_type,
+  demo_password,
   state,
   is_platform_administrator,
   created_at,

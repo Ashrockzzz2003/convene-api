@@ -116,6 +116,9 @@ func (s *impl) ConfirmBill(
 		if err := txs.appendTimeline(ctx, procurementID, models.TimelineBillAdded, "Bill uploaded", nil, principal.UserID, now); err != nil {
 			return err
 		}
+		if err := txs.appendBillTimeline(ctx, bill.ID, models.TimelineCreated, "Bill uploaded", nil, principal.UserID, now); err != nil {
+			return err
+		}
 		out, err = txs.mapBillDTO(ctx, bill)
 		return err
 	})
@@ -160,13 +163,8 @@ func (s *impl) UpdateBill(
 	if bill.UploadedByUserID != principal.UserID && !s.canAuthorize(principal, "bill.write", &bill.OrgID) {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
 	}
-	switch bill.Status {
-	case models.StatusDraft, models.StatusRejected, models.StatusApproved:
-	default:
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-			SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot edit bill from %s", bill.Status)))
-	}
 
+	fromStatus := bill.Status
 	now := nowUTC()
 	err = s.inTx(ctx, func(txs *impl) error {
 		updated, err := txs.store.GetProcurementRepo().UpdateBillAmount(ctx, bill.ID, req.AmountCents, now)
@@ -175,16 +173,16 @@ func (s *impl) UpdateBill(
 				SetCustAppError(custerr.SetErr(err))
 		}
 		if updated == nil {
-			return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-				SetCustAppError(custerr.SetMessage(fmt.Sprintf("cannot edit bill from %s", bill.Status)))
+			return custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
 		}
-		// Approved edit withdraws approval so the uploader can re-submit for review
-		// (same reopen path as rejected → submit).
-		if bill.Status == models.StatusApproved {
-			if err := txs.approvalEngine().ReopenCase(ctx, approvalrepo.SubjectBill, bill.ID); err != nil {
+
+		// Any edit invalidates in-flight / prior approval; withdraw the case and
+		// return the bill to DRAFT so the uploader must submit again.
+		if fromStatus != models.StatusDraft {
+			if err := txs.approvalEngine().WithdrawCaseForEdit(ctx, approvalrepo.SubjectBill, bill.ID); err != nil {
 				return err
 			}
-			flipped, err := txs.store.GetProcurementRepo().UpdateBillStatus(ctx, bill.ID, models.StatusDraft, models.StatusApproved, nil, now)
+			flipped, err := txs.store.GetProcurementRepo().UpdateBillStatus(ctx, bill.ID, models.StatusDraft, fromStatus, nil, now)
 			if err != nil {
 				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 					SetCustAppError(custerr.SetErr(err))
@@ -194,12 +192,22 @@ func (s *impl) UpdateBill(
 					SetCustAppError(custerr.SetMessage("status changed concurrently"))
 			}
 			updated = flipped
-			detail := fmt.Sprintf("%s → %s", models.StatusApproved, models.StatusDraft)
+			detail := fmt.Sprintf("%s → %s", fromStatus, models.StatusDraft)
 			if err := txs.appendTimeline(ctx, bill.ProcurementID, models.TimelineStatusChanged, "Status changed", &detail, principal.UserID, now); err != nil {
 				return err
 			}
+			if err := txs.appendBillTimeline(ctx, bill.ID, models.TimelineStatusChanged, "Status changed", &detail, principal.UserID, now); err != nil {
+				return err
+			}
+		} else if err := txs.approvalEngine().WithdrawCaseForEdit(ctx, approvalrepo.SubjectBill, bill.ID); err != nil {
+			// DRAFT may still have an OPEN case after a prior withdraw; clear chips.
+			return err
 		}
+
 		if err := txs.appendTimeline(ctx, bill.ProcurementID, models.TimelineBillEdited, "Bill edited", nil, principal.UserID, now); err != nil {
+			return err
+		}
+		if err := txs.appendBillTimeline(ctx, bill.ID, models.TimelineEdited, "Bill edited", nil, principal.UserID, now); err != nil {
 			return err
 		}
 		out, err = txs.mapBillDTO(ctx, updated)
@@ -249,6 +257,10 @@ func (s *impl) SubmitBill(ctx context.Context, principal authmodels.Authenticate
 		if updated == nil {
 			return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 				SetCustAppError(custerr.SetMessage("status changed concurrently"))
+		}
+		detail := fmt.Sprintf("%s → %s", bill.Status, models.StatusInReview)
+		if err := txs.appendBillTimeline(ctx, bill.ID, models.TimelineStatusChanged, "Status changed", &detail, principal.UserID, now); err != nil {
+			return err
 		}
 		out, err = txs.mapBillDTO(ctx, updated)
 		return err
@@ -329,6 +341,14 @@ func (s *impl) recordBillReview(ctx context.Context, principal authmodels.Authen
 		if err != nil {
 			return err
 		}
+		now := nowUTC()
+		detail := "review recorded"
+		if approve && global {
+			detail = "GLOBAL APPROVED"
+		}
+		if err := txs.appendBillTimeline(ctx, bill.ID, models.TimelineReviewRecorded, "Review recorded", &detail, principal.UserID, now); err != nil {
+			return err
+		}
 		if result.GatesStatusFlip {
 			to := models.StatusApproved
 			var headReason *string
@@ -336,7 +356,7 @@ func (s *impl) recordBillReview(ctx context.Context, principal authmodels.Authen
 				to = models.StatusRejected
 				headReason = reason
 			}
-			updated, err := txs.store.GetProcurementRepo().UpdateBillStatus(ctx, bill.ID, to, bill.Status, headReason, nowUTC())
+			updated, err := txs.store.GetProcurementRepo().UpdateBillStatus(ctx, bill.ID, to, bill.Status, headReason, now)
 			if err != nil {
 				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 					SetCustAppError(custerr.SetErr(err))
@@ -344,6 +364,10 @@ func (s *impl) recordBillReview(ctx context.Context, principal authmodels.Authen
 			if updated == nil {
 				return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 					SetCustAppError(custerr.SetMessage("status changed concurrently"))
+			}
+			statusDetail := fmt.Sprintf("%s → %s", bill.Status, to)
+			if err := txs.appendBillTimeline(ctx, bill.ID, models.TimelineStatusChanged, "Status changed", &statusDetail, principal.UserID, now); err != nil {
+				return err
 			}
 			out, err = txs.mapBillDTO(ctx, updated)
 			return err

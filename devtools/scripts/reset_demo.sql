@@ -7,6 +7,7 @@ BEGIN;
 TRUNCATE TABLE
   approval_assignee,
   approval_case,
+  bill_timeline,
   bill,
   procurement_comment,
   procurement_timeline,

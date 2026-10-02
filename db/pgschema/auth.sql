@@ -5,6 +5,8 @@ CREATE TABLE "user" (
   "email_verified" boolean DEFAULT false NOT NULL,
   "avatar_url" TEXT,
   "phone" TEXT,
+  "user_type" TEXT NOT NULL DEFAULT 'OTHER',
+  "demo_password" BOOLEAN NOT NULL DEFAULT false,
   "is_platform_administrator" BOOLEAN NOT NULL DEFAULT false,
   "state" TEXT NOT NULL DEFAULT 'active',
   "suspended_at" TIMESTAMP,
@@ -12,7 +14,10 @@ CREATE TABLE "user" (
   "suspended_by" UUID,
   "created_at" TIMESTAMP DEFAULT now() NOT NULL,
   "updated_at" TIMESTAMP DEFAULT now() NOT NULL,
-  FOREIGN KEY ("suspended_by") REFERENCES "user"("id") ON DELETE SET NULL
+  FOREIGN KEY ("suspended_by") REFERENCES "user"("id") ON DELETE SET NULL,
+  CONSTRAINT "user_user_type_check" CHECK ("user_type" IN (
+    'COLLEGE', 'STUDENT', 'OTHER'
+  ))
 );
 
 CREATE TABLE "verification" (

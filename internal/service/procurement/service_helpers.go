@@ -97,6 +97,15 @@ func (s *impl) appendTimeline(ctx context.Context, procurementID uuid.UUID, kind
 	return nil
 }
 
+func (s *impl) appendBillTimeline(ctx context.Context, billID uuid.UUID, kind, message string, detail *string, actor uuid.UUID, at time.Time) error {
+	_, err := s.store.GetProcurementRepo().InsertBillTimeline(ctx, idutils.NewUUID(), billID, kind, message, detail, actor, at)
+	if err != nil {
+		return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
+	}
+	return nil
+}
+
 func mapProcurement(row *repo.Procurement) models.ProcurementDTO {
 	return models.ProcurementDTO{
 		ID:                row.ID,
@@ -237,6 +246,19 @@ func (s *impl) mapBillDTO(ctx context.Context, b *repo.Bill) (models.BillDTO, er
 			SetCustAppError(custerr.SetErr(err))
 	}
 	dto.Reviewers, dto.ReviewSummary = mapAssignees(assignees)
+	timeline, err := s.store.GetProcurementRepo().ListBillTimeline(ctx, b.ID)
+	if err != nil {
+		return dto, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
+	}
+	dto.Timeline = make([]models.TimelineDTO, 0, len(timeline))
+	for _, t := range timeline {
+		name, email := s.lookupUserDisplay(ctx, t.ActorUserID)
+		dto.Timeline = append(dto.Timeline, models.TimelineDTO{
+			ID: t.ID, Kind: t.Kind, Message: t.Message, Detail: t.Detail,
+			ActorUserID: t.ActorUserID, ActorName: name, ActorEmail: email, OccurredAt: t.OccurredAt,
+		})
+	}
 	return dto, nil
 }
 

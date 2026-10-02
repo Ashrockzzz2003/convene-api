@@ -197,6 +197,60 @@ func (q *Queries) InsertBill(ctx context.Context, db DBTX, arg *InsertBillParams
 	return &i, err
 }
 
+const insertBillTimeline = `-- name: InsertBillTimeline :one
+INSERT INTO bill_timeline (
+  id,
+  bill_id,
+  kind,
+  message,
+  detail,
+  actor_user_id,
+  occurred_at
+) VALUES (
+  $1, $2, $3, $4, $5, $6, $7
+) RETURNING
+  id,
+  bill_id,
+  kind,
+  message,
+  detail,
+  actor_user_id,
+  occurred_at
+`
+
+type InsertBillTimelineParams struct {
+	ID          uuid.UUID        `db:"id" json:"id"`
+	BillID      uuid.UUID        `db:"bill_id" json:"bill_id"`
+	Kind        string           `db:"kind" json:"kind"`
+	Message     string           `db:"message" json:"message"`
+	Detail      pgtype.Text      `db:"detail" json:"detail"`
+	ActorUserID uuid.UUID        `db:"actor_user_id" json:"actor_user_id"`
+	OccurredAt  pgtype.Timestamp `db:"occurred_at" json:"occurred_at"`
+}
+
+func (q *Queries) InsertBillTimeline(ctx context.Context, db DBTX, arg *InsertBillTimelineParams) (*BillTimeline, error) {
+	row := db.QueryRow(ctx, insertBillTimeline,
+		arg.ID,
+		arg.BillID,
+		arg.Kind,
+		arg.Message,
+		arg.Detail,
+		arg.ActorUserID,
+		arg.OccurredAt,
+	)
+	var i BillTimeline
+	err := row.Scan(
+		&i.ID,
+		&i.BillID,
+		&i.Kind,
+		&i.Message,
+		&i.Detail,
+		&i.ActorUserID,
+		&i.OccurredAt,
+	)
+	return &i, err
+}
+
 const insertProcurement = `-- name: InsertProcurement :one
 INSERT INTO procurement (
   id,
@@ -379,6 +433,48 @@ func (q *Queries) InsertProcurementTimeline(ctx context.Context, db DBTX, arg *I
 		&i.OccurredAt,
 	)
 	return &i, err
+}
+
+const listBillTimeline = `-- name: ListBillTimeline :many
+SELECT
+  id,
+  bill_id,
+  kind,
+  message,
+  detail,
+  actor_user_id,
+  occurred_at
+FROM bill_timeline
+WHERE bill_id = $1
+ORDER BY occurred_at DESC
+`
+
+func (q *Queries) ListBillTimeline(ctx context.Context, db DBTX, billID uuid.UUID) ([]*BillTimeline, error) {
+	rows, err := db.Query(ctx, listBillTimeline, billID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []*BillTimeline
+	for rows.Next() {
+		var i BillTimeline
+		if err := rows.Scan(
+			&i.ID,
+			&i.BillID,
+			&i.Kind,
+			&i.Message,
+			&i.Detail,
+			&i.ActorUserID,
+			&i.OccurredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listBills = `-- name: ListBills :many
@@ -668,7 +764,6 @@ SET
   amount_cents = $2,
   updated_at = $3
 WHERE id = $1
-  AND status IN ('DRAFT', 'REJECTED', 'APPROVED')
 RETURNING
   id,
   procurement_id,
