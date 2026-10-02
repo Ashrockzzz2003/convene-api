@@ -880,7 +880,6 @@ SET
   event_id = $6,
   updated_at = $7
 WHERE id = $1
-  AND status = 'DRAFT'
 RETURNING
   id,
   org_id,

@@ -10,8 +10,8 @@ import (
 )
 
 // ContentTypeValidator rejects requests whose Content-Type is not in the allowed
-// list. Body-less methods (GET/HEAD/OPTIONS) are skipped so /health and list
-// routes work without a Content-Type header.
+// list. Body-less methods (GET/HEAD/OPTIONS/DELETE) are skipped so /health, list,
+// and delete routes work without a Content-Type header.
 func ContentTypeValidator(log *logger.Logger, resp *response.Response,
 	contentType ...string) func(http.Handler) http.Handler {
 	allowed := make(map[string]struct{}, len(contentType))
@@ -22,7 +22,7 @@ func ContentTypeValidator(log *logger.Logger, resp *response.Response,
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.Method {
-			case http.MethodGet, http.MethodHead, http.MethodOptions:
+			case http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodDelete:
 				next.ServeHTTP(w, r)
 				return
 			}
