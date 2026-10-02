@@ -84,8 +84,9 @@ func (s *impl) Create(
 	}
 
 	now := time.Now().UTC()
+	var row *repo.StatusUpdate
 	err := s.inTx(ctx, func(txs *impl) error {
-		row, err := txs.store.GetStatusUpdateRepo().Insert(ctx, repo.InsertParams{
+		inserted, err := txs.store.GetStatusUpdateRepo().Insert(ctx, repo.InsertParams{
 			ID:           idutils.NewUUID(),
 			OrgID:        orgID,
 			TargetType:   req.TargetType,
@@ -103,8 +104,13 @@ func (s *impl) Create(
 			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 				SetCustAppError(custerr.SetErr(err))
 		}
-		out = txs.mapDTO(ctx, row)
+		row = inserted
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	// Author display lookup is best-effort and must not run inside the write TX —
+	// a failed SELECT (e.g. schema drift) would abort the whole commit.
+	return s.mapDTO(ctx, row), nil
 }

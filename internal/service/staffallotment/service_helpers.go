@@ -37,6 +37,14 @@ func (s *impl) authorize(principal authmodels.AuthenticatedPrincipal, permission
 	return nil
 }
 
+func (s *impl) canAuthorize(principal authmodels.AuthenticatedPrincipal, permission string, orgID *uuid.UUID) bool {
+	catalog := acl.Global()
+	if catalog == nil {
+		return false
+	}
+	return catalog.Authorize(toACLPrincipal(principal), permission, orgID)
+}
+
 func mapDTO(a *repo.StaffAllotment) models.StaffAllotmentDTO {
 	return models.StaffAllotmentDTO{
 		ID:          a.ID,

@@ -26,8 +26,20 @@ func (s *impl) Update(
 	if existing == nil {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
 	}
-	if err := s.authorize(principal, "staff.write", &existing.OrgID); err != nil {
-		return out, err
+
+	canWrite := s.canAuthorize(principal, "staff.write", &existing.OrgID)
+	if !canWrite {
+		// Assignees may change workflow status on their own allotment only.
+		if !isStatusOnlyPatch(req) {
+			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
+		}
+		ok, err := s.isAssignee(ctx, principal.UserID, existing)
+		if err != nil {
+			return out, err
+		}
+		if !ok {
+			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
+		}
 	}
 
 	memberID := existing.OrgMemberID
@@ -103,4 +115,32 @@ func (s *impl) Update(
 		return nil
 	})
 	return out, err
+}
+
+func isStatusOnlyPatch(req *models.UpdateStaffAllotmentRequest) bool {
+	if req == nil || req.Status == nil {
+		return false
+	}
+	return req.UserID == nil &&
+		req.VenueID == nil &&
+		req.Title == nil &&
+		req.Description == nil &&
+		req.StartAt == nil &&
+		req.EndAt == nil
+}
+
+func (s *impl) isAssignee(
+	ctx context.Context,
+	userID uuid.UUID,
+	existing *repo.StaffAllotment,
+) (bool, error) {
+	member, err := s.store.GetStaffAllotmentRepo().GetOrgMemberByOrgAndUser(ctx, existing.OrgID, userID)
+	if err != nil {
+		return false, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
+	}
+	if member == nil || member.State != "active" {
+		return false, nil
+	}
+	return member.ID == existing.OrgMemberID, nil
 }

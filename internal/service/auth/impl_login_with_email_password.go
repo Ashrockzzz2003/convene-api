@@ -17,20 +17,16 @@ var errLoginRejected = errors.New("login rejected")
 
 func (s *impl) LoginWithEmailPassword(ctx context.Context, req *models.LoginRequest) (models.LoginResponse, error) {
 	var (
-		resp   = models.LoginResponse{}
-		now    = time.Now().UTC()
-		appErr = custerr.AppError{
-			Err:  nil,
-			Code: custerr.ERR_CODE_DEF_INTERNAL,
-			Kind: custerr.ERR_KIND_INTERNAL,
-		}
+		resp = models.LoginResponse{}
+		now  = time.Now().UTC()
 	)
 
 	req.Email = textutils.NormalizeEmail(req.Email)
 
 	issuedSession, session, err := newInitialSession(now)
 	if err != nil {
-		return resp, appErr
+		return resp, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
 	}
 
 	err = s.store.InTx(ctx, func(store *datarepo.DataStore) error {
@@ -63,11 +59,12 @@ func (s *impl) LoginWithEmailPassword(ctx context.Context, req *models.LoginRequ
 		return nil
 	})
 	if err != nil {
+		// Unknown user, inactive, unverified, or wrong password — not a server fault.
 		if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, errLoginRejected) {
-			return resp, appErr
+			return resp, custerr.InvalidCredentialsError
 		}
-		appErr.Err = err
-		return resp, appErr
+		return resp, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
 	}
 
 	resp.Session = issuedSession
@@ -77,8 +74,8 @@ func (s *impl) LoginWithEmailPassword(ctx context.Context, req *models.LoginRequ
 		IsPlatformAdministrator: resp.User.IsPlatformAdministrator,
 	}
 	if err := s.attachGrants(ctx, &principal); err != nil {
-		appErr.Err = err
-		return models.LoginResponse{}, appErr
+		return models.LoginResponse{}, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
 	}
 	resp.User.IsGeneralAdmin = principal.IsGeneralAdmin
 	resp.User.Memberships = principal.Memberships
