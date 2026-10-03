@@ -284,6 +284,8 @@ func (r *repoImpl) InsertBill(ctx context.Context, p InsertBillParams) (*Bill, e
 	q := dbqueries.New()
 	row, err := q.InsertBill(ctx, r.dbtx, &dbqueries.InsertBillParams{
 		ID:               p.ID,
+		LineageID:        p.LineageID,
+		Version:          int32(p.Version),
 		ProcurementID:    p.ProcurementID,
 		OrgID:            p.OrgID,
 		VerticalOrgID:    p.VerticalOrgID,
@@ -317,6 +319,59 @@ func (r *repoImpl) GetBillByID(ctx context.Context, id uuid.UUID) (*Bill, error)
 		return nil, err
 	}
 	return mapBill(row), nil
+}
+
+func (r *repoImpl) GetBillHeadByLineageID(ctx context.Context, lineageID uuid.UUID) (*Bill, error) {
+	q := dbqueries.New()
+	row, err := q.GetBillHeadByLineageID(ctx, r.dbtx, lineageID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return mapBill(row), nil
+}
+
+func (r *repoImpl) GetBillByLineageAndVersion(ctx context.Context, lineageID uuid.UUID, version int) (*Bill, error) {
+	q := dbqueries.New()
+	row, err := q.GetBillByLineageAndVersion(ctx, r.dbtx, &dbqueries.GetBillByLineageAndVersionParams{
+		LineageID: lineageID,
+		Version:   int32(version),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return mapBill(row), nil
+}
+
+func (r *repoImpl) ListBillHeadsByProcurementID(ctx context.Context, procurementID uuid.UUID) ([]Bill, error) {
+	q := dbqueries.New()
+	rows, err := q.ListBillHeadsByProcurementID(ctx, r.dbtx, procurementID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Bill, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, *mapBill(row))
+	}
+	return out, nil
+}
+
+func (r *repoImpl) ListBillVersionsByLineageID(ctx context.Context, lineageID uuid.UUID) ([]Bill, error) {
+	q := dbqueries.New()
+	rows, err := q.ListBillVersionsByLineageID(ctx, r.dbtx, lineageID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Bill, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, *mapBill(row))
+	}
+	return out, nil
 }
 
 func (r *repoImpl) ListBillsByProcurementID(ctx context.Context, procurementID uuid.UUID) ([]Bill, error) {
@@ -379,6 +434,37 @@ func (r *repoImpl) UpdateBillAmount(ctx context.Context, id uuid.UUID, amountCen
 func (r *repoImpl) DeleteBill(ctx context.Context, id uuid.UUID) (int64, error) {
 	q := dbqueries.New()
 	return q.DeleteBill(ctx, r.dbtx, id)
+}
+
+func (r *repoImpl) DeleteBillTimelineByLineageID(ctx context.Context, lineageID uuid.UUID) (int64, error) {
+	q := dbqueries.New()
+	return q.DeleteBillTimelineByLineageID(ctx, r.dbtx, lineageID)
+}
+
+func (r *repoImpl) DeleteBillsByLineageID(ctx context.Context, lineageID uuid.UUID) (int64, error) {
+	q := dbqueries.New()
+	return q.DeleteBillsByLineageID(ctx, r.dbtx, lineageID)
+}
+
+func (r *repoImpl) ListBillTimelineByLineageID(ctx context.Context, lineageID uuid.UUID) ([]BillTimelineEvent, error) {
+	q := dbqueries.New()
+	rows, err := q.ListBillTimelineByLineageID(ctx, r.dbtx, lineageID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]BillTimelineEvent, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, BillTimelineEvent{
+			ID:          row.ID,
+			BillID:      row.BillID,
+			Kind:        row.Kind,
+			Message:     row.Message,
+			Detail:      fromPgText(row.Detail),
+			ActorUserID: row.ActorUserID,
+			OccurredAt:  fromPgTime(row.OccurredAt),
+		})
+	}
+	return out, nil
 }
 
 func (r *repoImpl) UploadObject(ctx context.Context, objectKey, contentType string, body io.Reader) (string, error) {
@@ -445,6 +531,8 @@ func mapProcurement(row *dbqueries.Procurement) *Procurement {
 func mapBill(row *dbqueries.Bill) *Bill {
 	return &Bill{
 		ID:               row.ID,
+		LineageID:        row.LineageID,
+		Version:          int(row.Version),
 		ProcurementID:    row.ProcurementID,
 		OrgID:            row.OrgID,
 		VerticalOrgID:    row.VerticalOrgID,

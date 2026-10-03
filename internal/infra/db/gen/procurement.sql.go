@@ -26,9 +26,39 @@ func (q *Queries) DeleteBill(ctx context.Context, db DBTX, id uuid.UUID) (int64,
 	return result.RowsAffected(), nil
 }
 
+const deleteBillTimelineByLineageID = `-- name: DeleteBillTimelineByLineageID :execrows
+DELETE FROM bill_timeline
+WHERE bill_id IN (
+  SELECT id FROM bill WHERE lineage_id = $1
+)
+`
+
+func (q *Queries) DeleteBillTimelineByLineageID(ctx context.Context, db DBTX, lineageID uuid.UUID) (int64, error) {
+	result, err := db.Exec(ctx, deleteBillTimelineByLineageID, lineageID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteBillsByLineageID = `-- name: DeleteBillsByLineageID :execrows
+DELETE FROM bill
+WHERE lineage_id = $1
+`
+
+func (q *Queries) DeleteBillsByLineageID(ctx context.Context, db DBTX, lineageID uuid.UUID) (int64, error) {
+	result, err := db.Exec(ctx, deleteBillsByLineageID, lineageID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getBillByID = `-- name: GetBillByID :one
 SELECT
   id,
+  lineage_id,
+  version,
   procurement_id,
   org_id,
   vertical_org_id,
@@ -51,6 +81,108 @@ func (q *Queries) GetBillByID(ctx context.Context, db DBTX, id uuid.UUID) (*Bill
 	var i Bill
 	err := row.Scan(
 		&i.ID,
+		&i.LineageID,
+		&i.Version,
+		&i.ProcurementID,
+		&i.OrgID,
+		&i.VerticalOrgID,
+		&i.FileName,
+		&i.FileType,
+		&i.StorageKey,
+		&i.SizeBytes,
+		&i.AmountCents,
+		&i.Status,
+		&i.UploadedByUserID,
+		&i.RejectionReason,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return &i, err
+}
+
+const getBillByLineageAndVersion = `-- name: GetBillByLineageAndVersion :one
+SELECT
+  id,
+  lineage_id,
+  version,
+  procurement_id,
+  org_id,
+  vertical_org_id,
+  file_name,
+  file_type,
+  storage_key,
+  size_bytes,
+  amount_cents,
+  status,
+  uploaded_by_user_id,
+  rejection_reason,
+  created_at,
+  updated_at
+FROM bill
+WHERE lineage_id = $1
+  AND version = $2
+`
+
+type GetBillByLineageAndVersionParams struct {
+	LineageID uuid.UUID `db:"lineage_id" json:"lineage_id"`
+	Version   int32     `db:"version" json:"version"`
+}
+
+func (q *Queries) GetBillByLineageAndVersion(ctx context.Context, db DBTX, arg *GetBillByLineageAndVersionParams) (*Bill, error) {
+	row := db.QueryRow(ctx, getBillByLineageAndVersion, arg.LineageID, arg.Version)
+	var i Bill
+	err := row.Scan(
+		&i.ID,
+		&i.LineageID,
+		&i.Version,
+		&i.ProcurementID,
+		&i.OrgID,
+		&i.VerticalOrgID,
+		&i.FileName,
+		&i.FileType,
+		&i.StorageKey,
+		&i.SizeBytes,
+		&i.AmountCents,
+		&i.Status,
+		&i.UploadedByUserID,
+		&i.RejectionReason,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return &i, err
+}
+
+const getBillHeadByLineageID = `-- name: GetBillHeadByLineageID :one
+SELECT
+  id,
+  lineage_id,
+  version,
+  procurement_id,
+  org_id,
+  vertical_org_id,
+  file_name,
+  file_type,
+  storage_key,
+  size_bytes,
+  amount_cents,
+  status,
+  uploaded_by_user_id,
+  rejection_reason,
+  created_at,
+  updated_at
+FROM bill
+WHERE lineage_id = $1
+ORDER BY version DESC
+LIMIT 1
+`
+
+func (q *Queries) GetBillHeadByLineageID(ctx context.Context, db DBTX, lineageID uuid.UUID) (*Bill, error) {
+	row := db.QueryRow(ctx, getBillHeadByLineageID, lineageID)
+	var i Bill
+	err := row.Scan(
+		&i.ID,
+		&i.LineageID,
+		&i.Version,
 		&i.ProcurementID,
 		&i.OrgID,
 		&i.VerticalOrgID,
@@ -111,6 +243,8 @@ func (q *Queries) GetProcurementByID(ctx context.Context, db DBTX, id uuid.UUID)
 const insertBill = `-- name: InsertBill :one
 INSERT INTO bill (
   id,
+  lineage_id,
+  version,
   procurement_id,
   org_id,
   vertical_org_id,
@@ -125,9 +259,11 @@ INSERT INTO bill (
   created_at,
   updated_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
 ) RETURNING
   id,
+  lineage_id,
+  version,
   procurement_id,
   org_id,
   vertical_org_id,
@@ -145,6 +281,8 @@ INSERT INTO bill (
 
 type InsertBillParams struct {
 	ID               uuid.UUID        `db:"id" json:"id"`
+	LineageID        uuid.UUID        `db:"lineage_id" json:"lineage_id"`
+	Version          int32            `db:"version" json:"version"`
 	ProcurementID    uuid.UUID        `db:"procurement_id" json:"procurement_id"`
 	OrgID            uuid.UUID        `db:"org_id" json:"org_id"`
 	VerticalOrgID    uuid.UUID        `db:"vertical_org_id" json:"vertical_org_id"`
@@ -163,6 +301,8 @@ type InsertBillParams struct {
 func (q *Queries) InsertBill(ctx context.Context, db DBTX, arg *InsertBillParams) (*Bill, error) {
 	row := db.QueryRow(ctx, insertBill,
 		arg.ID,
+		arg.LineageID,
+		arg.Version,
 		arg.ProcurementID,
 		arg.OrgID,
 		arg.VerticalOrgID,
@@ -180,6 +320,8 @@ func (q *Queries) InsertBill(ctx context.Context, db DBTX, arg *InsertBillParams
 	var i Bill
 	err := row.Scan(
 		&i.ID,
+		&i.LineageID,
+		&i.Version,
 		&i.ProcurementID,
 		&i.OrgID,
 		&i.VerticalOrgID,
@@ -435,6 +577,66 @@ func (q *Queries) InsertProcurementTimeline(ctx context.Context, db DBTX, arg *I
 	return &i, err
 }
 
+const listBillHeadsByProcurementID = `-- name: ListBillHeadsByProcurementID :many
+SELECT DISTINCT ON (lineage_id)
+  id,
+  lineage_id,
+  version,
+  procurement_id,
+  org_id,
+  vertical_org_id,
+  file_name,
+  file_type,
+  storage_key,
+  size_bytes,
+  amount_cents,
+  status,
+  uploaded_by_user_id,
+  rejection_reason,
+  created_at,
+  updated_at
+FROM bill
+WHERE procurement_id = $1
+ORDER BY lineage_id, version DESC
+`
+
+func (q *Queries) ListBillHeadsByProcurementID(ctx context.Context, db DBTX, procurementID uuid.UUID) ([]*Bill, error) {
+	rows, err := db.Query(ctx, listBillHeadsByProcurementID, procurementID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []*Bill
+	for rows.Next() {
+		var i Bill
+		if err := rows.Scan(
+			&i.ID,
+			&i.LineageID,
+			&i.Version,
+			&i.ProcurementID,
+			&i.OrgID,
+			&i.VerticalOrgID,
+			&i.FileName,
+			&i.FileType,
+			&i.StorageKey,
+			&i.SizeBytes,
+			&i.AmountCents,
+			&i.Status,
+			&i.UploadedByUserID,
+			&i.RejectionReason,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBillTimeline = `-- name: ListBillTimeline :many
 SELECT
   id,
@@ -477,9 +679,115 @@ func (q *Queries) ListBillTimeline(ctx context.Context, db DBTX, billID uuid.UUI
 	return items, nil
 }
 
+const listBillTimelineByLineageID = `-- name: ListBillTimelineByLineageID :many
+SELECT
+  t.id,
+  t.bill_id,
+  t.kind,
+  t.message,
+  t.detail,
+  t.actor_user_id,
+  t.occurred_at
+FROM bill_timeline AS t
+JOIN bill AS b
+  ON b.id = t.bill_id
+WHERE b.lineage_id = $1
+ORDER BY t.occurred_at DESC
+`
+
+func (q *Queries) ListBillTimelineByLineageID(ctx context.Context, db DBTX, lineageID uuid.UUID) ([]*BillTimeline, error) {
+	rows, err := db.Query(ctx, listBillTimelineByLineageID, lineageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []*BillTimeline
+	for rows.Next() {
+		var i BillTimeline
+		if err := rows.Scan(
+			&i.ID,
+			&i.BillID,
+			&i.Kind,
+			&i.Message,
+			&i.Detail,
+			&i.ActorUserID,
+			&i.OccurredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBillVersionsByLineageID = `-- name: ListBillVersionsByLineageID :many
+SELECT
+  id,
+  lineage_id,
+  version,
+  procurement_id,
+  org_id,
+  vertical_org_id,
+  file_name,
+  file_type,
+  storage_key,
+  size_bytes,
+  amount_cents,
+  status,
+  uploaded_by_user_id,
+  rejection_reason,
+  created_at,
+  updated_at
+FROM bill
+WHERE lineage_id = $1
+ORDER BY version ASC
+`
+
+func (q *Queries) ListBillVersionsByLineageID(ctx context.Context, db DBTX, lineageID uuid.UUID) ([]*Bill, error) {
+	rows, err := db.Query(ctx, listBillVersionsByLineageID, lineageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []*Bill
+	for rows.Next() {
+		var i Bill
+		if err := rows.Scan(
+			&i.ID,
+			&i.LineageID,
+			&i.Version,
+			&i.ProcurementID,
+			&i.OrgID,
+			&i.VerticalOrgID,
+			&i.FileName,
+			&i.FileType,
+			&i.StorageKey,
+			&i.SizeBytes,
+			&i.AmountCents,
+			&i.Status,
+			&i.UploadedByUserID,
+			&i.RejectionReason,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBills = `-- name: ListBills :many
 SELECT
   id,
+  lineage_id,
+  version,
   procurement_id,
   org_id,
   vertical_org_id,
@@ -514,6 +822,8 @@ func (q *Queries) ListBills(ctx context.Context, db DBTX, arg *ListBillsParams) 
 		var i Bill
 		if err := rows.Scan(
 			&i.ID,
+			&i.LineageID,
+			&i.Version,
 			&i.ProcurementID,
 			&i.OrgID,
 			&i.VerticalOrgID,
@@ -541,6 +851,8 @@ func (q *Queries) ListBills(ctx context.Context, db DBTX, arg *ListBillsParams) 
 const listBillsByProcurementID = `-- name: ListBillsByProcurementID :many
 SELECT
   id,
+  lineage_id,
+  version,
   procurement_id,
   org_id,
   vertical_org_id,
@@ -570,6 +882,8 @@ func (q *Queries) ListBillsByProcurementID(ctx context.Context, db DBTX, procure
 		var i Bill
 		if err := rows.Scan(
 			&i.ID,
+			&i.LineageID,
+			&i.Version,
 			&i.ProcurementID,
 			&i.OrgID,
 			&i.VerticalOrgID,
@@ -766,6 +1080,8 @@ SET
 WHERE id = $1
 RETURNING
   id,
+  lineage_id,
+  version,
   procurement_id,
   org_id,
   vertical_org_id,
@@ -792,6 +1108,8 @@ func (q *Queries) UpdateBillAmount(ctx context.Context, db DBTX, arg *UpdateBill
 	var i Bill
 	err := row.Scan(
 		&i.ID,
+		&i.LineageID,
+		&i.Version,
 		&i.ProcurementID,
 		&i.OrgID,
 		&i.VerticalOrgID,
@@ -819,6 +1137,8 @@ WHERE id = $1
   AND status = $5
 RETURNING
   id,
+  lineage_id,
+  version,
   procurement_id,
   org_id,
   vertical_org_id,
@@ -853,6 +1173,8 @@ func (q *Queries) UpdateBillStatus(ctx context.Context, db DBTX, arg *UpdateBill
 	var i Bill
 	err := row.Scan(
 		&i.ID,
+		&i.LineageID,
+		&i.Version,
 		&i.ProcurementID,
 		&i.OrgID,
 		&i.VerticalOrgID,

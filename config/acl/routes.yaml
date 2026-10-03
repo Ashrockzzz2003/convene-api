@@ -133,6 +133,10 @@ routes:
   - { method: POST, path: /procurement/bill/:billId/submit, permission: bill.write, scope: org }
   - { method: POST, path: /procurement/bill/:billId/approve, permission: procurement.approve, scope: org }
   - { method: POST, path: /procurement/bill/:billId/reject, permission: procurement.approve, scope: org }
+  - { method: POST, path: /procurement/bill/:billId/file/presign, permission: bill.write, scope: org }
+  - { method: POST, path: /procurement/bill/:billId/file/confirm, permission: bill.write, scope: org }
+  - { method: GET, path: /procurement/bill/:billId/versions, permission: bill.read, scope: org }
+  - { method: GET, path: /procurement/bill/:billId/versions/:version, permission: bill.read, scope: org }
   - { method: DELETE, path: /procurement/bill/:billId, permission: bill.write, scope: org }
 
   # Posters (PR)

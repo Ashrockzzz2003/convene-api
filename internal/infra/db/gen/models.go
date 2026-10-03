@@ -109,6 +109,8 @@ type AuthIdentity struct {
 
 type Bill struct {
 	ID               uuid.UUID        `db:"id" json:"id"`
+	LineageID        uuid.UUID        `db:"lineage_id" json:"lineage_id"`
+	Version          int32            `db:"version" json:"version"`
 	ProcurementID    uuid.UUID        `db:"procurement_id" json:"procurement_id"`
 	OrgID            uuid.UUID        `db:"org_id" json:"org_id"`
 	VerticalOrgID    uuid.UUID        `db:"vertical_org_id" json:"vertical_org_id"`

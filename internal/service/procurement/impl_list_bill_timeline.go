@@ -12,11 +12,11 @@ import (
 func (s *impl) ListBillTimeline(
 	ctx context.Context,
 	principal authmodels.AuthenticatedPrincipal,
-	billID uuid.UUID,
+	lineageID uuid.UUID,
 ) ([]models.TimelineDTO, error) {
-	bill, err := s.store.GetProcurementRepo().GetBillByID(ctx, billID)
-	if err != nil || bill == nil {
-		return nil, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+	bill, err := s.requireBillHead(ctx, lineageID)
+	if err != nil {
+		return nil, err
 	}
 	row, err := s.requireProcurement(ctx, bill.ProcurementID)
 	if err != nil {
@@ -25,7 +25,7 @@ func (s *impl) ListBillTimeline(
 	if err := s.authorizeRead(principal, row); err != nil {
 		return nil, err
 	}
-	rows, err := s.store.GetProcurementRepo().ListBillTimeline(ctx, billID)
+	rows, err := s.store.GetProcurementRepo().ListBillTimelineByLineageID(ctx, lineageID)
 	if err != nil {
 		return nil, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))

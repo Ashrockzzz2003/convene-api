@@ -26,6 +26,7 @@ const (
 	TimelineReviewRecorded = "REVIEW_RECORDED"
 	TimelineBillAdded      = "BILL_ADDED"
 	TimelineBillEdited     = "BILL_EDITED"
+	TimelineVersionUploaded = "VERSION_UPLOADED"
 )
 
 type StageAssigneeDTO struct {
@@ -153,6 +154,9 @@ type TimelineDTO struct {
 
 type BillDTO struct {
 	ID               uuid.UUID         `json:"id"`
+	LineageID        uuid.UUID         `json:"lineage_id"`
+	Version          int               `json:"version"`
+	VersionRowID     uuid.UUID         `json:"version_row_id"`
 	ProcurementID    uuid.UUID         `json:"procurement_id"`
 	OrgID            uuid.UUID         `json:"org_id"`
 	VerticalOrgID    uuid.UUID         `json:"vertical_org_id"`
@@ -242,6 +246,60 @@ func (r *UpdateBillRequest) Validate() error {
 	return nil
 }
 
+// PresignBillFileRequest starts a replace-file upload on an existing bill lineage.
+type PresignBillFileRequest struct {
+	FileName    string `json:"file_name"`
+	FileType    string `json:"file_type"`
+	AmountCents *int64 `json:"amount_cents,omitempty"`
+}
+
+func (r *PresignBillFileRequest) Validate() error {
+	if strings.TrimSpace(r.FileName) == "" {
+		return fmt.Errorf("file_name is required")
+	}
+	if strings.TrimSpace(r.FileType) == "" {
+		return fmt.Errorf("file_type is required")
+	}
+	return nil
+}
+
+// PresignBillFileResponse tells the client how to PUT a replacement bill file.
+type PresignBillFileResponse struct {
+	BillID     uuid.UUID           `json:"bill_id"`
+	LineageID  uuid.UUID           `json:"lineage_id"`
+	Version    int                 `json:"version"`
+	StorageKey string              `json:"storage_key"`
+	URL        string              `json:"url"`
+	Method     string              `json:"method"`
+	Headers    map[string][]string `json:"headers"`
+	ExpiresAt  time.Time           `json:"expires_at"`
+}
+
+// ConfirmBillFileRequest finalizes a replacement bill file after client PUT.
+type ConfirmBillFileRequest struct {
+	BillID      uuid.UUID `json:"bill_id"`
+	FileName    string    `json:"file_name"`
+	FileType    string    `json:"file_type"`
+	AmountCents *int64    `json:"amount_cents,omitempty"`
+}
+
+func (r *ConfirmBillFileRequest) Validate() error {
+	if r.BillID == uuid.Nil {
+		return fmt.Errorf("bill_id is required")
+	}
+	if strings.TrimSpace(r.FileName) == "" {
+		return fmt.Errorf("file_name is required")
+	}
+	if strings.TrimSpace(r.FileType) == "" {
+		return fmt.Errorf("file_type is required")
+	}
+	return nil
+}
+
+type ListBillVersionsResponse struct {
+	Versions []BillDTO `json:"versions"`
+}
+
 func ParseProcurementID(raw string) (uuid.UUID, error) {
 	id, err := uuid.Parse(raw)
 	if err != nil {
@@ -256,6 +314,14 @@ func ParseBillID(raw string) (uuid.UUID, error) {
 		return uuid.Nil, fmt.Errorf("invalid bill id")
 	}
 	return id, nil
+}
+
+func ParseBillVersion(raw string) (int, error) {
+	var n int
+	if _, err := fmt.Sscanf(strings.TrimSpace(raw), "%d", &n); err != nil || n < 1 {
+		return 0, fmt.Errorf("invalid bill version")
+	}
+	return n, nil
 }
 
 func ParseCommentID(raw string) (uuid.UUID, error) {

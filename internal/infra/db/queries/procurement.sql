@@ -221,6 +221,8 @@ ORDER BY occurred_at DESC;
 -- name: InsertBill :one
 INSERT INTO bill (
   id,
+  lineage_id,
+  version,
   procurement_id,
   org_id,
   vertical_org_id,
@@ -235,9 +237,11 @@ INSERT INTO bill (
   created_at,
   updated_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
 ) RETURNING
   id,
+  lineage_id,
+  version,
   procurement_id,
   org_id,
   vertical_org_id,
@@ -255,6 +259,8 @@ INSERT INTO bill (
 -- name: GetBillByID :one
 SELECT
   id,
+  lineage_id,
+  version,
   procurement_id,
   org_id,
   vertical_org_id,
@@ -271,9 +277,100 @@ SELECT
 FROM bill
 WHERE id = $1;
 
+-- name: GetBillHeadByLineageID :one
+SELECT
+  id,
+  lineage_id,
+  version,
+  procurement_id,
+  org_id,
+  vertical_org_id,
+  file_name,
+  file_type,
+  storage_key,
+  size_bytes,
+  amount_cents,
+  status,
+  uploaded_by_user_id,
+  rejection_reason,
+  created_at,
+  updated_at
+FROM bill
+WHERE lineage_id = $1
+ORDER BY version DESC
+LIMIT 1;
+
+-- name: GetBillByLineageAndVersion :one
+SELECT
+  id,
+  lineage_id,
+  version,
+  procurement_id,
+  org_id,
+  vertical_org_id,
+  file_name,
+  file_type,
+  storage_key,
+  size_bytes,
+  amount_cents,
+  status,
+  uploaded_by_user_id,
+  rejection_reason,
+  created_at,
+  updated_at
+FROM bill
+WHERE lineage_id = $1
+  AND version = $2;
+
+-- name: ListBillHeadsByProcurementID :many
+SELECT DISTINCT ON (lineage_id)
+  id,
+  lineage_id,
+  version,
+  procurement_id,
+  org_id,
+  vertical_org_id,
+  file_name,
+  file_type,
+  storage_key,
+  size_bytes,
+  amount_cents,
+  status,
+  uploaded_by_user_id,
+  rejection_reason,
+  created_at,
+  updated_at
+FROM bill
+WHERE procurement_id = $1
+ORDER BY lineage_id, version DESC;
+
+-- name: ListBillVersionsByLineageID :many
+SELECT
+  id,
+  lineage_id,
+  version,
+  procurement_id,
+  org_id,
+  vertical_org_id,
+  file_name,
+  file_type,
+  storage_key,
+  size_bytes,
+  amount_cents,
+  status,
+  uploaded_by_user_id,
+  rejection_reason,
+  created_at,
+  updated_at
+FROM bill
+WHERE lineage_id = $1
+ORDER BY version ASC;
+
 -- name: ListBillsByProcurementID :many
 SELECT
   id,
+  lineage_id,
+  version,
   procurement_id,
   org_id,
   vertical_org_id,
@@ -294,6 +391,8 @@ ORDER BY created_at DESC;
 -- name: ListBills :many
 SELECT
   id,
+  lineage_id,
+  version,
   procurement_id,
   org_id,
   vertical_org_id,
@@ -321,6 +420,8 @@ WHERE id = $1
   AND status = sqlc.arg(from_status)
 RETURNING
   id,
+  lineage_id,
+  version,
   procurement_id,
   org_id,
   vertical_org_id,
@@ -343,6 +444,8 @@ SET
 WHERE id = $1
 RETURNING
   id,
+  lineage_id,
+  version,
   procurement_id,
   org_id,
   vertical_org_id,
@@ -356,6 +459,31 @@ RETURNING
   rejection_reason,
   created_at,
   updated_at;
+
+-- name: ListBillTimelineByLineageID :many
+SELECT
+  t.id,
+  t.bill_id,
+  t.kind,
+  t.message,
+  t.detail,
+  t.actor_user_id,
+  t.occurred_at
+FROM bill_timeline AS t
+JOIN bill AS b
+  ON b.id = t.bill_id
+WHERE b.lineage_id = $1
+ORDER BY t.occurred_at DESC;
+
+-- name: DeleteBillTimelineByLineageID :execrows
+DELETE FROM bill_timeline
+WHERE bill_id IN (
+  SELECT id FROM bill WHERE lineage_id = $1
+);
+
+-- name: DeleteBillsByLineageID :execrows
+DELETE FROM bill
+WHERE lineage_id = $1;
 
 -- name: DeleteBill :execrows
 DELETE FROM bill

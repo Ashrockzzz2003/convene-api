@@ -60,7 +60,8 @@ CREATE TABLE "procurement_timeline" (
   FOREIGN KEY ("procurement_id") REFERENCES "procurement"("id") ON DELETE NO ACTION,
   FOREIGN KEY ("actor_user_id") REFERENCES "user"("id") ON DELETE NO ACTION,
   CONSTRAINT "procurement_timeline_kind_check" CHECK ("kind" IN (
-    'CREATED', 'EDITED', 'STATUS_CHANGED', 'COMMENT_ADDED', 'REVIEW_RECORDED', 'BILL_ADDED', 'BILL_EDITED'
+    'CREATED', 'EDITED', 'STATUS_CHANGED', 'COMMENT_ADDED', 'REVIEW_RECORDED',
+    'BILL_ADDED', 'BILL_EDITED', 'VERSION_UPLOADED'
   ))
 );
 
@@ -69,6 +70,8 @@ CREATE INDEX "procurement_timeline__procurement_id__occurred_at__idx"
 
 CREATE TABLE "bill" (
   "id" UUID PRIMARY KEY NOT NULL,
+  "lineage_id" UUID NOT NULL,
+  "version" INTEGER NOT NULL,
   "procurement_id" UUID NOT NULL,
   "org_id" UUID NOT NULL,
   "vertical_org_id" UUID NOT NULL,
@@ -87,6 +90,8 @@ CREATE TABLE "bill" (
   FOREIGN KEY ("org_id") REFERENCES "org"("id") ON DELETE NO ACTION,
   FOREIGN KEY ("vertical_org_id") REFERENCES "org"("id") ON DELETE NO ACTION,
   FOREIGN KEY ("uploaded_by_user_id") REFERENCES "user"("id") ON DELETE NO ACTION,
+  UNIQUE ("lineage_id", "version"),
+  CONSTRAINT "bill_version_positive" CHECK ("version" >= 1),
   CONSTRAINT "bill_status_check" CHECK ("status" IN (
     'DRAFT', 'IN_REVIEW', 'APPROVED', 'REJECTED', 'CANCELLED'
   ))
@@ -95,6 +100,9 @@ CREATE TABLE "bill" (
 CREATE INDEX "bill__procurement_id__idx" ON "bill"("procurement_id");
 CREATE INDEX "bill__org_id__idx" ON "bill"("org_id");
 CREATE INDEX "bill__uploaded_by_user_id__idx" ON "bill"("uploaded_by_user_id");
+CREATE INDEX "bill__lineage_id__idx" ON "bill"("lineage_id");
+CREATE INDEX "bill__procurement_id__lineage_id__version__idx"
+  ON "bill"("procurement_id", "lineage_id", "version" DESC);
 
 CREATE TABLE "bill_timeline" (
   "id" UUID PRIMARY KEY NOT NULL,
@@ -108,7 +116,7 @@ CREATE TABLE "bill_timeline" (
   FOREIGN KEY ("bill_id") REFERENCES "bill"("id") ON DELETE NO ACTION,
   FOREIGN KEY ("actor_user_id") REFERENCES "user"("id") ON DELETE NO ACTION,
   CONSTRAINT "bill_timeline_kind_check" CHECK ("kind" IN (
-    'CREATED', 'EDITED', 'STATUS_CHANGED', 'REVIEW_RECORDED'
+    'CREATED', 'EDITED', 'STATUS_CHANGED', 'REVIEW_RECORDED', 'VERSION_UPLOADED'
   ))
 );
 

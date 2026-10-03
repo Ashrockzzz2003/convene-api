@@ -54,6 +54,8 @@ type BillTimelineEvent struct {
 
 type Bill struct {
 	ID               uuid.UUID
+	LineageID        uuid.UUID
+	Version          int
 	ProcurementID    uuid.UUID
 	OrgID            uuid.UUID
 	VerticalOrgID    uuid.UUID
@@ -96,6 +98,8 @@ type UpdateProcurementParams struct {
 
 type InsertBillParams struct {
 	ID               uuid.UUID
+	LineageID        uuid.UUID
+	Version          int
 	ProcurementID    uuid.UUID
 	OrgID            uuid.UUID
 	VerticalOrgID    uuid.UUID
@@ -130,13 +134,20 @@ type DataRepo interface {
 
 	InsertBillTimeline(ctx context.Context, id, billID uuid.UUID, kind, message string, detail *string, actor uuid.UUID, at time.Time) (*BillTimelineEvent, error)
 	ListBillTimeline(ctx context.Context, billID uuid.UUID) ([]BillTimelineEvent, error)
+	ListBillTimelineByLineageID(ctx context.Context, lineageID uuid.UUID) ([]BillTimelineEvent, error)
 
 	InsertBill(ctx context.Context, p InsertBillParams) (*Bill, error)
 	GetBillByID(ctx context.Context, id uuid.UUID) (*Bill, error)
+	GetBillHeadByLineageID(ctx context.Context, lineageID uuid.UUID) (*Bill, error)
+	GetBillByLineageAndVersion(ctx context.Context, lineageID uuid.UUID, version int) (*Bill, error)
+	ListBillHeadsByProcurementID(ctx context.Context, procurementID uuid.UUID) ([]Bill, error)
+	ListBillVersionsByLineageID(ctx context.Context, lineageID uuid.UUID) ([]Bill, error)
 	ListBillsByProcurementID(ctx context.Context, procurementID uuid.UUID) ([]Bill, error)
 	ListBills(ctx context.Context, limit, offset int32) ([]Bill, error)
 	UpdateBillStatus(ctx context.Context, id uuid.UUID, status, fromStatus string, reason *string, now time.Time) (*Bill, error)
 	UpdateBillAmount(ctx context.Context, id uuid.UUID, amountCents *int64, now time.Time) (*Bill, error)
+	DeleteBillTimelineByLineageID(ctx context.Context, lineageID uuid.UUID) (int64, error)
+	DeleteBillsByLineageID(ctx context.Context, lineageID uuid.UUID) (int64, error)
 	DeleteBill(ctx context.Context, id uuid.UUID) (int64, error)
 
 	UploadObject(ctx context.Context, objectKey, contentType string, body io.Reader) (string, error)

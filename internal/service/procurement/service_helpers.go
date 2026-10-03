@@ -169,7 +169,7 @@ func (s *impl) enrichProcurement(ctx context.Context, row *repo.Procurement) (mo
 		})
 	}
 
-	bills, err := s.store.GetProcurementRepo().ListBillsByProcurementID(ctx, row.ID)
+	bills, err := s.store.GetProcurementRepo().ListBillHeadsByProcurementID(ctx, row.ID)
 	if err != nil {
 		return dto, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
@@ -230,7 +230,8 @@ func mapAssignees(assignees []approvalrepo.Assignee) ([]models.ReviewerDTO, *mod
 
 func (s *impl) mapBillDTO(ctx context.Context, b *repo.Bill) (models.BillDTO, error) {
 	dto := models.BillDTO{
-		ID: b.ID, ProcurementID: b.ProcurementID, OrgID: b.OrgID, VerticalOrgID: b.VerticalOrgID,
+		ID: b.LineageID, LineageID: b.LineageID, Version: b.Version, VersionRowID: b.ID,
+		ProcurementID: b.ProcurementID, OrgID: b.OrgID, VerticalOrgID: b.VerticalOrgID,
 		FileName: b.FileName, FileType: b.FileType, StorageKey: b.StorageKey,
 		SizeBytes: b.SizeBytes, AmountCents: b.AmountCents, Status: b.Status,
 		UploadedByUserID: b.UploadedByUserID, RejectionReason: b.RejectionReason,
@@ -240,13 +241,13 @@ func (s *impl) mapBillDTO(ctx context.Context, b *repo.Bill) (models.BillDTO, er
 		dto.DownloadURL = &url
 		dto.ExpiresAt = &exp
 	}
-	assignees, _, err := s.approvalEngine().Enrich(ctx, approvalrepo.SubjectBill, b.ID)
+	assignees, _, err := s.approvalEngine().Enrich(ctx, approvalrepo.SubjectBill, b.LineageID)
 	if err != nil {
 		return dto, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
 	}
 	dto.Reviewers, dto.ReviewSummary = mapAssignees(assignees)
-	timeline, err := s.store.GetProcurementRepo().ListBillTimeline(ctx, b.ID)
+	timeline, err := s.store.GetProcurementRepo().ListBillTimelineByLineageID(ctx, b.LineageID)
 	if err != nil {
 		return dto, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))

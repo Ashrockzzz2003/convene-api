@@ -17,6 +17,18 @@ import (
 	"github.com/google/uuid"
 )
 
+func (s *impl) requireBillHead(ctx context.Context, lineageID uuid.UUID) (*repo.Bill, error) {
+	bill, err := s.store.GetProcurementRepo().GetBillHeadByLineageID(ctx, lineageID)
+	if err != nil {
+		return nil, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
+	}
+	if bill == nil {
+		return nil, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+	}
+	return bill, nil
+}
+
 func (s *impl) ListBills(ctx context.Context, principal authmodels.AuthenticatedPrincipal, procurementID uuid.UUID) ([]models.BillDTO, error) {
 	row, err := s.requireProcurement(ctx, procurementID)
 	if err != nil {
@@ -25,7 +37,7 @@ func (s *impl) ListBills(ctx context.Context, principal authmodels.Authenticated
 	if err := s.authorizeRead(principal, row); err != nil {
 		return nil, err
 	}
-	bills, err := s.store.GetProcurementRepo().ListBillsByProcurementID(ctx, procurementID)
+	bills, err := s.store.GetProcurementRepo().ListBillHeadsByProcurementID(ctx, procurementID)
 	if err != nil {
 		return nil, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
@@ -58,7 +70,7 @@ func (s *impl) PresignBill(
 	fileName := strings.TrimSpace(req.FileName)
 	fileType := strings.TrimSpace(req.FileType)
 	billID := idutils.NewUUID()
-	storageKey := path.Join("procurement", procurementID.String(), "bills", billID.String()+"_"+fileName)
+	storageKey := path.Join("procurement", procurementID.String(), "bills", billID.String(), "v1", fileName)
 	url, method, headers, expiresAt, err := s.store.GetProcurementRepo().PresignUpload(ctx, storageKey, fileType)
 	if err != nil {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
@@ -91,7 +103,7 @@ func (s *impl) ConfirmBill(
 	}
 	fileName := strings.TrimSpace(req.FileName)
 	fileType := strings.TrimSpace(req.FileType)
-	storageKey := path.Join("procurement", procurementID.String(), "bills", req.BillID.String()+"_"+fileName)
+	storageKey := path.Join("procurement", procurementID.String(), "bills", req.BillID.String(), "v1", fileName)
 	_, size, err := s.store.GetProcurementRepo().HeadObject(ctx, storageKey)
 	if err != nil {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
@@ -104,7 +116,8 @@ func (s *impl) ConfirmBill(
 	now := nowUTC()
 	err = s.inTx(ctx, func(txs *impl) error {
 		bill, err := txs.store.GetProcurementRepo().InsertBill(ctx, repo.InsertBillParams{
-			ID: req.BillID, ProcurementID: procurementID, OrgID: row.OrgID, VerticalOrgID: row.VerticalOrgID,
+			ID: req.BillID, LineageID: req.BillID, Version: 1,
+			ProcurementID: procurementID, OrgID: row.OrgID, VerticalOrgID: row.VerticalOrgID,
 			FileName: fileName, FileType: fileType, StorageKey: storageKey, SizeBytes: &size,
 			AmountCents: req.AmountCents, Status: models.StatusDraft, UploadedByUserID: principal.UserID,
 			CreatedAt: now, UpdatedAt: now,
@@ -133,11 +146,199 @@ func (s *impl) ConfirmBill(
 	return out, err
 }
 
-func (s *impl) GetBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID) (models.BillDTO, error) {
+func (s *impl) PresignBillFile(
+	ctx context.Context,
+	principal authmodels.AuthenticatedPrincipal,
+	lineageID uuid.UUID,
+	req *models.PresignBillFileRequest,
+) (models.PresignBillFileResponse, error) {
+	var out models.PresignBillFileResponse
+	head, err := s.requireBillHead(ctx, lineageID)
+	if err != nil {
+		return out, err
+	}
+	if head.UploadedByUserID != principal.UserID && !s.canAuthorize(principal, "bill.write", &head.OrgID) {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
+	}
+	if head.Status == models.StatusCancelled {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage("cannot replace file on cancelled bill"))
+	}
+	fileName := strings.TrimSpace(req.FileName)
+	fileType := strings.TrimSpace(req.FileType)
+	nextVersion := head.Version + 1
+	billID := idutils.NewUUID()
+	storageKey := path.Join(
+		"procurement", head.ProcurementID.String(), "bills",
+		head.LineageID.String(), fmt.Sprintf("v%d", nextVersion), fileName,
+	)
+	url, method, headers, expiresAt, err := s.store.GetProcurementRepo().PresignUpload(ctx, storageKey, fileType)
+	if err != nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
+	}
+	return models.PresignBillFileResponse{
+		BillID:     billID,
+		LineageID:  head.LineageID,
+		Version:    nextVersion,
+		StorageKey: storageKey,
+		URL:        url,
+		Method:     method,
+		Headers:    headers,
+		ExpiresAt:  expiresAt,
+	}, nil
+}
+
+func (s *impl) ConfirmBillFile(
+	ctx context.Context,
+	principal authmodels.AuthenticatedPrincipal,
+	lineageID uuid.UUID,
+	req *models.ConfirmBillFileRequest,
+) (models.BillDTO, error) {
 	var out models.BillDTO
-	bill, err := s.store.GetProcurementRepo().GetBillByID(ctx, billID)
-	if err != nil || bill == nil {
+	head, err := s.requireBillHead(ctx, lineageID)
+	if err != nil {
+		return out, err
+	}
+	if head.UploadedByUserID != principal.UserID && !s.canAuthorize(principal, "bill.write", &head.OrgID) {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
+	}
+	if head.Status == models.StatusCancelled {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage("cannot replace file on cancelled bill"))
+	}
+	fileName := strings.TrimSpace(req.FileName)
+	fileType := strings.TrimSpace(req.FileType)
+	nextVersion := head.Version + 1
+	storageKey := path.Join(
+		"procurement", head.ProcurementID.String(), "bills",
+		head.LineageID.String(), fmt.Sprintf("v%d", nextVersion), fileName,
+	)
+	_, size, err := s.store.GetProcurementRepo().HeadObject(ctx, storageKey)
+	if err != nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage("uploaded object not found; complete PUT before confirm"))
+	}
+	if size > 25<<20 {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage("file too large"))
+	}
+	amount := head.AmountCents
+	if req.AmountCents != nil {
+		amount = req.AmountCents
+	}
+	fromStatus := head.Status
+	now := nowUTC()
+	err = s.inTx(ctx, func(txs *impl) error {
+		bill, err := txs.store.GetProcurementRepo().InsertBill(ctx, repo.InsertBillParams{
+			ID: req.BillID, LineageID: head.LineageID, Version: nextVersion,
+			ProcurementID: head.ProcurementID, OrgID: head.OrgID, VerticalOrgID: head.VerticalOrgID,
+			FileName: fileName, FileType: fileType, StorageKey: storageKey, SizeBytes: &size,
+			AmountCents: amount, Status: models.StatusDraft, UploadedByUserID: principal.UserID,
+			CreatedAt: now, UpdatedAt: now,
+		})
+		if err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		if fromStatus != models.StatusDraft {
+			if err := txs.approvalEngine().WithdrawCaseForEdit(ctx, approvalrepo.SubjectBill, head.LineageID); err != nil {
+				return err
+			}
+			detail := fmt.Sprintf("%s → %s", fromStatus, models.StatusDraft)
+			if err := txs.appendBillTimeline(ctx, bill.ID, models.TimelineStatusChanged, "Status changed", &detail, principal.UserID, now); err != nil {
+				return err
+			}
+		} else if err := txs.approvalEngine().WithdrawCaseForEdit(ctx, approvalrepo.SubjectBill, head.LineageID); err != nil {
+			return err
+		}
+		if err := txs.appendTimeline(ctx, head.ProcurementID, models.TimelineBillEdited, "Bill file replaced", nil, principal.UserID, now); err != nil {
+			return err
+		}
+		if err := txs.appendBillTimeline(ctx, bill.ID, models.TimelineVersionUploaded, "Bill file replaced", &fileName, principal.UserID, now); err != nil {
+			return err
+		}
+		out, err = txs.mapBillDTO(ctx, bill)
+		return err
+	})
+	if err == nil {
+		s.log.Info(ctx, "bill.file.confirm",
+			logger.String("operation", "ConfirmBillFile"),
+			logger.String("lineage_id", lineageID.String()),
+			logger.String("bill_id", req.BillID.String()),
+			logger.Int("version", nextVersion),
+		)
+	}
+	return out, err
+}
+
+func (s *impl) ListBillVersions(
+	ctx context.Context,
+	principal authmodels.AuthenticatedPrincipal,
+	lineageID uuid.UUID,
+) (models.ListBillVersionsResponse, error) {
+	var out models.ListBillVersionsResponse
+	head, err := s.requireBillHead(ctx, lineageID)
+	if err != nil {
+		return out, err
+	}
+	row, err := s.requireProcurement(ctx, head.ProcurementID)
+	if err != nil {
+		return out, err
+	}
+	if err := s.authorizeRead(principal, row); err != nil {
+		return out, err
+	}
+	versions, err := s.store.GetProcurementRepo().ListBillVersionsByLineageID(ctx, lineageID)
+	if err != nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
+	}
+	out.Versions = make([]models.BillDTO, 0, len(versions))
+	for i := range versions {
+		b, err := s.mapBillDTO(ctx, &versions[i])
+		if err != nil {
+			return out, err
+		}
+		out.Versions = append(out.Versions, b)
+	}
+	return out, nil
+}
+
+func (s *impl) GetBillVersion(
+	ctx context.Context,
+	principal authmodels.AuthenticatedPrincipal,
+	lineageID uuid.UUID,
+	version int,
+) (models.BillDTO, error) {
+	var out models.BillDTO
+	head, err := s.requireBillHead(ctx, lineageID)
+	if err != nil {
+		return out, err
+	}
+	row, err := s.requireProcurement(ctx, head.ProcurementID)
+	if err != nil {
+		return out, err
+	}
+	if err := s.authorizeRead(principal, row); err != nil {
+		return out, err
+	}
+	bill, err := s.store.GetProcurementRepo().GetBillByLineageAndVersion(ctx, lineageID, version)
+	if err != nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
+	}
+	if bill == nil {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+	}
+	return s.mapBillDTO(ctx, bill)
+}
+
+func (s *impl) GetBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, lineageID uuid.UUID) (models.BillDTO, error) {
+	var out models.BillDTO
+	bill, err := s.requireBillHead(ctx, lineageID)
+	if err != nil {
+		return out, err
 	}
 	row, err := s.requireProcurement(ctx, bill.ProcurementID)
 	if err != nil {
@@ -152,13 +353,13 @@ func (s *impl) GetBill(ctx context.Context, principal authmodels.AuthenticatedPr
 func (s *impl) UpdateBill(
 	ctx context.Context,
 	principal authmodels.AuthenticatedPrincipal,
-	billID uuid.UUID,
+	lineageID uuid.UUID,
 	req *models.UpdateBillRequest,
 ) (models.BillDTO, error) {
 	var out models.BillDTO
-	bill, err := s.store.GetProcurementRepo().GetBillByID(ctx, billID)
-	if err != nil || bill == nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+	bill, err := s.requireBillHead(ctx, lineageID)
+	if err != nil {
+		return out, err
 	}
 	if bill.UploadedByUserID != principal.UserID && !s.canAuthorize(principal, "bill.write", &bill.OrgID) {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
@@ -176,10 +377,8 @@ func (s *impl) UpdateBill(
 			return custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
 		}
 
-		// Any edit invalidates in-flight / prior approval; withdraw the case and
-		// return the bill to DRAFT so the uploader must submit again.
 		if fromStatus != models.StatusDraft {
-			if err := txs.approvalEngine().WithdrawCaseForEdit(ctx, approvalrepo.SubjectBill, bill.ID); err != nil {
+			if err := txs.approvalEngine().WithdrawCaseForEdit(ctx, approvalrepo.SubjectBill, bill.LineageID); err != nil {
 				return err
 			}
 			flipped, err := txs.store.GetProcurementRepo().UpdateBillStatus(ctx, bill.ID, models.StatusDraft, fromStatus, nil, now)
@@ -199,8 +398,7 @@ func (s *impl) UpdateBill(
 			if err := txs.appendBillTimeline(ctx, bill.ID, models.TimelineStatusChanged, "Status changed", &detail, principal.UserID, now); err != nil {
 				return err
 			}
-		} else if err := txs.approvalEngine().WithdrawCaseForEdit(ctx, approvalrepo.SubjectBill, bill.ID); err != nil {
-			// DRAFT may still have an OPEN case after a prior withdraw; clear chips.
+		} else if err := txs.approvalEngine().WithdrawCaseForEdit(ctx, approvalrepo.SubjectBill, bill.LineageID); err != nil {
 			return err
 		}
 
@@ -216,11 +414,11 @@ func (s *impl) UpdateBill(
 	return out, err
 }
 
-func (s *impl) SubmitBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID, req *models.SubmitProcurementRequest) (models.BillDTO, error) {
+func (s *impl) SubmitBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, lineageID uuid.UUID, req *models.SubmitProcurementRequest) (models.BillDTO, error) {
 	var out models.BillDTO
-	bill, err := s.store.GetProcurementRepo().GetBillByID(ctx, billID)
-	if err != nil || bill == nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+	bill, err := s.requireBillHead(ctx, lineageID)
+	if err != nil {
+		return out, err
 	}
 	if bill.UploadedByUserID != principal.UserID && !s.canAuthorize(principal, "bill.write", &bill.OrgID) {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
@@ -232,7 +430,7 @@ func (s *impl) SubmitBill(ctx context.Context, principal authmodels.Authenticate
 	now := nowUTC()
 	err = s.inTx(ctx, func(txs *impl) error {
 		if bill.Status == models.StatusRejected {
-			if err := txs.approvalEngine().ReopenCase(ctx, approvalrepo.SubjectBill, bill.ID); err != nil {
+			if err := txs.approvalEngine().ReopenCase(ctx, approvalrepo.SubjectBill, bill.LineageID); err != nil {
 				return err
 			}
 		}
@@ -240,7 +438,7 @@ func (s *impl) SubmitBill(ctx context.Context, principal authmodels.Authenticate
 		_, _, err := txs.approvalEngine().OpenCase(ctx, approval.OpenCaseInput{
 			PolicyKey:       approval.PolicyBillDefault,
 			SubjectType:     approvalrepo.SubjectBill,
-			SubjectID:       bill.ID,
+			SubjectID:       bill.LineageID,
 			ProposerUserID:  bill.UploadedByUserID,
 			Fields:          approval.SubjectFields{OrgID: bill.OrgID, VerticalOrgID: &vert},
 			StageAssignees:  toStageChoices(req.StageAssignees),
@@ -268,42 +466,49 @@ func (s *impl) SubmitBill(ctx context.Context, principal authmodels.Authenticate
 	return out, err
 }
 
-func (s *impl) ApproveBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID) (models.BillDTO, error) {
-	return s.recordBillReview(ctx, principal, billID, true, nil)
+func (s *impl) ApproveBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, lineageID uuid.UUID) (models.BillDTO, error) {
+	return s.recordBillReview(ctx, principal, lineageID, true, nil)
 }
 
-func (s *impl) RejectBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID, req *models.RejectRequest) (models.BillDTO, error) {
+func (s *impl) RejectBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, lineageID uuid.UUID, req *models.RejectRequest) (models.BillDTO, error) {
 	reason := req.Reason
-	return s.recordBillReview(ctx, principal, billID, false, &reason)
+	return s.recordBillReview(ctx, principal, lineageID, false, &reason)
 }
 
-func (s *impl) DeleteBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID) error {
-	bill, err := s.store.GetProcurementRepo().GetBillByID(ctx, billID)
-	if err != nil || bill == nil {
-		return custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+func (s *impl) DeleteBill(ctx context.Context, principal authmodels.AuthenticatedPrincipal, lineageID uuid.UUID) error {
+	bill, err := s.requireBillHead(ctx, lineageID)
+	if err != nil {
+		return err
 	}
 	if bill.UploadedByUserID != principal.UserID && !s.canAuthorize(principal, "bill.write", &bill.OrgID) {
 		return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
 	}
+	if bill.Status != models.StatusDraft {
+		return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage("only DRAFT bills can be deleted"))
+	}
 	return s.inTx(ctx, func(txs *impl) error {
-		n, err := txs.store.GetProcurementRepo().DeleteBill(ctx, billID)
+		if _, err := txs.store.GetProcurementRepo().DeleteBillTimelineByLineageID(ctx, lineageID); err != nil {
+			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+				SetCustAppError(custerr.SetErr(err))
+		}
+		n, err := txs.store.GetProcurementRepo().DeleteBillsByLineageID(ctx, lineageID)
 		if err != nil {
 			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 				SetCustAppError(custerr.SetErr(err))
 		}
 		if n == 0 {
-			return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-				SetCustAppError(custerr.SetMessage("only DRAFT bills can be deleted"))
+			return custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
 		}
 		return nil
 	})
 }
 
-func (s *impl) recordBillReview(ctx context.Context, principal authmodels.AuthenticatedPrincipal, billID uuid.UUID, approve bool, reason *string) (models.BillDTO, error) {
+func (s *impl) recordBillReview(ctx context.Context, principal authmodels.AuthenticatedPrincipal, lineageID uuid.UUID, approve bool, reason *string) (models.BillDTO, error) {
 	var out models.BillDTO
-	bill, err := s.store.GetProcurementRepo().GetBillByID(ctx, billID)
-	if err != nil || bill == nil {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+	bill, err := s.requireBillHead(ctx, lineageID)
+	if err != nil {
+		return out, err
 	}
 	if approve && bill.Status != models.StatusInReview {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
@@ -315,12 +520,12 @@ func (s *impl) recordBillReview(ctx context.Context, principal authmodels.Authen
 	}
 	err = s.inTx(ctx, func(txs *impl) error {
 		if bill.Status == models.StatusApproved {
-			if err := txs.approvalEngine().ReopenCase(ctx, approvalrepo.SubjectBill, billID); err != nil {
+			if err := txs.approvalEngine().ReopenCase(ctx, approvalrepo.SubjectBill, bill.LineageID); err != nil {
 				return err
 			}
 		}
 		openOK := false
-		if cur, err := txs.approvalEngine().CurrentMandatory(ctx, approvalrepo.SubjectBill, billID); err == nil && cur != nil && cur.OrgID != nil {
+		if cur, err := txs.approvalEngine().CurrentMandatory(ctx, approvalrepo.SubjectBill, bill.LineageID); err == nil && cur != nil && cur.OrgID != nil {
 			openOK = txs.canAuthorize(principal, "procurement.approve", cur.OrgID)
 		}
 		global := principal.IsPlatformAdministrator || principal.IsGeneralAdmin
@@ -330,7 +535,7 @@ func (s *impl) recordBillReview(ctx context.Context, principal authmodels.Authen
 		} else if principal.IsGeneralAdmin {
 			overrideBy = "general administrator"
 		}
-		result, err := txs.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectBill, billID, approval.DecisionInput{
+		result, err := txs.approvalEngine().RecordDecision(ctx, approvalrepo.SubjectBill, bill.LineageID, approval.DecisionInput{
 			ActorUserID:      principal.UserID,
 			Approve:          approve,
 			Reason:           reason,
