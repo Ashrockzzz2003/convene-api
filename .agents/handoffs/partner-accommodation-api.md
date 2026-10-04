@@ -288,14 +288,36 @@ curl -sS -X POST \
 
 ---
 
-## 4. Re-sync (optional)
+## 4. Lookup by email
+
+```
+GET /allocations?email=jane@example.com
+```
+
+`200` with the same allocation DTO as allocate/verify (room, status, guest,
+payment, stay dates, `expires_at` / `confirmed_at`). URL-encode the address.
+
+- Matches the current `PENDING` or `CONFIRMED` row for that email (trim +
+  lowercase). Includes staff-created allotments (`source: "STAFF"`).
+- A lapsed hold still stored as `PENDING` is returned with `status: "EXPIRED"`.
+- No live allotment → `404` `no allocation for this email`.
+- Missing / invalid `email` → `400`.
+
+```bash
+curl -sS \
+  -H "X-Api-Key: $CONVENNE_PARTNER_KEY" \
+  "$BASE/allocations?email=jane%40example.com"
+```
+
+## 5. Re-sync by allocation id
 
 ```
 GET /allocations/{id}
 ```
 
-`200` with the same DTO, `404` if unknown. Read-only. A lapsed hold is
-reported as `EXPIRED` even before the next write sweeps the row.
+`200` with the same DTO, `404` if unknown or not a partner allocation.
+Read-only. A lapsed hold is reported as `EXPIRED` even before the next write
+sweeps the row.
 
 ---
 

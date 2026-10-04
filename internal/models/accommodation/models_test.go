@@ -54,6 +54,22 @@ func TestParseAvailabilityQuery_Invalid(t *testing.T) {
 	}
 }
 
+func TestParsePartnerGuestEmail(t *testing.T) {
+	got, err := ParsePartnerGuestEmail(url.Values{"email": {"  Jane.Doe@Gmail.com "}})
+	if err != nil {
+		t.Fatalf("valid email rejected: %v", err)
+	}
+	if got != "Jane.Doe@Gmail.com" {
+		t.Fatalf("want trimmed address, got %q", got)
+	}
+	if _, err := ParsePartnerGuestEmail(url.Values{}); err == nil {
+		t.Error("missing email should fail")
+	}
+	if _, err := ParsePartnerGuestEmail(url.Values{"email": {"not-an-email"}}); err == nil {
+		t.Error("invalid email should fail")
+	}
+}
+
 func boolPtr(b bool) *bool { return &b }
 
 func validAllocate() PartnerAllocateRequest {

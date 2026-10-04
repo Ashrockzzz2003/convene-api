@@ -44,6 +44,7 @@ func (c *Controller) ConfigRouter() {
 			{Endpoint: "/pool/{id}/rooms/{roomId}/allot/{allotId}", Method: http.MethodDelete, Handler: c.deleteAllotment, Middlewares: access},
 
 			{Endpoint: "/partner/availability", Method: http.MethodGet, Handler: c.partnerAvailability, Middlewares: partner},
+			{Endpoint: "/partner/allocations", Method: http.MethodGet, Handler: c.partnerGetAllocationByEmail, Middlewares: partner},
 			{Endpoint: "/partner/allocations", Method: http.MethodPost, Handler: c.partnerAllocate, Middlewares: partner},
 			{Endpoint: "/partner/allocations/{id}", Method: http.MethodGet, Handler: c.partnerGetAllocation, Middlewares: partner},
 			{Endpoint: "/partner/allocations/{id}/verify", Method: http.MethodPost, Handler: c.partnerVerify, Middlewares: partner},

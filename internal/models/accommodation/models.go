@@ -362,6 +362,19 @@ func ParseAllotmentID(raw string) (uuid.UUID, error) {
 	return id, nil
 }
 
+// ParsePartnerGuestEmail reads ?email= from a partner lookup. Required, must
+// parse as an address; the returned value is not yet normalized.
+func ParsePartnerGuestEmail(values url.Values) (string, error) {
+	raw := strings.TrimSpace(values.Get("email"))
+	if raw == "" {
+		return "", fmt.Errorf("email is required")
+	}
+	if _, err := mail.ParseAddress(raw); err != nil {
+		return "", fmt.Errorf("invalid email")
+	}
+	return raw, nil
+}
+
 type CreatePoolRequest struct {
 	Name     string `json:"name"`
 	Location string `json:"location"`
