@@ -350,6 +350,7 @@ func mapSummary(row *repo.Poster) models.PosterDTO {
 		Title:             row.Title,
 		Details:           row.Details,
 		PosterType:        row.PosterType,
+		AudienceType:      row.AudienceType,
 		Status:            row.Status,
 		VenueName:         row.VenueName,
 		EventName:         row.EventName,
@@ -466,6 +467,11 @@ func filterHeads(rows []repo.Poster, query models.ListPostersQuery) []repo.Poste
 		}
 		if query.PosterType != "" && row.PosterType != query.PosterType {
 			continue
+		}
+		if query.AudienceType != "" {
+			if row.AudienceType == nil || *row.AudienceType != query.AudienceType {
+				continue
+			}
 		}
 		if q != "" {
 			hay := strings.ToLower(row.Title + " " + row.Details + " " + row.VenueName)

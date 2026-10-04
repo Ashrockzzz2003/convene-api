@@ -78,6 +78,7 @@ SELECT
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -104,6 +105,7 @@ func (q *Queries) GetPosterByID(ctx context.Context, db DBTX, id uuid.UUID) (*Po
 		&i.Title,
 		&i.Details,
 		&i.PosterType,
+		&i.AudienceType,
 		&i.Status,
 		&i.VenueName,
 		&i.EventName,
@@ -128,6 +130,7 @@ SELECT
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -160,6 +163,7 @@ func (q *Queries) GetPosterByLineageAndVersion(ctx context.Context, db DBTX, arg
 		&i.Title,
 		&i.Details,
 		&i.PosterType,
+		&i.AudienceType,
 		&i.Status,
 		&i.VenueName,
 		&i.EventName,
@@ -184,6 +188,7 @@ SELECT
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -212,6 +217,7 @@ func (q *Queries) GetPosterHeadByLineageID(ctx context.Context, db DBTX, lineage
 		&i.Title,
 		&i.Details,
 		&i.PosterType,
+		&i.AudienceType,
 		&i.Status,
 		&i.VenueName,
 		&i.EventName,
@@ -258,6 +264,7 @@ INSERT INTO poster (
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -269,7 +276,7 @@ INSERT INTO poster (
   updated_at
 )
 VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18
 )
 RETURNING
   id,
@@ -281,6 +288,7 @@ RETURNING
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -302,6 +310,7 @@ type InsertPosterParams struct {
 	Title             string           `db:"title" json:"title"`
 	Details           string           `db:"details" json:"details"`
 	PosterType        string           `db:"poster_type" json:"poster_type"`
+	AudienceType      pgtype.Text      `db:"audience_type" json:"audience_type"`
 	Status            string           `db:"status" json:"status"`
 	VenueName         string           `db:"venue_name" json:"venue_name"`
 	EventName         pgtype.Text      `db:"event_name" json:"event_name"`
@@ -323,6 +332,7 @@ func (q *Queries) InsertPoster(ctx context.Context, db DBTX, arg *InsertPosterPa
 		arg.Title,
 		arg.Details,
 		arg.PosterType,
+		arg.AudienceType,
 		arg.Status,
 		arg.VenueName,
 		arg.EventName,
@@ -343,6 +353,7 @@ func (q *Queries) InsertPoster(ctx context.Context, db DBTX, arg *InsertPosterPa
 		&i.Title,
 		&i.Details,
 		&i.PosterType,
+		&i.AudienceType,
 		&i.Status,
 		&i.VenueName,
 		&i.EventName,
@@ -618,6 +629,7 @@ SELECT DISTINCT ON (lineage_id)
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -651,6 +663,7 @@ func (q *Queries) ListPosterHeads(ctx context.Context, db DBTX, orgID uuid.UUID)
 			&i.Title,
 			&i.Details,
 			&i.PosterType,
+			&i.AudienceType,
 			&i.Status,
 			&i.VenueName,
 			&i.EventName,
@@ -682,6 +695,7 @@ SELECT DISTINCT ON (lineage_id)
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -715,6 +729,7 @@ func (q *Queries) ListPosterHeadsByEventID(ctx context.Context, db DBTX, eventID
 			&i.Title,
 			&i.Details,
 			&i.PosterType,
+			&i.AudienceType,
 			&i.Status,
 			&i.VenueName,
 			&i.EventName,
@@ -746,6 +761,7 @@ SELECT DISTINCT ON (lineage_id)
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -779,6 +795,7 @@ func (q *Queries) ListPosterHeadsByVenueID(ctx context.Context, db DBTX, venueID
 			&i.Title,
 			&i.Details,
 			&i.PosterType,
+			&i.AudienceType,
 			&i.Status,
 			&i.VenueName,
 			&i.EventName,
@@ -909,6 +926,7 @@ SELECT
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -942,6 +960,7 @@ func (q *Queries) ListPosterVersionsByLineageID(ctx context.Context, db DBTX, li
 			&i.Title,
 			&i.Details,
 			&i.PosterType,
+			&i.AudienceType,
 			&i.Status,
 			&i.VenueName,
 			&i.EventName,
@@ -980,6 +999,7 @@ RETURNING
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -1018,6 +1038,7 @@ func (q *Queries) UpdatePosterHeadStatus(ctx context.Context, db DBTX, arg *Upda
 		&i.Title,
 		&i.Details,
 		&i.PosterType,
+		&i.AudienceType,
 		&i.Status,
 		&i.VenueName,
 		&i.EventName,

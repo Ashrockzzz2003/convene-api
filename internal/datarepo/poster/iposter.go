@@ -23,6 +23,7 @@ type Poster struct {
 	Title             string
 	Details           string
 	PosterType        string
+	AudienceType      *string
 	Status            string
 	VenueName         string
 	EventName         *string
@@ -75,6 +76,7 @@ type InsertPosterParams struct {
 	Title             string
 	Details           string
 	PosterType        string
+	AudienceType      *string
 	Status            string
 	VenueName         string
 	EventName         *string

@@ -3,6 +3,8 @@ package accommodationmodels
 import (
 	"fmt"
 	"net/mail"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,6 +21,16 @@ const (
 	RoomTypeDormitory = "DORMITORY"
 	RoomTypeSuite     = "SUITE"
 
+	GenderMale   = "MALE"
+	GenderFemale = "FEMALE"
+
+	AllotmentStatusPending   = "PENDING"
+	AllotmentStatusConfirmed = "CONFIRMED"
+	AllotmentStatusExpired   = "EXPIRED"
+
+	AllotmentSourceStaff   = "STAFF"
+	AllotmentSourcePartner = "PARTNER"
+
 	PoolStatusReady       = "READY"
 	PoolStatusFillingFast = "FILLING_FAST"
 	PoolStatusFull        = "FULL"
@@ -30,6 +42,213 @@ const (
 	RequestStatusRequested = "REQUESTED"
 	RequestStatusCancelled = "CANCELLED"
 )
+
+// RoomCategory is the 4-attribute key the partner backend books against.
+// Sharing is derived from room capacity (> 1) rather than stored.
+type RoomCategory struct {
+	Gender           string `json:"gender"`
+	Sharing          bool   `json:"sharing"`
+	AC               bool   `json:"ac"`
+	AttachedBathroom bool   `json:"attached_bathroom"`
+}
+
+// AvailabilityQuery is a partial RoomCategory; nil fields are wildcards and
+// the response then contains one row per matching category combination.
+type AvailabilityQuery struct {
+	Gender           *string
+	Sharing          *bool
+	AC               *bool
+	AttachedBathroom *bool
+}
+
+// ParseAvailabilityQuery reads gender/sharing/ac/attached_bathroom from a URL
+// query string. Every parameter is optional; present values must be valid.
+func ParseAvailabilityQuery(values url.Values) (AvailabilityQuery, error) {
+	var q AvailabilityQuery
+	if raw := strings.TrimSpace(values.Get("gender")); raw != "" {
+		g, err := NormalizeGender(raw)
+		if err != nil {
+			return q, err
+		}
+		q.Gender = &g
+	}
+	var err error
+	if q.Sharing, err = parseOptionalBool(values, "sharing"); err != nil {
+		return q, err
+	}
+	if q.AC, err = parseOptionalBool(values, "ac"); err != nil {
+		return q, err
+	}
+	if q.AttachedBathroom, err = parseOptionalBool(values, "attached_bathroom"); err != nil {
+		return q, err
+	}
+	return q, nil
+}
+
+func parseOptionalBool(values url.Values, key string) (*bool, error) {
+	raw := strings.TrimSpace(values.Get(key))
+	if raw == "" {
+		return nil, nil
+	}
+	b, err := strconv.ParseBool(strings.ToLower(raw))
+	if err != nil {
+		return nil, fmt.Errorf("%s must be true or false", key)
+	}
+	return &b, nil
+}
+
+// NormalizeGender upper-cases and validates MALE|FEMALE.
+func NormalizeGender(raw string) (string, error) {
+	switch strings.ToUpper(strings.TrimSpace(raw)) {
+	case GenderMale:
+		return GenderMale, nil
+	case GenderFemale:
+		return GenderFemale, nil
+	default:
+		return "", fmt.Errorf("gender must be MALE or FEMALE")
+	}
+}
+
+type AvailabilityDTO struct {
+	Category      RoomCategory `json:"category"`
+	RoomsMatching int          `json:"rooms_matching"`
+	TotalBeds     int          `json:"total_beds"`
+	OccupiedBeds  int          `json:"occupied_beds"`
+	AvailableBeds int          `json:"available_beds"`
+	Available     bool         `json:"available"`
+}
+
+type AvailabilityResponse struct {
+	Categories []AvailabilityDTO `json:"categories"`
+}
+
+type PartnerPreferences struct {
+	Sharing          *bool `json:"sharing"`
+	AC               *bool `json:"ac"`
+	AttachedBathroom *bool `json:"attached_bathroom"`
+}
+
+type PartnerAllocateRequest struct {
+	GuestName                  string             `json:"guest_name"`
+	GuestEmail                 string             `json:"guest_email"`
+	GuestPhone                 *string            `json:"guest_phone"`
+	Gender                     string             `json:"gender"`
+	Preferences                PartnerPreferences `json:"preferences"`
+	RegistrationTransactionIDs []string           `json:"registration_transaction_ids"`
+	PartnerRef                 *string            `json:"partner_ref"`
+	CheckInAt                  time.Time          `json:"check_in_at"`
+	CheckOutAt                 time.Time          `json:"check_out_at"`
+	Notes                      *string            `json:"notes"`
+}
+
+func (r *PartnerAllocateRequest) Validate() error {
+	if err := v.ValidateStruct(
+		r,
+		v.Field(&r.GuestName, v.Required.Error("guest_name is required")),
+		v.Field(&r.GuestEmail, v.Required.Error("guest_email is required")),
+		v.Field(&r.Gender, v.Required.Error("gender is required")),
+		v.Field(&r.CheckInAt, v.Required.Error("check_in_at is required")),
+		v.Field(&r.CheckOutAt, v.Required.Error("check_out_at is required")),
+	); err != nil {
+		return err
+	}
+	if _, err := mail.ParseAddress(strings.TrimSpace(r.GuestEmail)); err != nil {
+		return fmt.Errorf("invalid guest_email")
+	}
+	if _, err := NormalizeGender(r.Gender); err != nil {
+		return err
+	}
+	if r.Preferences.Sharing == nil {
+		return fmt.Errorf("preferences.sharing is required")
+	}
+	if r.Preferences.AC == nil {
+		return fmt.Errorf("preferences.ac is required")
+	}
+	if r.Preferences.AttachedBathroom == nil {
+		return fmt.Errorf("preferences.attached_bathroom is required")
+	}
+	if len(r.RegistrationTransactionIDs) == 0 {
+		return fmt.Errorf("registration_transaction_ids must contain at least one id")
+	}
+	for _, id := range r.RegistrationTransactionIDs {
+		if strings.TrimSpace(id) == "" {
+			return fmt.Errorf("registration_transaction_ids cannot contain blank entries")
+		}
+	}
+	return validateStayWindow(r.CheckInAt, r.CheckOutAt)
+}
+
+// Category returns the normalized room category the request asks for.
+// Call only after Validate.
+func (r *PartnerAllocateRequest) Category() RoomCategory {
+	gender, _ := NormalizeGender(r.Gender)
+	return RoomCategory{
+		Gender:           gender,
+		Sharing:          r.Preferences.Sharing != nil && *r.Preferences.Sharing,
+		AC:               r.Preferences.AC != nil && *r.Preferences.AC,
+		AttachedBathroom: r.Preferences.AttachedBathroom != nil && *r.Preferences.AttachedBathroom,
+	}
+}
+
+type PartnerVerifyRequest struct {
+	TransactionID string     `json:"transaction_id"`
+	Amount        *float64   `json:"amount"`
+	PaidAt        *time.Time `json:"paid_at"`
+}
+
+func (r *PartnerVerifyRequest) Validate() error {
+	if strings.TrimSpace(r.TransactionID) == "" {
+		return fmt.Errorf("transaction_id is required")
+	}
+	if r.Amount != nil && *r.Amount < 0 {
+		return fmt.Errorf("amount cannot be negative")
+	}
+	return nil
+}
+
+type PartnerAllocationRoomDTO struct {
+	ID           uuid.UUID    `json:"id"`
+	PoolID       uuid.UUID    `json:"pool_id"`
+	PoolName     string       `json:"pool_name"`
+	PoolLocation string       `json:"pool_location"`
+	Number       string       `json:"number"`
+	Floor        string       `json:"floor"`
+	Capacity     int          `json:"capacity"`
+	Category     RoomCategory `json:"category"`
+}
+
+type PartnerAllocationGuestDTO struct {
+	UserID uuid.UUID `json:"user_id"`
+	Name   string    `json:"name"`
+	Email  string    `json:"email"`
+	Phone  *string   `json:"phone,omitempty"`
+	Gender *string   `json:"gender,omitempty"`
+}
+
+type PartnerPaymentDTO struct {
+	TransactionID string     `json:"transaction_id"`
+	Amount        *float64   `json:"amount,omitempty"`
+	PaidAt        *time.Time `json:"paid_at,omitempty"`
+}
+
+type PartnerAllocationDTO struct {
+	ID                         uuid.UUID                 `json:"id"`
+	Status                     string                    `json:"status"`
+	Source                     string                    `json:"source"`
+	Room                       PartnerAllocationRoomDTO  `json:"room"`
+	Guest                      PartnerAllocationGuestDTO `json:"guest"`
+	RegistrationTransactionIDs []string                  `json:"registration_transaction_ids"`
+	PartnerRef                 *string                   `json:"partner_ref,omitempty"`
+	Payment                    *PartnerPaymentDTO        `json:"payment,omitempty"`
+	Notes                      *string                   `json:"notes,omitempty"`
+	CheckInAt                  time.Time                 `json:"check_in_at"`
+	CheckOutAt                 time.Time                 `json:"check_out_at"`
+	ExpiresAt                  *time.Time                `json:"expires_at,omitempty"`
+	ConfirmedAt                *time.Time                `json:"confirmed_at,omitempty"`
+	AllottedAt                 time.Time                 `json:"allotted_at"`
+	UpdatedAt                  time.Time                 `json:"updated_at"`
+	ProvisionalPassword        *string                   `json:"provisional_password,omitempty"`
+}
 
 type StaffAllotmentSummaryDTO struct {
 	ID          uuid.UUID `json:"id"`
@@ -47,47 +266,63 @@ type StatusSummaryDTO struct {
 }
 
 type BedAllotmentDTO struct {
-	ID                  uuid.UUID `json:"id"`
-	RoomID              uuid.UUID `json:"room_id"`
-	UserID              uuid.UUID `json:"user_id"`
-	GuestName           string    `json:"guest_name"`
-	GuestEmail          string    `json:"guest_email"`
-	Notes               *string   `json:"notes,omitempty"`
-	CheckInAt           time.Time `json:"check_in_at"`
-	CheckOutAt          time.Time `json:"check_out_at"`
-	AllottedAt          time.Time `json:"allotted_at"`
-	ProvisionalPassword *string   `json:"provisional_password,omitempty"`
+	ID                         uuid.UUID  `json:"id"`
+	RoomID                     uuid.UUID  `json:"room_id"`
+	UserID                     uuid.UUID  `json:"user_id"`
+	GuestName                  string     `json:"guest_name"`
+	GuestEmail                 string     `json:"guest_email"`
+	GuestPhone                 *string    `json:"guest_phone,omitempty"`
+	GuestGender                *string    `json:"guest_gender,omitempty"`
+	Status                     string     `json:"status"`
+	Source                     string     `json:"source"`
+	PartnerRef                 *string    `json:"partner_ref,omitempty"`
+	RegistrationTransactionIDs []string   `json:"registration_transaction_ids"`
+	PaymentTransactionID       *string    `json:"payment_transaction_id,omitempty"`
+	PaymentAmount              *float64   `json:"payment_amount,omitempty"`
+	PaidAt                     *time.Time `json:"paid_at,omitempty"`
+	Notes                      *string    `json:"notes,omitempty"`
+	CheckInAt                  time.Time  `json:"check_in_at"`
+	CheckOutAt                 time.Time  `json:"check_out_at"`
+	ExpiresAt                  *time.Time `json:"expires_at,omitempty"`
+	ConfirmedAt                *time.Time `json:"confirmed_at,omitempty"`
+	AllottedAt                 time.Time  `json:"allotted_at"`
+	UpdatedAt                  time.Time  `json:"updated_at"`
+	ProvisionalPassword        *string    `json:"provisional_password,omitempty"`
 }
 
 type RoomDTO struct {
-	ID              uuid.UUID                  `json:"id"`
-	PoolID          uuid.UUID                  `json:"pool_id"`
-	Number          string                     `json:"number"`
-	Floor           string                     `json:"floor"`
-	RoomType        string                     `json:"room_type"`
-	Capacity        int                        `json:"capacity"`
-	Notes           *string                    `json:"notes,omitempty"`
-	AvailableBeds   int                        `json:"available_beds"`
-	Allotments      []BedAllotmentDTO          `json:"allotments"`
-	LatestStatus    *StatusSummaryDTO          `json:"latest_status,omitempty"`
-	StaffAllotments []StaffAllotmentSummaryDTO `json:"staff_allotments,omitempty"`
-	CreatedAt       time.Time                  `json:"created_at"`
-	UpdatedAt       time.Time                  `json:"updated_at"`
+	ID               uuid.UUID                  `json:"id"`
+	PoolID           uuid.UUID                  `json:"pool_id"`
+	Number           string                     `json:"number"`
+	Floor            string                     `json:"floor"`
+	RoomType         string                     `json:"room_type"`
+	Capacity         int                        `json:"capacity"`
+	Gender           string                     `json:"gender"`
+	AC               bool                       `json:"ac"`
+	AttachedBathroom bool                       `json:"attached_bathroom"`
+	Sharing          bool                       `json:"sharing"`
+	Notes            *string                    `json:"notes,omitempty"`
+	AvailableBeds    int                        `json:"available_beds"`
+	Allotments       []BedAllotmentDTO          `json:"allotments"`
+	LatestStatus     *StatusSummaryDTO          `json:"latest_status,omitempty"`
+	StaffAllotments  []StaffAllotmentSummaryDTO `json:"staff_allotments,omitempty"`
+	CreatedAt        time.Time                  `json:"created_at"`
+	UpdatedAt        time.Time                  `json:"updated_at"`
 }
 
 type PoolDTO struct {
-	ID              uuid.UUID                 `json:"id"`
-	OrgID           uuid.UUID                 `json:"org_id"`
-	Name            string                    `json:"name"`
-	Location        string                    `json:"location"`
-	Status          string                    `json:"status"`
-	Capacity        int                       `json:"capacity"`
-	AllottedCount   int                       `json:"allotted_count"`
-	LatestStatus    *StatusSummaryDTO         `json:"latest_status,omitempty"`
-	Rooms           []RoomDTO                 `json:"rooms"`
+	ID              uuid.UUID                  `json:"id"`
+	OrgID           uuid.UUID                  `json:"org_id"`
+	Name            string                     `json:"name"`
+	Location        string                     `json:"location"`
+	Status          string                     `json:"status"`
+	Capacity        int                        `json:"capacity"`
+	AllottedCount   int                        `json:"allotted_count"`
+	LatestStatus    *StatusSummaryDTO          `json:"latest_status,omitempty"`
+	Rooms           []RoomDTO                  `json:"rooms"`
 	StaffAllotments []StaffAllotmentSummaryDTO `json:"staff_allotments,omitempty"`
-	CreatedAt       time.Time                 `json:"created_at"`
-	UpdatedAt       time.Time                 `json:"updated_at"`
+	CreatedAt       time.Time                  `json:"created_at"`
+	UpdatedAt       time.Time                  `json:"updated_at"`
 }
 
 type ListPoolsResponse struct {
@@ -159,11 +394,14 @@ func (r *UpdatePoolRequest) Validate() error {
 }
 
 type CreateRoomRequest struct {
-	Number   string  `json:"number"`
-	Floor    string  `json:"floor"`
-	RoomType string  `json:"room_type"`
-	Capacity int     `json:"capacity"`
-	Notes    *string `json:"notes"`
+	Number           string  `json:"number"`
+	Floor            string  `json:"floor"`
+	RoomType         string  `json:"room_type"`
+	Capacity         int     `json:"capacity"`
+	Gender           string  `json:"gender"`
+	AC               *bool   `json:"ac"`
+	AttachedBathroom *bool   `json:"attached_bathroom"`
+	Notes            *string `json:"notes"`
 }
 
 func (r *CreateRoomRequest) Validate() error {
@@ -173,22 +411,31 @@ func (r *CreateRoomRequest) Validate() error {
 		v.Field(&r.Floor, v.Required.Error("floor is required")),
 		v.Field(&r.RoomType, v.Required.Error("room_type is required")),
 		v.Field(&r.Capacity, v.Required.Error("capacity is required"), v.Min(1).Error("capacity must be at least 1")),
+		v.Field(&r.Gender, v.Required.Error("gender is required")),
 	); err != nil {
 		return err
 	}
-	return validateRoomType(r.RoomType)
+	if err := validateRoomType(r.RoomType); err != nil {
+		return err
+	}
+	_, err := NormalizeGender(r.Gender)
+	return err
 }
 
 type UpdateRoomRequest struct {
-	Number   *string `json:"number"`
-	Floor    *string `json:"floor"`
-	RoomType *string `json:"room_type"`
-	Capacity *int    `json:"capacity"`
-	Notes    *string `json:"notes"`
+	Number           *string `json:"number"`
+	Floor            *string `json:"floor"`
+	RoomType         *string `json:"room_type"`
+	Capacity         *int    `json:"capacity"`
+	Gender           *string `json:"gender"`
+	AC               *bool   `json:"ac"`
+	AttachedBathroom *bool   `json:"attached_bathroom"`
+	Notes            *string `json:"notes"`
 }
 
 func (r *UpdateRoomRequest) Validate() error {
-	if r.Number == nil && r.Floor == nil && r.RoomType == nil && r.Capacity == nil && r.Notes == nil {
+	if r.Number == nil && r.Floor == nil && r.RoomType == nil && r.Capacity == nil &&
+		r.Gender == nil && r.AC == nil && r.AttachedBathroom == nil && r.Notes == nil {
 		return fmt.Errorf("at least one field is required")
 	}
 	if r.Number != nil && strings.TrimSpace(*r.Number) == "" {
@@ -204,6 +451,11 @@ func (r *UpdateRoomRequest) Validate() error {
 	}
 	if r.Capacity != nil && *r.Capacity < 1 {
 		return fmt.Errorf("capacity must be at least 1")
+	}
+	if r.Gender != nil {
+		if _, err := NormalizeGender(*r.Gender); err != nil {
+			return err
+		}
 	}
 	return nil
 }

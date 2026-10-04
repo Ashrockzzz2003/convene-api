@@ -10,15 +10,27 @@ import (
 )
 
 type AccommodationAllotment struct {
-	ID         uuid.UUID        `db:"id" json:"id"`
-	RoomID     uuid.UUID        `db:"room_id" json:"room_id"`
-	UserID     uuid.UUID        `db:"user_id" json:"user_id"`
-	GuestName  string           `db:"guest_name" json:"guest_name"`
-	GuestEmail string           `db:"guest_email" json:"guest_email"`
-	Notes      pgtype.Text      `db:"notes" json:"notes"`
-	CheckInAt  pgtype.Timestamp `db:"check_in_at" json:"check_in_at"`
-	CheckOutAt pgtype.Timestamp `db:"check_out_at" json:"check_out_at"`
-	AllottedAt pgtype.Timestamp `db:"allotted_at" json:"allotted_at"`
+	ID                         uuid.UUID        `db:"id" json:"id"`
+	RoomID                     uuid.UUID        `db:"room_id" json:"room_id"`
+	UserID                     uuid.UUID        `db:"user_id" json:"user_id"`
+	GuestName                  string           `db:"guest_name" json:"guest_name"`
+	GuestEmail                 string           `db:"guest_email" json:"guest_email"`
+	GuestPhone                 pgtype.Text      `db:"guest_phone" json:"guest_phone"`
+	GuestGender                pgtype.Text      `db:"guest_gender" json:"guest_gender"`
+	Status                     string           `db:"status" json:"status"`
+	Source                     string           `db:"source" json:"source"`
+	PartnerRef                 pgtype.Text      `db:"partner_ref" json:"partner_ref"`
+	RegistrationTransactionIds []string         `db:"registration_transaction_ids" json:"registration_transaction_ids"`
+	PaymentTransactionID       pgtype.Text      `db:"payment_transaction_id" json:"payment_transaction_id"`
+	PaymentAmount              pgtype.Numeric   `db:"payment_amount" json:"payment_amount"`
+	PaidAt                     pgtype.Timestamp `db:"paid_at" json:"paid_at"`
+	Notes                      pgtype.Text      `db:"notes" json:"notes"`
+	CheckInAt                  pgtype.Timestamp `db:"check_in_at" json:"check_in_at"`
+	CheckOutAt                 pgtype.Timestamp `db:"check_out_at" json:"check_out_at"`
+	ExpiresAt                  pgtype.Timestamp `db:"expires_at" json:"expires_at"`
+	ConfirmedAt                pgtype.Timestamp `db:"confirmed_at" json:"confirmed_at"`
+	AllottedAt                 pgtype.Timestamp `db:"allotted_at" json:"allotted_at"`
+	UpdatedAt                  pgtype.Timestamp `db:"updated_at" json:"updated_at"`
 }
 
 type AccommodationPool struct {
@@ -42,15 +54,18 @@ type AccommodationRequest struct {
 }
 
 type AccommodationRoom struct {
-	ID        uuid.UUID        `db:"id" json:"id"`
-	PoolID    uuid.UUID        `db:"pool_id" json:"pool_id"`
-	Number    string           `db:"number" json:"number"`
-	Floor     string           `db:"floor" json:"floor"`
-	RoomType  string           `db:"room_type" json:"room_type"`
-	Capacity  int32            `db:"capacity" json:"capacity"`
-	Notes     pgtype.Text      `db:"notes" json:"notes"`
-	CreatedAt pgtype.Timestamp `db:"created_at" json:"created_at"`
-	UpdatedAt pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	ID               uuid.UUID        `db:"id" json:"id"`
+	PoolID           uuid.UUID        `db:"pool_id" json:"pool_id"`
+	Number           string           `db:"number" json:"number"`
+	Floor            string           `db:"floor" json:"floor"`
+	RoomType         string           `db:"room_type" json:"room_type"`
+	Capacity         int32            `db:"capacity" json:"capacity"`
+	Gender           string           `db:"gender" json:"gender"`
+	Ac               bool             `db:"ac" json:"ac"`
+	AttachedBathroom bool             `db:"attached_bathroom" json:"attached_bathroom"`
+	Notes            pgtype.Text      `db:"notes" json:"notes"`
+	CreatedAt        pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt        pgtype.Timestamp `db:"updated_at" json:"updated_at"`
 }
 
 type AppRelease struct {
@@ -213,6 +228,7 @@ type Poster struct {
 	Title             string           `db:"title" json:"title"`
 	Details           string           `db:"details" json:"details"`
 	PosterType        string           `db:"poster_type" json:"poster_type"`
+	AudienceType      pgtype.Text      `db:"audience_type" json:"audience_type"`
 	Status            string           `db:"status" json:"status"`
 	VenueName         string           `db:"venue_name" json:"venue_name"`
 	EventName         pgtype.Text      `db:"event_name" json:"event_name"`
@@ -397,6 +413,8 @@ type User struct {
 	AvatarUrl               pgtype.Text      `db:"avatar_url" json:"avatar_url"`
 	Phone                   pgtype.Text      `db:"phone" json:"phone"`
 	UserType                string           `db:"user_type" json:"user_type"`
+	ConferenceRole          pgtype.Text      `db:"conference_role" json:"conference_role"`
+	Affiliation             pgtype.Text      `db:"affiliation" json:"affiliation"`
 	DemoPassword            bool             `db:"demo_password" json:"demo_password"`
 	IsPlatformAdministrator bool             `db:"is_platform_administrator" json:"is_platform_administrator"`
 	State                   string           `db:"state" json:"state"`

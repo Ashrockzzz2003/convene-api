@@ -47,6 +47,8 @@ SELECT
   email_verified,
   phone,
   user_type,
+  conference_role,
+  affiliation,
   demo_password,
   state,
   is_platform_administrator,
@@ -63,6 +65,8 @@ type GetUserByIDRow struct {
 	EmailVerified           bool             `db:"email_verified" json:"email_verified"`
 	Phone                   pgtype.Text      `db:"phone" json:"phone"`
 	UserType                string           `db:"user_type" json:"user_type"`
+	ConferenceRole          pgtype.Text      `db:"conference_role" json:"conference_role"`
+	Affiliation             pgtype.Text      `db:"affiliation" json:"affiliation"`
 	DemoPassword            bool             `db:"demo_password" json:"demo_password"`
 	State                   string           `db:"state" json:"state"`
 	IsPlatformAdministrator bool             `db:"is_platform_administrator" json:"is_platform_administrator"`
@@ -80,6 +84,8 @@ func (q *Queries) GetUserByID(ctx context.Context, db DBTX, id uuid.UUID) (*GetU
 		&i.EmailVerified,
 		&i.Phone,
 		&i.UserType,
+		&i.ConferenceRole,
+		&i.Affiliation,
 		&i.DemoPassword,
 		&i.State,
 		&i.IsPlatformAdministrator,
@@ -146,6 +152,41 @@ func (q *Queries) ListOrgMembershipsForUsers(ctx context.Context, db DBTX, dolla
 	return items, nil
 }
 
+const listUserProfilesByEmails = `-- name: ListUserProfilesByEmails :many
+SELECT
+  email_normalized,
+  user_type,
+  conference_role
+FROM "user"
+WHERE email_normalized = ANY($1::text[])
+`
+
+type ListUserProfilesByEmailsRow struct {
+	EmailNormalized string      `db:"email_normalized" json:"email_normalized"`
+	UserType        string      `db:"user_type" json:"user_type"`
+	ConferenceRole  pgtype.Text `db:"conference_role" json:"conference_role"`
+}
+
+func (q *Queries) ListUserProfilesByEmails(ctx context.Context, db DBTX, emails []string) ([]*ListUserProfilesByEmailsRow, error) {
+	rows, err := db.Query(ctx, listUserProfilesByEmails, emails)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []*ListUserProfilesByEmailsRow
+	for rows.Next() {
+		var i ListUserProfilesByEmailsRow
+		if err := rows.Scan(&i.EmailNormalized, &i.UserType, &i.ConferenceRole); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUsers = `-- name: ListUsers :many
 SELECT
   id,
@@ -154,6 +195,8 @@ SELECT
   email_verified,
   phone,
   user_type,
+  conference_role,
+  affiliation,
   demo_password,
   state,
   is_platform_administrator,
@@ -170,6 +213,8 @@ type ListUsersRow struct {
 	EmailVerified           bool             `db:"email_verified" json:"email_verified"`
 	Phone                   pgtype.Text      `db:"phone" json:"phone"`
 	UserType                string           `db:"user_type" json:"user_type"`
+	ConferenceRole          pgtype.Text      `db:"conference_role" json:"conference_role"`
+	Affiliation             pgtype.Text      `db:"affiliation" json:"affiliation"`
 	DemoPassword            bool             `db:"demo_password" json:"demo_password"`
 	State                   string           `db:"state" json:"state"`
 	IsPlatformAdministrator bool             `db:"is_platform_administrator" json:"is_platform_administrator"`
@@ -193,6 +238,8 @@ func (q *Queries) ListUsers(ctx context.Context, db DBTX) ([]*ListUsersRow, erro
 			&i.EmailVerified,
 			&i.Phone,
 			&i.UserType,
+			&i.ConferenceRole,
+			&i.Affiliation,
 			&i.DemoPassword,
 			&i.State,
 			&i.IsPlatformAdministrator,
@@ -217,6 +264,8 @@ SELECT DISTINCT
   u.email_verified,
   u.phone,
   u.user_type,
+  u.conference_role,
+  u.affiliation,
   u.demo_password,
   u.state,
   u.is_platform_administrator,
@@ -237,6 +286,8 @@ type ListUsersByOrgIDsRow struct {
 	EmailVerified           bool             `db:"email_verified" json:"email_verified"`
 	Phone                   pgtype.Text      `db:"phone" json:"phone"`
 	UserType                string           `db:"user_type" json:"user_type"`
+	ConferenceRole          pgtype.Text      `db:"conference_role" json:"conference_role"`
+	Affiliation             pgtype.Text      `db:"affiliation" json:"affiliation"`
 	DemoPassword            bool             `db:"demo_password" json:"demo_password"`
 	State                   string           `db:"state" json:"state"`
 	IsPlatformAdministrator bool             `db:"is_platform_administrator" json:"is_platform_administrator"`
@@ -260,6 +311,8 @@ func (q *Queries) ListUsersByOrgIDs(ctx context.Context, db DBTX, dollar_1 []uui
 			&i.EmailVerified,
 			&i.Phone,
 			&i.UserType,
+			&i.ConferenceRole,
+			&i.Affiliation,
 			&i.DemoPassword,
 			&i.State,
 			&i.IsPlatformAdministrator,
@@ -320,7 +373,15 @@ SET
   name = COALESCE($3, name),
   phone = COALESCE($4, phone),
   user_type = COALESCE($5, user_type),
-  demo_password = COALESCE($6, demo_password),
+  conference_role = CASE
+    WHEN $6::boolean IS TRUE THEN $7
+    ELSE conference_role
+  END,
+  affiliation = CASE
+    WHEN $8::boolean IS TRUE THEN $9
+    ELSE affiliation
+  END,
+  demo_password = COALESCE($10, demo_password),
   updated_at = $2
 WHERE id = $1
 RETURNING
@@ -330,6 +391,8 @@ RETURNING
   email_verified,
   phone,
   user_type,
+  conference_role,
+  affiliation,
   demo_password,
   state,
   is_platform_administrator,
@@ -338,12 +401,16 @@ RETURNING
 `
 
 type UpdateUserProfileParams struct {
-	ID           uuid.UUID        `db:"id" json:"id"`
-	UpdatedAt    pgtype.Timestamp `db:"updated_at" json:"updated_at"`
-	Name         pgtype.Text      `db:"name" json:"name"`
-	Phone        pgtype.Text      `db:"phone" json:"phone"`
-	UserType     pgtype.Text      `db:"user_type" json:"user_type"`
-	DemoPassword pgtype.Bool      `db:"demo_password" json:"demo_password"`
+	ID                   uuid.UUID        `db:"id" json:"id"`
+	UpdatedAt            pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	Name                 pgtype.Text      `db:"name" json:"name"`
+	Phone                pgtype.Text      `db:"phone" json:"phone"`
+	UserType             pgtype.Text      `db:"user_type" json:"user_type"`
+	UpdateConferenceRole pgtype.Bool      `db:"update_conference_role" json:"update_conference_role"`
+	ConferenceRole       pgtype.Text      `db:"conference_role" json:"conference_role"`
+	UpdateAffiliation    pgtype.Bool      `db:"update_affiliation" json:"update_affiliation"`
+	Affiliation          pgtype.Text      `db:"affiliation" json:"affiliation"`
+	DemoPassword         pgtype.Bool      `db:"demo_password" json:"demo_password"`
 }
 
 type UpdateUserProfileRow struct {
@@ -353,6 +420,8 @@ type UpdateUserProfileRow struct {
 	EmailVerified           bool             `db:"email_verified" json:"email_verified"`
 	Phone                   pgtype.Text      `db:"phone" json:"phone"`
 	UserType                string           `db:"user_type" json:"user_type"`
+	ConferenceRole          pgtype.Text      `db:"conference_role" json:"conference_role"`
+	Affiliation             pgtype.Text      `db:"affiliation" json:"affiliation"`
 	DemoPassword            bool             `db:"demo_password" json:"demo_password"`
 	State                   string           `db:"state" json:"state"`
 	IsPlatformAdministrator bool             `db:"is_platform_administrator" json:"is_platform_administrator"`
@@ -367,6 +436,10 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, db DBTX, arg *UpdateUse
 		arg.Name,
 		arg.Phone,
 		arg.UserType,
+		arg.UpdateConferenceRole,
+		arg.ConferenceRole,
+		arg.UpdateAffiliation,
+		arg.Affiliation,
 		arg.DemoPassword,
 	)
 	var i UpdateUserProfileRow
@@ -377,6 +450,8 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, db DBTX, arg *UpdateUse
 		&i.EmailVerified,
 		&i.Phone,
 		&i.UserType,
+		&i.ConferenceRole,
+		&i.Affiliation,
 		&i.DemoPassword,
 		&i.State,
 		&i.IsPlatformAdministrator,

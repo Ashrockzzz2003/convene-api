@@ -48,6 +48,11 @@ bucket = "convene-media"
 presign_expiry_seconds = 300
 request_timeout_seconds = 15
 
+[partner]
+# Keys come from ACCOMMODATION_PARTNER_API_KEYS (comma-separated) at deploy time.
+accommodation_api_keys = []
+accommodation_hold_ttl_minutes = 1440
+
 [routes]
 prefix = "/api/v1"
 

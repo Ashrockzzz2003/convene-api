@@ -42,6 +42,7 @@ func (s *impl) Create(
 			Title:             req.Title,
 			Details:           req.Details,
 			PosterType:        req.PosterType,
+			AudienceType:      req.AudienceType,
 			Status:            models.StatusDraft,
 			VenueName:         venueName,
 			EventName:         eventName,

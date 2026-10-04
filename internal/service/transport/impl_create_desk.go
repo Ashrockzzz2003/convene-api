@@ -55,7 +55,7 @@ func (s *impl) CreateDesk(
 			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 				SetCustAppError(custerr.SetErr(err))
 		}
-		dto, err = txs.enrich(ctx, row)
+		dto, err = txs.enrichOne(ctx, row)
 		return err
 	}); err != nil {
 		return out, err

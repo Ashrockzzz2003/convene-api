@@ -40,6 +40,9 @@ func (s *impl) List(
 		}
 		out = append(out, dto)
 	}
+	if err := s.attachGuestProfiles(ctx, out); err != nil {
+		return resp, err
+	}
 	resp.Requests = out
 	return resp, nil
 }

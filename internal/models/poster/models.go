@@ -28,6 +28,29 @@ const (
 	TypeSocial         = "SOCIAL"
 	TypeBadge          = "BADGE"
 	TypeSignage        = "SIGNAGE"
+	TypeIDCard         = "ID_CARD"
+
+	AudienceTypeStudent  = "STUDENT"
+	AudienceTypeFaculty  = "FACULTY"
+	AudienceTypeIndustry = "INDUSTRY"
+	AudienceTypeOther    = "OTHER"
+
+	// Conference-role audiences (same catalog as staff.conference_role).
+	AudienceTypePaperAuthor              = "PAPER_AUTHOR"
+	AudienceTypeWorkingGroup             = "WORKING_GROUP"
+	AudienceTypeKeynoteSpeaker           = "KEYNOTE_SPEAKER"
+	AudienceTypeConferenceChair          = "CONFERENCE_CHAIR"
+	AudienceTypeProgramChair             = "PROGRAM_CHAIR"
+	AudienceTypeLocalOrganizingChair     = "LOCAL_ORGANIZING_CHAIR"
+	AudienceTypePublicationChair         = "PUBLICATION_CHAIR"
+	AudienceTypeSponsorshipIndustryChair = "SPONSORSHIP_INDUSTRY_CHAIR"
+	AudienceTypeWorkshopChair            = "WORKSHOP_CHAIR"
+	AudienceTypeWorkingGroupChair        = "WORKING_GROUP_CHAIR"
+	AudienceTypePostersChair             = "POSTERS_CHAIR"
+	AudienceTypeWebsiteChair             = "WEBSITE_CHAIR"
+	AudienceTypeOutreachSocialMediaChair = "OUTREACH_SOCIAL_MEDIA_CHAIR"
+	AudienceTypeLocalOrganizingCommittee = "LOCAL_ORGANIZING_COMMITTEE"
+	AudienceTypeSteeringCommittee        = "STEERING_COMMITTEE"
 
 	AttachmentImage  = "IMAGE"
 	AttachmentPDF    = "PDF"
@@ -132,6 +155,7 @@ type PosterDTO struct {
 	Title             string                `json:"title"`
 	Details           string                `json:"details"`
 	PosterType        string                `json:"poster_type"`
+	AudienceType      *string               `json:"audience_type,omitempty"`
 	Status            string                `json:"status"`
 	VenueName         string                `json:"venue_name"`
 	EventName         *string               `json:"event_name,omitempty"`
@@ -191,18 +215,20 @@ func ParseVersion(raw string) (int, error) {
 }
 
 type ListPostersQuery struct {
-	VenueID    *uuid.UUID
-	EventID    *uuid.UUID
-	Status     string
-	PosterType string
-	Q          string
+	VenueID      *uuid.UUID
+	EventID      *uuid.UUID
+	Status       string
+	PosterType   string
+	AudienceType string
+	Q            string
 }
 
 func ParseListPostersQuery(q url.Values) (ListPostersQuery, error) {
 	out := ListPostersQuery{
-		Status:     strings.ToUpper(strings.TrimSpace(q.Get("status"))),
-		PosterType: strings.ToUpper(strings.TrimSpace(q.Get("poster_type"))),
-		Q:          strings.TrimSpace(q.Get("q")),
+		Status:       strings.ToUpper(strings.TrimSpace(q.Get("status"))),
+		PosterType:   strings.ToUpper(strings.TrimSpace(q.Get("poster_type"))),
+		AudienceType: strings.ToUpper(strings.TrimSpace(q.Get("audience_type"))),
+		Q:            strings.TrimSpace(q.Get("q")),
 	}
 	if raw := strings.TrimSpace(q.Get("venue_id")); raw != "" {
 		id, err := uuid.Parse(raw)
@@ -228,6 +254,11 @@ func ParseListPostersQuery(q url.Values) (ListPostersQuery, error) {
 			return out, err
 		}
 	}
+	if out.AudienceType != "" {
+		if err := validateAudienceType(out.AudienceType); err != nil {
+			return out, err
+		}
+	}
 	return out, nil
 }
 
@@ -235,6 +266,7 @@ type CreatePosterRequest struct {
 	Title            string     `json:"title"`
 	Details          string     `json:"details"`
 	PosterType       string     `json:"poster_type"`
+	AudienceType     *string    `json:"audience_type"`
 	VenueID          *uuid.UUID `json:"venue_id"`
 	EventID          *uuid.UUID `json:"event_id"`
 	AssignedDesigner *string    `json:"assigned_designer"`
@@ -255,13 +287,22 @@ func (r *CreatePosterRequest) Validate() error {
 	); err != nil {
 		return err
 	}
-	return validatePosterType(r.PosterType)
+	if err := validatePosterType(r.PosterType); err != nil {
+		return err
+	}
+	normalized, err := NormalizeAudienceForPosterType(r.PosterType, r.AudienceType)
+	if err != nil {
+		return err
+	}
+	r.AudienceType = normalized
+	return nil
 }
 
 type UpdatePosterRequest struct {
 	Title            *string    `json:"title"`
 	Details          *string    `json:"details"`
 	PosterType       *string    `json:"poster_type"`
+	AudienceType     *string    `json:"audience_type"`
 	AssignedDesigner *string    `json:"assigned_designer"`
 	DueAt            *time.Time `json:"due_at"`
 	// UpdateLinks applies VenueID/EventID (nil clears). Needed because JSON null
@@ -272,7 +313,7 @@ type UpdatePosterRequest struct {
 }
 
 func (r *UpdatePosterRequest) Validate() error {
-	if r.Title == nil && r.Details == nil && r.PosterType == nil &&
+	if r.Title == nil && r.Details == nil && r.PosterType == nil && r.AudienceType == nil &&
 		r.AssignedDesigner == nil && r.DueAt == nil && !r.UpdateLinks {
 		return fmt.Errorf("at least one field is required")
 	}
@@ -293,6 +334,18 @@ func (r *UpdatePosterRequest) Validate() error {
 			return err
 		}
 		r.PosterType = &s
+	}
+	if r.AudienceType != nil {
+		s := strings.ToUpper(strings.TrimSpace(*r.AudienceType))
+		if s == "" {
+			empty := ""
+			r.AudienceType = &empty
+		} else {
+			if err := validateAudienceType(s); err != nil {
+				return err
+			}
+			r.AudienceType = &s
+		}
 	}
 	if r.AssignedDesigner != nil {
 		s := strings.TrimSpace(*r.AssignedDesigner)
@@ -422,11 +475,47 @@ func (r *ConfirmAttachmentRequest) Validate() error {
 
 func validatePosterType(t string) error {
 	switch t {
-	case TypeBanner, TypeFlex, TypeStandee, TypeBackdrop, TypeDigitalDisplay, TypeSocial, TypeBadge, TypeSignage:
+	case TypeBanner, TypeFlex, TypeStandee, TypeBackdrop, TypeDigitalDisplay, TypeSocial, TypeBadge, TypeSignage, TypeIDCard:
 		return nil
 	default:
 		return fmt.Errorf("invalid poster_type")
 	}
+}
+
+func validateAudienceType(t string) error {
+	switch t {
+	case AudienceTypeStudent, AudienceTypeFaculty, AudienceTypeIndustry, AudienceTypeOther,
+		AudienceTypePaperAuthor, AudienceTypeWorkingGroup, AudienceTypeKeynoteSpeaker,
+		AudienceTypeConferenceChair, AudienceTypeProgramChair, AudienceTypeLocalOrganizingChair,
+		AudienceTypePublicationChair, AudienceTypeSponsorshipIndustryChair, AudienceTypeWorkshopChair,
+		AudienceTypeWorkingGroupChair, AudienceTypePostersChair, AudienceTypeWebsiteChair,
+		AudienceTypeOutreachSocialMediaChair, AudienceTypeLocalOrganizingCommittee,
+		AudienceTypeSteeringCommittee:
+		return nil
+	default:
+		return fmt.Errorf("invalid audience_type")
+	}
+}
+
+// NormalizeAudienceForPosterType requires audience for ID_CARD and forces null otherwise.
+func NormalizeAudienceForPosterType(posterType string, audience *string) (*string, error) {
+	raw := ""
+	if audience != nil {
+		raw = strings.ToUpper(strings.TrimSpace(*audience))
+	}
+	if posterType == TypeIDCard {
+		if raw == "" {
+			return nil, fmt.Errorf("audience_type is required for ID_CARD")
+		}
+		if err := validateAudienceType(raw); err != nil {
+			return nil, err
+		}
+		return &raw, nil
+	}
+	if raw != "" {
+		return nil, fmt.Errorf("audience_type is only allowed for ID_CARD")
+	}
+	return nil, nil
 }
 
 func validateStatus(s string) error {

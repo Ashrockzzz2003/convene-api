@@ -41,6 +41,14 @@ codes:
     app_error_name: InvalidCredentialsError
     kind: auth_failed
 
+  - name: resource_conflict
+    app_error_name: ResourceConflictError
+    kind: conflict
+
+  - name: api_key_invalid
+    app_error_name: ApiKeyInvalidError
+    kind: unauthorized
+
   - name: encrypt_body
     app_error_name: EncryptBodyError
     kind: internal

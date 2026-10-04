@@ -35,10 +35,19 @@ func (s *impl) CreateBedAllotment(
 	}
 	email := textutils.NormalizeEmail(req.GuestEmail)
 	err = s.inTx(ctx, func(txs *impl) error {
-		count, err := txs.store.GetAccommodationRepo().CountAllotmentsByRoomID(ctx, roomID)
+		arepo := txs.store.GetAccommodationRepo()
+		now := nowUTC()
+		// Lapsed partner holds must be swept so they neither occupy a bed nor
+		// trip the one-active-allotment-per-email index for this guest.
+		if _, err := arepo.ExpireStaleAllotments(ctx, now); err != nil {
+			return internalErr(err)
+		}
+		if _, err := arepo.GetRoomByIDForUpdate(ctx, roomID); err != nil {
+			return internalErr(err)
+		}
+		count, err := arepo.CountActiveAllotmentsByRoomID(ctx, roomID, now)
 		if err != nil {
-			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-				SetCustAppError(custerr.SetErr(err))
+			return internalErr(err)
 		}
 		if int(count) >= room.Capacity {
 			return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
@@ -48,30 +57,30 @@ func (s *impl) CreateBedAllotment(
 		if err != nil {
 			return err
 		}
-		now := nowUTC()
-		row, err := txs.store.GetAccommodationRepo().InsertAllotment(ctx, repo.InsertAllotmentParams{
-			ID:         idutils.NewUUID(),
-			RoomID:     roomID,
-			UserID:     userID,
-			GuestName:  strings.TrimSpace(req.GuestName),
-			GuestEmail: email,
-			Notes:      req.Notes,
-			CheckInAt:  req.CheckInAt.UTC(),
-			CheckOutAt: req.CheckOutAt.UTC(),
-			AllottedAt: now,
+		row, err := arepo.InsertAllotment(ctx, repo.InsertAllotmentParams{
+			ID:                         idutils.NewUUID(),
+			RoomID:                     roomID,
+			UserID:                     userID,
+			GuestName:                  strings.TrimSpace(req.GuestName),
+			GuestEmail:                 email,
+			Status:                     models.AllotmentStatusConfirmed,
+			Source:                     models.AllotmentSourceStaff,
+			RegistrationTransactionIDs: []string{},
+			Notes:                      req.Notes,
+			CheckInAt:                  req.CheckInAt.UTC(),
+			CheckOutAt:                 req.CheckOutAt.UTC(),
+			ConfirmedAt:                &now,
+			AllottedAt:                 now,
 		})
 		if err != nil {
 			var pgErr *pgconn.PgError
 			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-				return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-					SetCustAppError(custerr.SetMessage("guest already allotted to this room"))
+				return conflictErr("guest already has an active allotment", nil)
 			}
-			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-				SetCustAppError(custerr.SetErr(err))
+			return internalErr(err)
 		}
-		if err := txs.store.GetAccommodationRepo().CancelOpenRequestByUserID(ctx, userID, now); err != nil {
-			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-				SetCustAppError(custerr.SetErr(err))
+		if err := arepo.CancelOpenRequestByUserID(ctx, userID, now); err != nil {
+			return internalErr(err)
 		}
 		out = mapBed(row, provisional)
 		return nil
@@ -126,6 +135,7 @@ func (s *impl) UpdateBedAllotment(
 			Notes:      notes,
 			CheckInAt:  checkIn,
 			CheckOutAt: checkOut,
+			UpdatedAt:  nowUTC(),
 		})
 		if err != nil {
 			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).

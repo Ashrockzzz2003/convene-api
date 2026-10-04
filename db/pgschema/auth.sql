@@ -6,6 +6,8 @@ CREATE TABLE "user" (
   "avatar_url" TEXT,
   "phone" TEXT,
   "user_type" TEXT NOT NULL DEFAULT 'OTHER',
+  "conference_role" TEXT,
+  "affiliation" TEXT,
   "demo_password" BOOLEAN NOT NULL DEFAULT false,
   "is_platform_administrator" BOOLEAN NOT NULL DEFAULT false,
   "state" TEXT NOT NULL DEFAULT 'active',
@@ -16,8 +18,27 @@ CREATE TABLE "user" (
   "updated_at" TIMESTAMP DEFAULT now() NOT NULL,
   FOREIGN KEY ("suspended_by") REFERENCES "user"("id") ON DELETE SET NULL,
   CONSTRAINT "user_user_type_check" CHECK ("user_type" IN (
-    'COLLEGE', 'STUDENT', 'OTHER'
-  ))
+    'STUDENT', 'FACULTY', 'INDUSTRY', 'OTHER'
+  )),
+  CONSTRAINT "user_conference_role_check" CHECK (
+    "conference_role" IS NULL OR "conference_role" IN (
+      'PAPER_AUTHOR',
+      'WORKING_GROUP',
+      'KEYNOTE_SPEAKER',
+      'CONFERENCE_CHAIR',
+      'PROGRAM_CHAIR',
+      'LOCAL_ORGANIZING_CHAIR',
+      'PUBLICATION_CHAIR',
+      'SPONSORSHIP_INDUSTRY_CHAIR',
+      'WORKSHOP_CHAIR',
+      'WORKING_GROUP_CHAIR',
+      'POSTERS_CHAIR',
+      'WEBSITE_CHAIR',
+      'OUTREACH_SOCIAL_MEDIA_CHAIR',
+      'LOCAL_ORGANIZING_COMMITTEE',
+      'STEERING_COMMITTEE'
+    )
+  )
 );
 
 CREATE TABLE "verification" (

@@ -51,7 +51,7 @@ func (q *Queries) CreateEmailPasswordIdentity(ctx context.Context, db DBTX, arg 
 const createUserAccount = `-- name: CreateUserAccount :one
 INSERT INTO "user" (id, name, email_normalized)
 VALUES ($1, $2, $3)
-RETURNING id, name, email_normalized, email_verified, avatar_url, phone, user_type, demo_password, is_platform_administrator, state, suspended_at, suspension_reason, suspended_by, created_at, updated_at
+RETURNING id, name, email_normalized, email_verified, avatar_url, phone, user_type, conference_role, affiliation, demo_password, is_platform_administrator, state, suspended_at, suspension_reason, suspended_by, created_at, updated_at
 `
 
 type CreateUserAccountParams struct {
@@ -71,6 +71,8 @@ func (q *Queries) CreateUserAccount(ctx context.Context, db DBTX, arg *CreateUse
 		&i.AvatarUrl,
 		&i.Phone,
 		&i.UserType,
+		&i.ConferenceRole,
+		&i.Affiliation,
 		&i.DemoPassword,
 		&i.IsPlatformAdministrator,
 		&i.State,
@@ -86,7 +88,7 @@ func (q *Queries) CreateUserAccount(ctx context.Context, db DBTX, arg *CreateUse
 const createVerifiedUserAccount = `-- name: CreateVerifiedUserAccount :one
 INSERT INTO "user" (id, name, email_normalized, email_verified)
 VALUES ($1, $2, $3, true)
-RETURNING id, name, email_normalized, email_verified, avatar_url, phone, user_type, demo_password, is_platform_administrator, state, suspended_at, suspension_reason, suspended_by, created_at, updated_at
+RETURNING id, name, email_normalized, email_verified, avatar_url, phone, user_type, conference_role, affiliation, demo_password, is_platform_administrator, state, suspended_at, suspension_reason, suspended_by, created_at, updated_at
 `
 
 type CreateVerifiedUserAccountParams struct {
@@ -106,6 +108,8 @@ func (q *Queries) CreateVerifiedUserAccount(ctx context.Context, db DBTX, arg *C
 		&i.AvatarUrl,
 		&i.Phone,
 		&i.UserType,
+		&i.ConferenceRole,
+		&i.Affiliation,
 		&i.DemoPassword,
 		&i.IsPlatformAdministrator,
 		&i.State,

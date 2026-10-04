@@ -25,6 +25,7 @@ const (
 	ERR_KIND_NOT_ACTIVE          ErrorKind = "ERR_KIND_NOT_ACTIVE"          // Entity is not active.
 	ERR_KIND_UNAUTHORIZED        ErrorKind = "ERR_KIND_UNAUTHORIZED"        // Session validation failure.
 	ERR_KIND_FORBIDDEN           ErrorKind = "ERR_KIND_FORBIDDEN"           // Insufficient privileges for the requested resource.
+	ERR_KIND_CONFLICT            ErrorKind = "ERR_KIND_CONFLICT"            // Request conflicts with the current state of the resource.
 	ERR_KIND_AUTH_FAILED         ErrorKind = "ERR_KIND_AUTH_FAILED"         // Password or OTP authentication failed.
 	ERR_KIND_SERVICE_UNAVAILABLE ErrorKind = "ERR_KIND_SERVICE_UNAVAILABLE" // Service is unavailable.
 	ERR_KIND_TIMEOUT             ErrorKind = "ERR_KIND_TIMEOUT"             // Operation timed out.
@@ -39,6 +40,7 @@ var errKindToStatus = map[ErrorKind]int{
 	ERR_KIND_NOT_ACTIVE:          http.StatusUnprocessableEntity,
 	ERR_KIND_UNAUTHORIZED:        http.StatusUnauthorized,
 	ERR_KIND_FORBIDDEN:           http.StatusForbidden,
+	ERR_KIND_CONFLICT:            http.StatusConflict,
 	ERR_KIND_AUTH_FAILED:         http.StatusUnauthorized,
 	ERR_KIND_SERVICE_UNAVAILABLE: http.StatusServiceUnavailable,
 	ERR_KIND_TIMEOUT:             http.StatusGatewayTimeout,

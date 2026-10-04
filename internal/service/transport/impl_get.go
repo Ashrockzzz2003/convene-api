@@ -26,5 +26,5 @@ func (s *impl) Get(
 	if err := s.authorize(principal, "transport.read", &row.OrgID); err != nil {
 		return out, err
 	}
-	return s.enrich(ctx, row)
+	return s.enrichOne(ctx, row)
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/acl"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/middleware"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/partnerauth"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/router"
 	"github.com/go-chi/chi/v5"
 )
@@ -12,6 +13,11 @@ import (
 func (c *Controller) ConfigRouter() {
 	access := chi.Middlewares{
 		middleware.RequireAccess(c.log, c.resp, c.srv.AuthService(), acl.Global(), "/accommodation"),
+	}
+	// Server-to-server routes for the registration partner backend: API key
+	// only, no user session and no ACL catalog entry.
+	partner := chi.Middlewares{
+		middleware.RequirePartnerKey(c.log, c.resp, partnerauth.Global()),
 	}
 	routes := &router.ServiceRouter{
 		Middlewares: chi.Middlewares{
@@ -36,6 +42,11 @@ func (c *Controller) ConfigRouter() {
 			{Endpoint: "/pool/{id}/rooms/{roomId}/allot", Method: http.MethodPost, Handler: c.createAllotment, Middlewares: access},
 			{Endpoint: "/pool/{id}/rooms/{roomId}/allot/{allotId}", Method: http.MethodPatch, Handler: c.updateAllotment, Middlewares: access},
 			{Endpoint: "/pool/{id}/rooms/{roomId}/allot/{allotId}", Method: http.MethodDelete, Handler: c.deleteAllotment, Middlewares: access},
+
+			{Endpoint: "/partner/availability", Method: http.MethodGet, Handler: c.partnerAvailability, Middlewares: partner},
+			{Endpoint: "/partner/allocations", Method: http.MethodPost, Handler: c.partnerAllocate, Middlewares: partner},
+			{Endpoint: "/partner/allocations/{id}", Method: http.MethodGet, Handler: c.partnerGetAllocation, Middlewares: partner},
+			{Endpoint: "/partner/allocations/{id}/verify", Method: http.MethodPost, Handler: c.partnerVerify, Middlewares: partner},
 		},
 	}
 	c.Router = routes

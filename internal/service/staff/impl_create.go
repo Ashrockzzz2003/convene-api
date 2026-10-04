@@ -58,6 +58,21 @@ func (s *impl) Create(
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage(err.Error()))
 	}
+	var conferenceRole *string
+	if req.ConferenceRole != nil {
+		conferenceRole, err = models.NormalizeConferenceRole(*req.ConferenceRole)
+		if err != nil {
+			return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+				SetCustAppError(custerr.SetMessage(err.Error()))
+		}
+	}
+	var affiliation *string
+	if req.Affiliation != nil {
+		a := strings.TrimSpace(*req.Affiliation)
+		if a != "" {
+			affiliation = &a
+		}
+	}
 	orgRole := strings.TrimSpace(req.OrgRole)
 	if orgRole == "" {
 		orgRole = acl.RoleMember
@@ -84,10 +99,14 @@ func (s *impl) Create(
 
 		now := time.Now().UTC()
 		profile := repo.UpdateProfileParams{
-			ID:       userID,
-			Name:     &name,
-			UserType: &userType,
-			Now:      now,
+			ID:                   userID,
+			Name:                 &name,
+			UserType:             &userType,
+			UpdateConferenceRole: req.ConferenceRole != nil,
+			ConferenceRole:       conferenceRole,
+			UpdateAffiliation:    req.Affiliation != nil,
+			Affiliation:          affiliation,
+			Now:                  now,
 		}
 		if req.DemoPassword {
 			demo := true

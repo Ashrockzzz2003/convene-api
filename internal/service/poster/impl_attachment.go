@@ -127,6 +127,7 @@ func (s *impl) ConfirmAttachment(
 			Title:             head.Title,
 			Details:           head.Details,
 			PosterType:        head.PosterType,
+			AudienceType:      head.AudienceType,
 			Status:            nextStatus,
 			VenueName:         head.VenueName,
 			EventName:         head.EventName,

@@ -74,7 +74,12 @@ data = {
     "AWS_REGION": os.environ["AWS_REGION"],
     "S3_BUCKET": os.environ["S3_BUCKET"],
 }
-for optional in ("CORS_ALLOWED_ORIGINS", "DB_POOL_MAX_CONNS"):
+for optional in (
+    "CORS_ALLOWED_ORIGINS",
+    "DB_POOL_MAX_CONNS",
+    "ACCOMMODATION_PARTNER_API_KEYS",
+    "ACCOMMODATION_HOLD_TTL_MINUTES",
+):
     v = os.environ.get(optional)
     if v:
         data[optional] = v

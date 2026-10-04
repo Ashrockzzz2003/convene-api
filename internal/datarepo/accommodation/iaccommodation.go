@@ -22,27 +22,51 @@ type Pool struct {
 }
 
 type Room struct {
-	ID        uuid.UUID
-	PoolID    uuid.UUID
-	Number    string
-	Floor     string
-	RoomType  string
-	Capacity  int
-	Notes     *string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID               uuid.UUID
+	PoolID           uuid.UUID
+	Number           string
+	Floor            string
+	RoomType         string
+	Capacity         int
+	Gender           string
+	AC               bool
+	AttachedBathroom bool
+	Notes            *string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+// RoomWithOccupancy is a room joined to its pool plus the number of beds
+// currently taken by active (CONFIRMED or unexpired PENDING) allotments.
+type RoomWithOccupancy struct {
+	Room
+	PoolName     string
+	PoolLocation string
+	Occupied     int
 }
 
 type Allotment struct {
-	ID         uuid.UUID
-	RoomID     uuid.UUID
-	UserID     uuid.UUID
-	GuestName  string
-	GuestEmail string
-	Notes      *string
-	CheckInAt  time.Time
-	CheckOutAt time.Time
-	AllottedAt time.Time
+	ID                         uuid.UUID
+	RoomID                     uuid.UUID
+	UserID                     uuid.UUID
+	GuestName                  string
+	GuestEmail                 string
+	GuestPhone                 *string
+	GuestGender                *string
+	Status                     string
+	Source                     string
+	PartnerRef                 *string
+	RegistrationTransactionIDs []string
+	PaymentTransactionID       *string
+	PaymentAmount              *float64
+	PaidAt                     *time.Time
+	Notes                      *string
+	CheckInAt                  time.Time
+	CheckOutAt                 time.Time
+	ExpiresAt                  *time.Time
+	ConfirmedAt                *time.Time
+	AllottedAt                 time.Time
+	UpdatedAt                  time.Time
 }
 
 type Request struct {
@@ -72,36 +96,59 @@ type UpdatePoolParams struct {
 }
 
 type InsertRoomParams struct {
-	ID        uuid.UUID
-	PoolID    uuid.UUID
-	Number    string
-	Floor     string
-	RoomType  string
-	Capacity  int
-	Notes     *string
-	CreatedAt time.Time
+	ID               uuid.UUID
+	PoolID           uuid.UUID
+	Number           string
+	Floor            string
+	RoomType         string
+	Capacity         int
+	Gender           string
+	AC               bool
+	AttachedBathroom bool
+	Notes            *string
+	CreatedAt        time.Time
 }
 
 type UpdateRoomParams struct {
-	ID        uuid.UUID
-	Number    string
-	Floor     string
-	RoomType  string
-	Capacity  int
-	Notes     *string
-	UpdatedAt time.Time
+	ID               uuid.UUID
+	Number           string
+	Floor            string
+	RoomType         string
+	Capacity         int
+	Gender           string
+	AC               bool
+	AttachedBathroom bool
+	Notes            *string
+	UpdatedAt        time.Time
+}
+
+// RoomFilter narrows ListRoomsWithOccupancy; nil fields match everything.
+// Sharing is derived from capacity > 1.
+type RoomFilter struct {
+	Gender           *string
+	AC               *bool
+	AttachedBathroom *bool
+	Sharing          *bool
 }
 
 type InsertAllotmentParams struct {
-	ID         uuid.UUID
-	RoomID     uuid.UUID
-	UserID     uuid.UUID
-	GuestName  string
-	GuestEmail string
-	Notes      *string
-	CheckInAt  time.Time
-	CheckOutAt time.Time
-	AllottedAt time.Time
+	ID                         uuid.UUID
+	RoomID                     uuid.UUID
+	UserID                     uuid.UUID
+	GuestName                  string
+	GuestEmail                 string
+	GuestPhone                 *string
+	GuestGender                *string
+	Status                     string
+	Source                     string
+	PartnerRef                 *string
+	RegistrationTransactionIDs []string
+	Notes                      *string
+	CheckInAt                  time.Time
+	CheckOutAt                 time.Time
+	ExpiresAt                  *time.Time
+	ConfirmedAt                *time.Time
+	AllottedAt                 time.Time
 }
 
 type UpdateAllotmentParams struct {
@@ -109,6 +156,15 @@ type UpdateAllotmentParams struct {
 	Notes      *string
 	CheckInAt  time.Time
 	CheckOutAt time.Time
+	UpdatedAt  time.Time
+}
+
+type ConfirmAllotmentParams struct {
+	ID                   uuid.UUID
+	PaymentTransactionID string
+	PaymentAmount        *float64
+	PaidAt               *time.Time
+	ConfirmedAt          time.Time
 }
 
 type InsertRequestParams struct {
@@ -133,17 +189,26 @@ type DataRepo interface {
 
 	InsertRoom(ctx context.Context, p InsertRoomParams) (*Room, error)
 	GetRoomByID(ctx context.Context, id uuid.UUID) (*Room, error)
+	// GetRoomByIDForUpdate locks the room row for the rest of the transaction so
+	// concurrent allocations into the same room serialize on the capacity check.
+	GetRoomByIDForUpdate(ctx context.Context, id uuid.UUID) (*Room, error)
 	ListRoomsByPoolID(ctx context.Context, poolID uuid.UUID) ([]Room, error)
+	ListRoomsWithOccupancy(ctx context.Context, orgID uuid.UUID, f RoomFilter, now time.Time) ([]RoomWithOccupancy, error)
 	UpdateRoom(ctx context.Context, p UpdateRoomParams) (*Room, error)
 	DeleteRoom(ctx context.Context, id uuid.UUID) error
-	CountAllotmentsByRoomID(ctx context.Context, roomID uuid.UUID) (int64, error)
+	CountActiveAllotmentsByRoomID(ctx context.Context, roomID uuid.UUID, now time.Time) (int64, error)
 
 	InsertAllotment(ctx context.Context, p InsertAllotmentParams) (*Allotment, error)
 	GetAllotmentByID(ctx context.Context, id uuid.UUID) (*Allotment, error)
-	ListAllotmentsByRoomID(ctx context.Context, roomID uuid.UUID) ([]Allotment, error)
-	ListAllotmentsByPoolID(ctx context.Context, poolID uuid.UUID) ([]Allotment, error)
-	GetAllotmentByUserID(ctx context.Context, userID uuid.UUID) (*Allotment, error)
+	GetAllotmentByIDForUpdate(ctx context.Context, id uuid.UUID) (*Allotment, error)
+	GetActiveAllotmentByGuestEmail(ctx context.Context, emailNormalized string) (*Allotment, error)
+	ListActiveAllotmentsByRoomID(ctx context.Context, roomID uuid.UUID, now time.Time) ([]Allotment, error)
+	GetActiveAllotmentByUserID(ctx context.Context, userID uuid.UUID, now time.Time) (*Allotment, error)
 	UpdateAllotment(ctx context.Context, p UpdateAllotmentParams) (*Allotment, error)
+	ConfirmAllotment(ctx context.Context, p ConfirmAllotmentParams) (*Allotment, error)
+	// ExpireStaleAllotments flips PENDING holds whose expires_at <= now to EXPIRED
+	// and returns how many rows changed.
+	ExpireStaleAllotments(ctx context.Context, now time.Time) (int64, error)
 	DeleteAllotment(ctx context.Context, id uuid.UUID) error
 
 	InsertRequest(ctx context.Context, p InsertRequestParams) (*Request, error)

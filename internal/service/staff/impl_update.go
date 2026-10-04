@@ -44,7 +44,7 @@ func (s *impl) Update(
 
 	err = s.inTx(ctx, func(txs *impl) error {
 		now := time.Now().UTC()
-		if req.Name != nil || req.Phone != nil || req.Type != nil {
+		if req.Name != nil || req.Phone != nil || req.Type != nil || req.ConferenceRole != nil || req.Affiliation != nil {
 			var name *string
 			if req.Name != nil {
 				n := strings.TrimSpace(*req.Name)
@@ -64,13 +64,30 @@ func (s *impl) Update(
 				}
 				userType = &t
 			}
-			user, err = txs.store.GetStaffRepo().UpdateUserProfile(ctx, repo.UpdateProfileParams{
+			profile := repo.UpdateProfileParams{
 				ID:       id,
 				Name:     name,
 				Phone:    phone,
 				UserType: userType,
 				Now:      now,
-			})
+			}
+			if req.ConferenceRole != nil {
+				role, err := models.NormalizeConferenceRole(*req.ConferenceRole)
+				if err != nil {
+					return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+						SetCustAppError(custerr.SetMessage(err.Error()))
+				}
+				profile.UpdateConferenceRole = true
+				profile.ConferenceRole = role
+			}
+			if req.Affiliation != nil {
+				a := strings.TrimSpace(*req.Affiliation)
+				profile.UpdateAffiliation = true
+				if a != "" {
+					profile.Affiliation = &a
+				}
+			}
+			user, err = txs.store.GetStaffRepo().UpdateUserProfile(ctx, profile)
 			if err != nil {
 				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 					SetCustAppError(custerr.SetErr(err))

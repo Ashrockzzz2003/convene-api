@@ -8,8 +8,8 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/acl"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
 	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/accommodation"
-	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/accommodation"
+	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/userprovision"
 	"github.com/google/uuid"
 )
@@ -127,7 +127,7 @@ func (s *impl) enrichPool(ctx context.Context, pool *repo.Pool) (models.PoolDTO,
 }
 
 func (s *impl) enrichRoom(ctx context.Context, room *repo.Room, withStaff bool) (models.RoomDTO, error) {
-	allots, err := s.store.GetAccommodationRepo().ListAllotmentsByRoomID(ctx, room.ID)
+	allots, err := s.store.GetAccommodationRepo().ListActiveAllotmentsByRoomID(ctx, room.ID, nowUTC())
 	if err != nil {
 		return models.RoomDTO{}, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
@@ -137,17 +137,21 @@ func (s *impl) enrichRoom(ctx context.Context, room *repo.Room, withStaff bool) 
 		beds = append(beds, mapBed(&allots[i], ""))
 	}
 	dto := models.RoomDTO{
-		ID:            room.ID,
-		PoolID:        room.PoolID,
-		Number:        room.Number,
-		Floor:         room.Floor,
-		RoomType:      room.RoomType,
-		Capacity:      room.Capacity,
-		Notes:         room.Notes,
-		AvailableBeds: max(0, room.Capacity-len(allots)),
-		Allotments:    beds,
-		CreatedAt:     room.CreatedAt,
-		UpdatedAt:     room.UpdatedAt,
+		ID:               room.ID,
+		PoolID:           room.PoolID,
+		Number:           room.Number,
+		Floor:            room.Floor,
+		RoomType:         room.RoomType,
+		Capacity:         room.Capacity,
+		Gender:           room.Gender,
+		AC:               room.AC,
+		AttachedBathroom: room.AttachedBathroom,
+		Sharing:          room.Capacity > 1,
+		Notes:            room.Notes,
+		AvailableBeds:    max(0, room.Capacity-len(allots)),
+		Allotments:       beds,
+		CreatedAt:        room.CreatedAt,
+		UpdatedAt:        room.UpdatedAt,
 	}
 	if withStaff {
 		staff, err := s.staffSummaries(ctx, targetTypeRoom, room.ID)
@@ -206,20 +210,130 @@ func (s *impl) latestStatus(ctx context.Context, targetType string, targetID uui
 
 func mapBed(a *repo.Allotment, provisional string) models.BedAllotmentDTO {
 	dto := models.BedAllotmentDTO{
-		ID:         a.ID,
-		RoomID:     a.RoomID,
-		UserID:     a.UserID,
-		GuestName:  a.GuestName,
-		GuestEmail: a.GuestEmail,
-		Notes:      a.Notes,
-		CheckInAt:  a.CheckInAt,
-		CheckOutAt: a.CheckOutAt,
-		AllottedAt: a.AllottedAt,
+		ID:                         a.ID,
+		RoomID:                     a.RoomID,
+		UserID:                     a.UserID,
+		GuestName:                  a.GuestName,
+		GuestEmail:                 a.GuestEmail,
+		GuestPhone:                 a.GuestPhone,
+		GuestGender:                a.GuestGender,
+		Status:                     a.Status,
+		Source:                     a.Source,
+		PartnerRef:                 a.PartnerRef,
+		RegistrationTransactionIDs: a.RegistrationTransactionIDs,
+		PaymentTransactionID:       a.PaymentTransactionID,
+		PaymentAmount:              a.PaymentAmount,
+		PaidAt:                     a.PaidAt,
+		Notes:                      a.Notes,
+		CheckInAt:                  a.CheckInAt,
+		CheckOutAt:                 a.CheckOutAt,
+		ExpiresAt:                  a.ExpiresAt,
+		ConfirmedAt:                a.ConfirmedAt,
+		AllottedAt:                 a.AllottedAt,
+		UpdatedAt:                  a.UpdatedAt,
+	}
+	if dto.RegistrationTransactionIDs == nil {
+		dto.RegistrationTransactionIDs = []string{}
 	}
 	if provisional != "" {
 		dto.ProvisionalPassword = &provisional
 	}
 	return dto
+}
+
+func categoryOf(room *repo.Room) models.RoomCategory {
+	return models.RoomCategory{
+		Gender:           room.Gender,
+		Sharing:          room.Capacity > 1,
+		AC:               room.AC,
+		AttachedBathroom: room.AttachedBathroom,
+	}
+}
+
+// effectiveStatus reports a PENDING hold whose expires_at has passed as
+// EXPIRED even if the lazy sweep has not rewritten the row yet.
+func effectiveStatus(a *repo.Allotment, now time.Time) string {
+	if a.Status == models.AllotmentStatusPending && a.ExpiresAt != nil && !a.ExpiresAt.After(now) {
+		return models.AllotmentStatusExpired
+	}
+	return a.Status
+}
+
+func (s *impl) partnerAllocationDTO(ctx context.Context, a *repo.Allotment, provisional string, now time.Time) (models.PartnerAllocationDTO, error) {
+	arepo := s.store.GetAccommodationRepo()
+	room, err := arepo.GetRoomByID(ctx, a.RoomID)
+	if err != nil {
+		return models.PartnerAllocationDTO{}, internalErr(err)
+	}
+	if room == nil {
+		return models.PartnerAllocationDTO{}, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST).
+			SetCustAppError(custerr.SetMessage("allotted room no longer exists"))
+	}
+	pool, err := arepo.GetPoolByID(ctx, room.PoolID)
+	if err != nil {
+		return models.PartnerAllocationDTO{}, internalErr(err)
+	}
+	dto := models.PartnerAllocationDTO{
+		ID:     a.ID,
+		Status: effectiveStatus(a, now),
+		Source: a.Source,
+		Room: models.PartnerAllocationRoomDTO{
+			ID:       room.ID,
+			PoolID:   room.PoolID,
+			Number:   room.Number,
+			Floor:    room.Floor,
+			Capacity: room.Capacity,
+			Category: categoryOf(room),
+		},
+		Guest: models.PartnerAllocationGuestDTO{
+			UserID: a.UserID,
+			Name:   a.GuestName,
+			Email:  a.GuestEmail,
+			Phone:  a.GuestPhone,
+			Gender: a.GuestGender,
+		},
+		RegistrationTransactionIDs: a.RegistrationTransactionIDs,
+		PartnerRef:                 a.PartnerRef,
+		Notes:                      a.Notes,
+		CheckInAt:                  a.CheckInAt,
+		CheckOutAt:                 a.CheckOutAt,
+		ExpiresAt:                  a.ExpiresAt,
+		ConfirmedAt:                a.ConfirmedAt,
+		AllottedAt:                 a.AllottedAt,
+		UpdatedAt:                  a.UpdatedAt,
+	}
+	if dto.RegistrationTransactionIDs == nil {
+		dto.RegistrationTransactionIDs = []string{}
+	}
+	if pool != nil {
+		dto.Room.PoolName = pool.Name
+		dto.Room.PoolLocation = pool.Location
+	}
+	if a.PaymentTransactionID != nil {
+		dto.Payment = &models.PartnerPaymentDTO{
+			TransactionID: *a.PaymentTransactionID,
+			Amount:        a.PaymentAmount,
+			PaidAt:        a.PaidAt,
+		}
+	}
+	if provisional != "" {
+		dto.ProvisionalPassword = &provisional
+	}
+	return dto, nil
+}
+
+func internalErr(err error) error {
+	return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+		SetCustAppError(custerr.SetErr(err))
+}
+
+func conflictErr(msg string, data map[string]any) error {
+	e := custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_CONFLICT, custerr.ERR_KIND_CONFLICT).
+		SetCustAppError(custerr.SetMessage(msg))
+	if len(data) > 0 {
+		e = e.SetCustAppError(custerr.SetData(data))
+	}
+	return e
 }
 
 func derivePoolStatus(capacity, allotted int) string {

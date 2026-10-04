@@ -8,9 +8,11 @@ import (
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/acl"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
+	staffrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/staff"
 	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/transport"
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/transport"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/textutils"
 	"github.com/google/uuid"
 )
 
@@ -149,6 +151,60 @@ func (s *impl) enrich(ctx context.Context, row *repo.TransportRequest) (models.T
 		}
 	}
 	return dto, nil
+}
+
+// enrichOne is enrich plus guest type/conference_role for single-request responses.
+func (s *impl) enrichOne(ctx context.Context, row *repo.TransportRequest) (models.TransportRequestDTO, error) {
+	dto, err := s.enrich(ctx, row)
+	if err != nil {
+		return dto, err
+	}
+	dtos := []models.TransportRequestDTO{dto}
+	if err := s.attachGuestProfiles(ctx, dtos); err != nil {
+		return dto, err
+	}
+	return dtos[0], nil
+}
+
+// attachGuestProfiles fills type / conference_role from user rows matched by guest_email.
+func (s *impl) attachGuestProfiles(ctx context.Context, dtos []models.TransportRequestDTO) error {
+	if len(dtos) == 0 {
+		return nil
+	}
+	seen := map[string]struct{}{}
+	emails := make([]string, 0, len(dtos))
+	for i := range dtos {
+		email := textutils.NormalizeEmail(dtos[i].GuestEmail)
+		if email == "" {
+			continue
+		}
+		if _, ok := seen[email]; ok {
+			continue
+		}
+		seen[email] = struct{}{}
+		emails = append(emails, email)
+	}
+	if len(emails) == 0 {
+		return nil
+	}
+	profiles, err := s.store.GetStaffRepo().ListUserProfilesByEmails(ctx, emails)
+	if err != nil {
+		return internalErr(err)
+	}
+	byEmail := make(map[string]staffrepo.UserProfileByEmail, len(profiles))
+	for _, p := range profiles {
+		byEmail[p.EmailNormalized] = p
+	}
+	for i := range dtos {
+		email := textutils.NormalizeEmail(dtos[i].GuestEmail)
+		p, ok := byEmail[email]
+		if !ok {
+			continue
+		}
+		dtos[i].Type = p.UserType
+		dtos[i].ConferenceRole = p.ConferenceRole
+	}
+	return nil
 }
 
 func mapDTO(row *repo.TransportRequest) models.TransportRequestDTO {

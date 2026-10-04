@@ -51,6 +51,13 @@ bucket = "convene-devutil"
 presign_expiry_seconds = 300
 request_timeout_seconds = 5
 
+[partner]
+# Server-to-server keys for the ACM registration backend (X-Api-Key). Dev only;
+# prod reads ACCOMMODATION_PARTNER_API_KEYS from env. Several keys = rotation.
+accommodation_api_keys = ["dev-partner-key-change-me"]
+# How long a PENDING partner hold blocks a bed before payment (lazy expiry).
+accommodation_hold_ttl_minutes = 1440
+
 [routes]
 prefix="/api/v1"
 

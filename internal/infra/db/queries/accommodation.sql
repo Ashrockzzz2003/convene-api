@@ -72,11 +72,14 @@ INSERT INTO accommodation_room (
   floor,
   room_type,
   capacity,
+  gender,
+  ac,
+  attached_bathroom,
   notes,
   created_at,
   updated_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $8
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11
 )
 RETURNING
   id,
@@ -85,6 +88,9 @@ RETURNING
   floor,
   room_type,
   capacity,
+  gender,
+  ac,
+  attached_bathroom,
   notes,
   created_at,
   updated_at;
@@ -97,11 +103,32 @@ SELECT
   floor,
   room_type,
   capacity,
+  gender,
+  ac,
+  attached_bathroom,
   notes,
   created_at,
   updated_at
 FROM accommodation_room
 WHERE id = $1;
+
+-- name: GetAccommodationRoomByIDForUpdate :one
+SELECT
+  id,
+  pool_id,
+  number,
+  floor,
+  room_type,
+  capacity,
+  gender,
+  ac,
+  attached_bathroom,
+  notes,
+  created_at,
+  updated_at
+FROM accommodation_room
+WHERE id = $1
+FOR UPDATE;
 
 -- name: ListAccommodationRoomsByPoolID :many
 SELECT
@@ -111,12 +138,50 @@ SELECT
   floor,
   room_type,
   capacity,
+  gender,
+  ac,
+  attached_bathroom,
   notes,
   created_at,
   updated_at
 FROM accommodation_room
 WHERE pool_id = $1
 ORDER BY number ASC;
+
+-- name: ListAccommodationRoomsWithOccupancyByOrgID :many
+SELECT
+  r.id,
+  r.pool_id,
+  p.name AS pool_name,
+  p.location AS pool_location,
+  r.number,
+  r.floor,
+  r.room_type,
+  r.capacity,
+  r.gender,
+  r.ac,
+  r.attached_bathroom,
+  r.notes,
+  r.created_at,
+  r.updated_at,
+  (
+    SELECT COUNT(*)::int
+    FROM accommodation_allotment AS a
+    WHERE a.room_id = r.id
+      AND (
+        a.status = 'CONFIRMED'
+        OR (a.status = 'PENDING' AND a.expires_at > sqlc.arg('now')::timestamp)
+      )
+  ) AS occupied
+FROM accommodation_room AS r
+JOIN accommodation_pool AS p
+  ON p.id = r.pool_id
+WHERE p.org_id = sqlc.arg('org_id')
+  AND (sqlc.narg('gender')::text IS NULL OR r.gender = sqlc.narg('gender')::text)
+  AND (sqlc.narg('ac')::boolean IS NULL OR r.ac = sqlc.narg('ac')::boolean)
+  AND (sqlc.narg('attached_bathroom')::boolean IS NULL OR r.attached_bathroom = sqlc.narg('attached_bathroom')::boolean)
+  AND (sqlc.narg('sharing')::boolean IS NULL OR (r.capacity > 1) = sqlc.narg('sharing')::boolean)
+ORDER BY occupied DESC, p.name ASC, r.floor ASC, r.number ASC;
 
 -- name: UpdateAccommodationRoom :one
 UPDATE accommodation_room
@@ -125,8 +190,11 @@ SET
   floor = $3,
   room_type = $4,
   capacity = $5,
-  notes = $6,
-  updated_at = $7
+  gender = $6,
+  ac = $7,
+  attached_bathroom = $8,
+  notes = $9,
+  updated_at = $10
 WHERE id = $1
 RETURNING
   id,
@@ -135,6 +203,9 @@ RETURNING
   floor,
   room_type,
   capacity,
+  gender,
+  ac,
+  attached_bathroom,
   notes,
   created_at,
   updated_at;
@@ -143,10 +214,16 @@ RETURNING
 DELETE FROM accommodation_room
 WHERE id = $1;
 
--- name: CountAccommodationAllotmentsByRoomID :one
+-- Active = occupies a bed: CONFIRMED, or PENDING whose hold has not lapsed.
+
+-- name: CountActiveAccommodationAllotmentsByRoomID :one
 SELECT COUNT(*)::bigint AS count
 FROM accommodation_allotment
-WHERE room_id = $1;
+WHERE room_id = $1
+  AND (
+    status = 'CONFIRMED'
+    OR (status = 'PENDING' AND expires_at > sqlc.arg('now')::timestamp)
+  );
 
 -- name: InsertAccommodationAllotment :one
 INSERT INTO accommodation_allotment (
@@ -155,12 +232,21 @@ INSERT INTO accommodation_allotment (
   user_id,
   guest_name,
   guest_email,
+  guest_phone,
+  guest_gender,
+  status,
+  source,
+  partner_ref,
+  registration_transaction_ids,
   notes,
   check_in_at,
   check_out_at,
-  allotted_at
+  expires_at,
+  confirmed_at,
+  allotted_at,
+  updated_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17
 )
 RETURNING
   id,
@@ -168,10 +254,22 @@ RETURNING
   user_id,
   guest_name,
   guest_email,
+  guest_phone,
+  guest_gender,
+  status,
+  source,
+  partner_ref,
+  registration_transaction_ids,
+  payment_transaction_id,
+  payment_amount,
+  paid_at,
   notes,
   check_in_at,
   check_out_at,
-  allotted_at;
+  expires_at,
+  confirmed_at,
+  allotted_at,
+  updated_at;
 
 -- name: GetAccommodationAllotmentByID :one
 SELECT
@@ -180,58 +278,140 @@ SELECT
   user_id,
   guest_name,
   guest_email,
+  guest_phone,
+  guest_gender,
+  status,
+  source,
+  partner_ref,
+  registration_transaction_ids,
+  payment_transaction_id,
+  payment_amount,
+  paid_at,
   notes,
   check_in_at,
   check_out_at,
-  allotted_at
+  expires_at,
+  confirmed_at,
+  allotted_at,
+  updated_at
 FROM accommodation_allotment
 WHERE id = $1;
 
--- name: ListAccommodationAllotmentsByRoomID :many
+-- name: GetAccommodationAllotmentByIDForUpdate :one
 SELECT
   id,
   room_id,
   user_id,
   guest_name,
   guest_email,
+  guest_phone,
+  guest_gender,
+  status,
+  source,
+  partner_ref,
+  registration_transaction_ids,
+  payment_transaction_id,
+  payment_amount,
+  paid_at,
   notes,
   check_in_at,
   check_out_at,
-  allotted_at
+  expires_at,
+  confirmed_at,
+  allotted_at,
+  updated_at
+FROM accommodation_allotment
+WHERE id = $1
+FOR UPDATE;
+
+-- name: GetActiveAccommodationAllotmentByGuestEmail :one
+SELECT
+  id,
+  room_id,
+  user_id,
+  guest_name,
+  guest_email,
+  guest_phone,
+  guest_gender,
+  status,
+  source,
+  partner_ref,
+  registration_transaction_ids,
+  payment_transaction_id,
+  payment_amount,
+  paid_at,
+  notes,
+  check_in_at,
+  check_out_at,
+  expires_at,
+  confirmed_at,
+  allotted_at,
+  updated_at
+FROM accommodation_allotment
+WHERE guest_email = $1
+  AND status IN ('PENDING', 'CONFIRMED')
+LIMIT 1;
+
+-- name: ListActiveAccommodationAllotmentsByRoomID :many
+SELECT
+  id,
+  room_id,
+  user_id,
+  guest_name,
+  guest_email,
+  guest_phone,
+  guest_gender,
+  status,
+  source,
+  partner_ref,
+  registration_transaction_ids,
+  payment_transaction_id,
+  payment_amount,
+  paid_at,
+  notes,
+  check_in_at,
+  check_out_at,
+  expires_at,
+  confirmed_at,
+  allotted_at,
+  updated_at
 FROM accommodation_allotment
 WHERE room_id = $1
+  AND (
+    status = 'CONFIRMED'
+    OR (status = 'PENDING' AND expires_at > sqlc.arg('now')::timestamp)
+  )
 ORDER BY allotted_at ASC;
 
--- name: ListAccommodationAllotmentsByPoolID :many
-SELECT
-  a.id,
-  a.room_id,
-  a.user_id,
-  a.guest_name,
-  a.guest_email,
-  a.notes,
-  a.check_in_at,
-  a.check_out_at,
-  a.allotted_at
-FROM accommodation_allotment AS a
-JOIN accommodation_room AS r
-  ON r.id = a.room_id
-WHERE r.pool_id = $1
-ORDER BY a.allotted_at ASC;
-
--- name: GetAccommodationAllotmentByUserID :one
+-- name: GetActiveAccommodationAllotmentByUserID :one
 SELECT
   id,
   room_id,
   user_id,
   guest_name,
   guest_email,
+  guest_phone,
+  guest_gender,
+  status,
+  source,
+  partner_ref,
+  registration_transaction_ids,
+  payment_transaction_id,
+  payment_amount,
+  paid_at,
   notes,
   check_in_at,
   check_out_at,
-  allotted_at
+  expires_at,
+  confirmed_at,
+  allotted_at,
+  updated_at
 FROM accommodation_allotment
 WHERE user_id = $1
+  AND (
+    status = 'CONFIRMED'
+    OR (status = 'PENDING' AND expires_at > sqlc.arg('now')::timestamp)
+  )
 ORDER BY allotted_at DESC
 LIMIT 1;
 
@@ -240,7 +420,8 @@ UPDATE accommodation_allotment
 SET
   notes = $2,
   check_in_at = $3,
-  check_out_at = $4
+  check_out_at = $4,
+  updated_at = $5
 WHERE id = $1
 RETURNING
   id,
@@ -248,10 +429,64 @@ RETURNING
   user_id,
   guest_name,
   guest_email,
+  guest_phone,
+  guest_gender,
+  status,
+  source,
+  partner_ref,
+  registration_transaction_ids,
+  payment_transaction_id,
+  payment_amount,
+  paid_at,
   notes,
   check_in_at,
   check_out_at,
-  allotted_at;
+  expires_at,
+  confirmed_at,
+  allotted_at,
+  updated_at;
+
+-- name: ConfirmAccommodationAllotment :one
+UPDATE accommodation_allotment
+SET
+  status = 'CONFIRMED',
+  payment_transaction_id = $2,
+  payment_amount = $3,
+  paid_at = $4,
+  confirmed_at = $5,
+  updated_at = $5
+WHERE id = $1
+  AND status = 'PENDING'
+RETURNING
+  id,
+  room_id,
+  user_id,
+  guest_name,
+  guest_email,
+  guest_phone,
+  guest_gender,
+  status,
+  source,
+  partner_ref,
+  registration_transaction_ids,
+  payment_transaction_id,
+  payment_amount,
+  paid_at,
+  notes,
+  check_in_at,
+  check_out_at,
+  expires_at,
+  confirmed_at,
+  allotted_at,
+  updated_at;
+
+-- name: ExpireStaleAccommodationAllotments :execrows
+UPDATE accommodation_allotment
+SET
+  status = 'EXPIRED',
+  updated_at = sqlc.arg('now')::timestamp
+WHERE status = 'PENDING'
+  AND expires_at <= sqlc.arg('now')::timestamp;
 
 -- name: DeleteAccommodationAllotment :exec
 DELETE FROM accommodation_allotment

@@ -91,8 +91,12 @@ type TransportRequestDTO struct {
 	OrgID               uuid.UUID             `json:"org_id"`
 	DerivedStatus       string                `json:"derived_status"`
 	RequesterUserID     *uuid.UUID            `json:"requester_user_id,omitempty"`
-	GuestName           string                `json:"guest_name"`
-	GuestEmail          string                `json:"guest_email"`
+	GuestName       string `json:"guest_name"`
+	GuestEmail      string `json:"guest_email"`
+	// Type / ConferenceRole come from the staff user row matched by guest_email
+	// (omitted when no user exists for that email).
+	Type                string                `json:"type,omitempty"`
+	ConferenceRole      *string               `json:"conference_role,omitempty"`
 	Notes               *string               `json:"notes,omitempty"`
 	Pickup              *LegDTO               `json:"pickup"`
 	Drop                *LegDTO               `json:"drop"`

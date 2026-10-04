@@ -190,7 +190,7 @@ func (s *impl) speakerTransport(ctx context.Context, userID uuid.UUID) (models.S
 }
 
 func (s *impl) speakerAccommodation(ctx context.Context, userID uuid.UUID) (models.SpeakerAccommodationDTO, error) {
-	allot, err := s.store.GetAccommodationRepo().GetAllotmentByUserID(ctx, userID)
+	allot, err := s.store.GetAccommodationRepo().GetActiveAllotmentByUserID(ctx, userID, nowUTC())
 	if err != nil {
 		return models.SpeakerAccommodationDTO{}, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))

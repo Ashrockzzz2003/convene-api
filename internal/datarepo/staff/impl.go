@@ -32,7 +32,7 @@ func (r *repoImpl) GetUserByID(ctx context.Context, id uuid.UUID) (*User, error)
 		}
 		return nil, err
 	}
-	return mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.UserType, row.DemoPassword, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt), nil
+	return mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.UserType, row.ConferenceRole, row.Affiliation, row.DemoPassword, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt), nil
 }
 
 func (r *repoImpl) ListUsers(ctx context.Context) ([]User, error) {
@@ -43,7 +43,7 @@ func (r *repoImpl) ListUsers(ctx context.Context) ([]User, error) {
 	}
 	out := make([]User, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, *mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.UserType, row.DemoPassword, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt))
+		out = append(out, *mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.UserType, row.ConferenceRole, row.Affiliation, row.DemoPassword, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt))
 	}
 	return out, nil
 }
@@ -59,7 +59,31 @@ func (r *repoImpl) ListUsersByOrgIDs(ctx context.Context, orgIDs []uuid.UUID) ([
 	}
 	out := make([]User, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, *mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.UserType, row.DemoPassword, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt))
+		out = append(out, *mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.UserType, row.ConferenceRole, row.Affiliation, row.DemoPassword, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt))
+	}
+	return out, nil
+}
+
+func (r *repoImpl) ListUserProfilesByEmails(ctx context.Context, emails []string) ([]UserProfileByEmail, error) {
+	if len(emails) == 0 {
+		return nil, nil
+	}
+	q := dbqueries.New()
+	rows, err := q.ListUserProfilesByEmails(ctx, r.dbtx, emails)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]UserProfileByEmail, 0, len(rows))
+	for _, row := range rows {
+		p := UserProfileByEmail{
+			EmailNormalized: row.EmailNormalized,
+			UserType:        row.UserType,
+		}
+		if row.ConferenceRole.Valid {
+			r := row.ConferenceRole.String
+			p.ConferenceRole = &r
+		}
+		out = append(out, p)
 	}
 	return out, nil
 }
@@ -67,12 +91,16 @@ func (r *repoImpl) ListUsersByOrgIDs(ctx context.Context, orgIDs []uuid.UUID) ([
 func (r *repoImpl) UpdateUserProfile(ctx context.Context, p UpdateProfileParams) (*User, error) {
 	q := dbqueries.New()
 	row, err := q.UpdateUserProfile(ctx, r.dbtx, &dbqueries.UpdateUserProfileParams{
-		ID:           p.ID,
-		UpdatedAt:    pgTimestamp(p.Now),
-		Name:         optionalText(p.Name),
-		Phone:        optionalText(p.Phone),
-		UserType:     optionalText(p.UserType),
-		DemoPassword: optionalBool(p.DemoPassword),
+		ID:                   p.ID,
+		UpdatedAt:            pgTimestamp(p.Now),
+		Name:                 optionalText(p.Name),
+		Phone:                optionalText(p.Phone),
+		UserType:             optionalText(p.UserType),
+		UpdateConferenceRole: pgtype.Bool{Bool: p.UpdateConferenceRole, Valid: p.UpdateConferenceRole},
+		ConferenceRole:       optionalText(p.ConferenceRole),
+		UpdateAffiliation:    pgtype.Bool{Bool: p.UpdateAffiliation, Valid: p.UpdateAffiliation},
+		Affiliation:          optionalText(p.Affiliation),
+		DemoPassword:         optionalBool(p.DemoPassword),
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -80,7 +108,7 @@ func (r *repoImpl) UpdateUserProfile(ctx context.Context, p UpdateProfileParams)
 		}
 		return nil, err
 	}
-	return mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.UserType, row.DemoPassword, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt), nil
+	return mapUserRow(row.ID, row.Name, row.EmailNormalized, row.EmailVerified, row.Phone, row.UserType, row.ConferenceRole, row.Affiliation, row.DemoPassword, row.State, row.IsPlatformAdministrator, row.CreatedAt, row.UpdatedAt), nil
 }
 
 func (r *repoImpl) SuspendUser(ctx context.Context, userID, suspendedBy uuid.UUID, reason string, now time.Time) error {
@@ -218,6 +246,8 @@ func mapUserRow(
 	verified bool,
 	phone pgtype.Text,
 	userType string,
+	conferenceRole pgtype.Text,
+	affiliation pgtype.Text,
 	demoPassword bool,
 	state string,
 	isAdmin bool,
@@ -238,6 +268,14 @@ func mapUserRow(
 	if phone.Valid {
 		p := phone.String
 		u.Phone = &p
+	}
+	if conferenceRole.Valid {
+		r := conferenceRole.String
+		u.ConferenceRole = &r
+	}
+	if affiliation.Valid {
+		a := affiliation.String
+		u.Affiliation = &a
 	}
 	return u
 }

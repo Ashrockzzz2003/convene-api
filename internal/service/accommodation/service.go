@@ -3,8 +3,8 @@ package accommodation
 import (
 	"context"
 
-	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/accommodation"
+	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/auth"
 	"github.com/google/uuid"
 )
@@ -31,4 +31,10 @@ type Service interface {
 
 	GetMe(ctx context.Context, principal authmodels.AuthenticatedPrincipal) (models.SelfStatusDTO, error)
 	CreateRequest(ctx context.Context, principal authmodels.AuthenticatedPrincipal, req *models.CreateStayRequestBody) (models.SelfStatusDTO, error)
+
+	// Partner surface: API-key authenticated, no user principal.
+	PartnerAvailability(ctx context.Context, q models.AvailabilityQuery) (models.AvailabilityResponse, error)
+	PartnerAllocate(ctx context.Context, req *models.PartnerAllocateRequest) (models.PartnerAllocationDTO, error)
+	PartnerVerify(ctx context.Context, allotID uuid.UUID, req *models.PartnerVerifyRequest) (models.PartnerAllocationDTO, error)
+	PartnerGetAllocation(ctx context.Context, allotID uuid.UUID) (models.PartnerAllocationDTO, error)
 }

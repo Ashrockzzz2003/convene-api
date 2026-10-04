@@ -13,6 +13,7 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/kv"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/rustfs"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/middleware"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/partnerauth"
 	"github.com/knadh/koanf/parsers/toml/v2"
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/v2"
@@ -35,6 +36,7 @@ type (
 		HTTPServer HTTPServerConfig      `koanf:"http"`
 		CORS       middleware.CORSConfig `koanf:"cors"`
 		Routes     *api.RouteConfig
+		Partner    partnerauth.Config `koanf:"partner"`
 
 		// Each infra component owns it's config
 		DB     db.Config     `koanf:"database"`
@@ -126,16 +128,30 @@ func applyEnvOverrides(cfg *AppConfig) {
 	}
 
 	if v := os.Getenv("CORS_ALLOWED_ORIGINS"); v != "" {
-		parts := strings.Split(v, ",")
-		origins := make([]string, 0, len(parts))
-		for _, p := range parts {
-			p = strings.TrimSpace(p)
-			if p != "" {
-				origins = append(origins, p)
-			}
-		}
-		cfg.CORS.AllowedOrigins = origins
+		cfg.CORS.AllowedOrigins = splitCSV(v)
 	}
+
+	// Partner (ACM registration backend) API keys live only in env in prod.
+	if v := os.Getenv("ACCOMMODATION_PARTNER_API_KEYS"); v != "" {
+		cfg.Partner.AccommodationAPIKeys = splitCSV(v)
+	}
+	if v := os.Getenv("ACCOMMODATION_HOLD_TTL_MINUTES"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			cfg.Partner.AccommodationHoldTTLMinutes = n
+		}
+	}
+}
+
+func splitCSV(v string) []string {
+	parts := strings.Split(v, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func firstEnv(keys ...string) string {

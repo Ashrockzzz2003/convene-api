@@ -8,6 +8,7 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/approval"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/partnerauth"
 )
 
 type ApiDependencies struct {
@@ -40,6 +41,12 @@ func initDependencies(ctx context.Context, log *logger.Logger) (ApiDependencies,
 		return dep, fmt.Errorf("approval config load failed: %w", err)
 	}
 	approval.SetGlobal(approvalCatalog)
+
+	partnerVerifier := partnerauth.NewVerifier(cfg.Partner)
+	partnerauth.SetGlobal(partnerVerifier)
+	if !partnerVerifier.Configured() {
+		log.Warn(ctx, "no partner api keys configured; partner routes will respond 503")
+	}
 
 	log.Info(ctx, "initialize shared dependencies")
 

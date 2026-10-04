@@ -24,6 +24,8 @@ type UserDTO struct {
 	Email               string      `json:"email"`
 	Phone               *string     `json:"phone,omitempty"`
 	Type                string      `json:"type"`
+	ConferenceRole      *string     `json:"conference_role,omitempty"`
+	Affiliation         *string     `json:"affiliation,omitempty"`
 	DemoPassword        bool        `json:"demo_password"`
 	State               string      `json:"state"`
 	IsGeneralAdmin      bool        `json:"is_general_admin"`
@@ -63,16 +65,54 @@ func ParseUserID(raw string) (uuid.UUID, error) {
 }
 
 const (
-	UserTypeCollege = "COLLEGE"
-	UserTypeStudent = "STUDENT"
-	UserTypeOther   = "OTHER"
+	UserTypeStudent  = "STUDENT"
+	UserTypeFaculty  = "FACULTY"
+	UserTypeIndustry = "INDUSTRY"
+	UserTypeOther    = "OTHER"
+
+	// Conference roles mirror the user_conference_role_check constraint.
+	ConferenceRolePaperAuthor              = "PAPER_AUTHOR"
+	ConferenceRoleWorkingGroup             = "WORKING_GROUP"
+	ConferenceRoleKeynoteSpeaker           = "KEYNOTE_SPEAKER"
+	ConferenceRoleConferenceChair          = "CONFERENCE_CHAIR"
+	ConferenceRoleProgramChair             = "PROGRAM_CHAIR"
+	ConferenceRoleLocalOrganizingChair     = "LOCAL_ORGANIZING_CHAIR"
+	ConferenceRolePublicationChair         = "PUBLICATION_CHAIR"
+	ConferenceRoleSponsorshipIndustryChair = "SPONSORSHIP_INDUSTRY_CHAIR"
+	ConferenceRoleWorkshopChair            = "WORKSHOP_CHAIR"
+	ConferenceRoleWorkingGroupChair        = "WORKING_GROUP_CHAIR"
+	ConferenceRolePostersChair             = "POSTERS_CHAIR"
+	ConferenceRoleWebsiteChair             = "WEBSITE_CHAIR"
+	ConferenceRoleOutreachSocialMediaChair = "OUTREACH_SOCIAL_MEDIA_CHAIR"
+	ConferenceRoleLocalOrganizingCommittee = "LOCAL_ORGANIZING_COMMITTEE"
+	ConferenceRoleSteeringCommittee        = "STEERING_COMMITTEE"
 )
+
+var conferenceRoles = map[string]struct{}{
+	ConferenceRolePaperAuthor:              {},
+	ConferenceRoleWorkingGroup:             {},
+	ConferenceRoleKeynoteSpeaker:           {},
+	ConferenceRoleConferenceChair:          {},
+	ConferenceRoleProgramChair:             {},
+	ConferenceRoleLocalOrganizingChair:     {},
+	ConferenceRolePublicationChair:         {},
+	ConferenceRoleSponsorshipIndustryChair: {},
+	ConferenceRoleWorkshopChair:            {},
+	ConferenceRoleWorkingGroupChair:        {},
+	ConferenceRolePostersChair:             {},
+	ConferenceRoleWebsiteChair:             {},
+	ConferenceRoleOutreachSocialMediaChair: {},
+	ConferenceRoleLocalOrganizingCommittee: {},
+	ConferenceRoleSteeringCommittee:        {},
+}
 
 type CreateUserRequest struct {
 	Name           string      `json:"name"`
 	Email          string      `json:"email"`
 	Phone          *string     `json:"phone"`
 	Type           string      `json:"type"`
+	ConferenceRole *string     `json:"conference_role"`
+	Affiliation    *string     `json:"affiliation"`
 	OrgIDs         []uuid.UUID `json:"org_ids"`
 	// OrgRole is the ORGANIZATION role for all org_ids: "admin" or "member" (default).
 	// Assigning "admin" requires platform or general admin.
@@ -102,19 +142,27 @@ func (r *CreateUserRequest) Validate() error {
 	if _, err := NormalizeUserType(r.Type); err != nil {
 		return err
 	}
+	if r.ConferenceRole != nil {
+		if _, err := NormalizeConferenceRole(*r.ConferenceRole); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
 type UpdateUserRequest struct {
-	Name         *string     `json:"name"`
-	Phone        *string     `json:"phone"`
-	Type         *string     `json:"type"`
-	AddOrgIDs    []uuid.UUID `json:"add_org_ids"`
-	RemoveOrgIDs []uuid.UUID `json:"remove_org_ids"`
+	Name           *string     `json:"name"`
+	Phone          *string     `json:"phone"`
+	Type           *string     `json:"type"`
+	ConferenceRole *string     `json:"conference_role"`
+	Affiliation    *string     `json:"affiliation"`
+	AddOrgIDs      []uuid.UUID `json:"add_org_ids"`
+	RemoveOrgIDs   []uuid.UUID `json:"remove_org_ids"`
 }
 
 func (r *UpdateUserRequest) Validate() error {
-	if r.Name == nil && r.Phone == nil && r.Type == nil && len(r.AddOrgIDs) == 0 && len(r.RemoveOrgIDs) == 0 {
+	if r.Name == nil && r.Phone == nil && r.Type == nil && r.ConferenceRole == nil && r.Affiliation == nil &&
+		len(r.AddOrgIDs) == 0 && len(r.RemoveOrgIDs) == 0 {
 		return fmt.Errorf("at least one field is required")
 	}
 	if r.Name != nil && strings.TrimSpace(*r.Name) == "" {
@@ -125,22 +173,42 @@ func (r *UpdateUserRequest) Validate() error {
 			return err
 		}
 	}
+	if r.ConferenceRole != nil {
+		if _, err := NormalizeConferenceRole(*r.ConferenceRole); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
-// NormalizeUserType maps client input to COLLEGE|STUDENT|OTHER.
-// Empty input defaults to OTHER.
+// NormalizeUserType maps client input to STUDENT|FACULTY|INDUSTRY|OTHER.
+// Empty input defaults to OTHER; the legacy COLLEGE value maps to FACULTY.
 func NormalizeUserType(raw string) (string, error) {
 	switch strings.ToUpper(strings.TrimSpace(raw)) {
 	case "", UserTypeOther:
 		return UserTypeOther, nil
-	case UserTypeCollege:
-		return UserTypeCollege, nil
 	case UserTypeStudent:
 		return UserTypeStudent, nil
+	case UserTypeFaculty, "COLLEGE":
+		return UserTypeFaculty, nil
+	case UserTypeIndustry:
+		return UserTypeIndustry, nil
 	default:
-		return "", fmt.Errorf("type must be COLLEGE, STUDENT, or OTHER")
+		return "", fmt.Errorf("type must be STUDENT, FACULTY, INDUSTRY, or OTHER")
 	}
+}
+
+// NormalizeConferenceRole upper-cases and validates a conference role. Empty
+// input clears the role (nil, nil).
+func NormalizeConferenceRole(raw string) (*string, error) {
+	role := strings.ToUpper(strings.TrimSpace(raw))
+	if role == "" {
+		return nil, nil
+	}
+	if _, ok := conferenceRoles[role]; !ok {
+		return nil, fmt.Errorf("invalid conference_role")
+	}
+	return &role, nil
 }
 
 type DeleteUserResponse struct {

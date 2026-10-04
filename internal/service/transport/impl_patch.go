@@ -58,7 +58,7 @@ func (s *impl) Patch(
 		if err != nil {
 			return err
 		}
-		out, err = txs.enrich(ctx, row)
+		out, err = txs.enrichOne(ctx, row)
 		return err
 	})
 	return out, err

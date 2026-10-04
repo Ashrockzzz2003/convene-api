@@ -42,6 +42,20 @@ func (s *impl) Update(
 	if req.PosterType != nil {
 		posterType = *req.PosterType
 	}
+	audienceType := head.AudienceType
+	if req.AudienceType != nil {
+		if *req.AudienceType == "" {
+			audienceType = nil
+		} else {
+			audienceType = req.AudienceType
+		}
+	}
+	normalizedAudience, audErr := models.NormalizeAudienceForPosterType(posterType, audienceType)
+	if audErr != nil {
+		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
+			SetCustAppError(custerr.SetMessage(audErr.Error()))
+	}
+	audienceType = normalizedAudience
 	designer := head.AssignedDesigner
 	if req.AssignedDesigner != nil {
 		designer = req.AssignedDesigner
@@ -78,6 +92,7 @@ func (s *impl) Update(
 			Title:             title,
 			Details:           details,
 			PosterType:        posterType,
+			AudienceType:      audienceType,
 			Status:            head.Status,
 			VenueName:         venueName,
 			EventName:         eventName,

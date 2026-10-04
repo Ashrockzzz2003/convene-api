@@ -15,6 +15,8 @@ var (
 	EmptyReqError           = NewBasicAppError(ERR_CODE_EMPTY_REQ, ERR_KIND_INVALID_REQUEST)
 	InvalidReqError         = NewBasicAppError(ERR_CODE_INVALID_REQ, ERR_KIND_INVALID_REQUEST)
 	InvalidCredentialsError = NewBasicAppError(ERR_CODE_INVALID_CREDENTIALS, ERR_KIND_AUTH_FAILED)
+	ResourceConflictError   = NewBasicAppError(ERR_CODE_RESOURCE_CONFLICT, ERR_KIND_CONFLICT)
+	ApiKeyInvalidError      = NewBasicAppError(ERR_CODE_API_KEY_INVALID, ERR_KIND_UNAUTHORIZED)
 	EncryptBodyError        = NewBasicAppError(ERR_CODE_ENCRYPT_BODY, ERR_KIND_INTERNAL)
 	DecryptBodyError        = NewBasicAppError(ERR_CODE_DECRYPT_BODY, ERR_KIND_INTERNAL)
 	MapParseError           = NewBasicAppError(ERR_CODE_MAP_PARSE, ERR_KIND_INVALID)

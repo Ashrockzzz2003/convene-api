@@ -1,3 +1,5 @@
+-- atlas:import auth.sql
+
 CREATE TABLE "org" (
   "id" UUID PRIMARY KEY NOT NULL,
   "name" TEXT NOT NULL,

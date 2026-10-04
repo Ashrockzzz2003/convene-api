@@ -23,7 +23,7 @@ func (s *impl) GetSelf(
 	if row == nil {
 		return nil, nil
 	}
-	dto, err := s.enrich(ctx, row)
+	dto, err := s.enrichOne(ctx, row)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +78,7 @@ func (s *impl) CreateSelf(
 			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 				SetCustAppError(custerr.SetErr(err))
 		}
-		out, err = txs.enrich(ctx, row)
+		out, err = txs.enrichOne(ctx, row)
 		return err
 	})
 	return out, err

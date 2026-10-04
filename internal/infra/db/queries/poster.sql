@@ -9,6 +9,7 @@ INSERT INTO poster (
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -20,7 +21,7 @@ INSERT INTO poster (
   updated_at
 )
 VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18
 )
 RETURNING
   id,
@@ -32,6 +33,7 @@ RETURNING
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -53,6 +55,7 @@ SELECT
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -76,6 +79,7 @@ SELECT
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -101,6 +105,7 @@ SELECT
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -125,6 +130,7 @@ SELECT DISTINCT ON (lineage_id)
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -149,6 +155,7 @@ SELECT DISTINCT ON (lineage_id)
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -173,6 +180,7 @@ SELECT DISTINCT ON (lineage_id)
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -197,6 +205,7 @@ SELECT
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,
@@ -228,6 +237,7 @@ RETURNING
   title,
   details,
   poster_type,
+  audience_type,
   status,
   venue_name,
   event_name,

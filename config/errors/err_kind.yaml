@@ -54,6 +54,10 @@ kinds:
     http_status: http.StatusForbidden
     description: Insufficient privileges for the requested resource.
 
+  - name: conflict
+    http_status: http.StatusConflict
+    description: Request conflicts with the current state of the resource.
+
   - name: auth_failed
     http_status: http.StatusUnauthorized
     description: Password or OTP authentication failed.

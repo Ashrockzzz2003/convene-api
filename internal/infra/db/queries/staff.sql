@@ -6,6 +6,8 @@ SELECT
   email_verified,
   phone,
   user_type,
+  conference_role,
+  affiliation,
   demo_password,
   state,
   is_platform_administrator,
@@ -13,6 +15,14 @@ SELECT
   updated_at
 FROM "user"
 WHERE id = $1;
+
+-- name: ListUserProfilesByEmails :many
+SELECT
+  email_normalized,
+  user_type,
+  conference_role
+FROM "user"
+WHERE email_normalized = ANY(sqlc.arg('emails')::text[]);
 
 -- name: ListUsers :many
 SELECT
@@ -22,6 +32,8 @@ SELECT
   email_verified,
   phone,
   user_type,
+  conference_role,
+  affiliation,
   demo_password,
   state,
   is_platform_administrator,
@@ -38,6 +50,8 @@ SELECT DISTINCT
   u.email_verified,
   u.phone,
   u.user_type,
+  u.conference_role,
+  u.affiliation,
   u.demo_password,
   u.state,
   u.is_platform_administrator,
@@ -56,6 +70,14 @@ SET
   name = COALESCE(sqlc.narg('name'), name),
   phone = COALESCE(sqlc.narg('phone'), phone),
   user_type = COALESCE(sqlc.narg('user_type'), user_type),
+  conference_role = CASE
+    WHEN sqlc.narg('update_conference_role')::boolean IS TRUE THEN sqlc.narg('conference_role')
+    ELSE conference_role
+  END,
+  affiliation = CASE
+    WHEN sqlc.narg('update_affiliation')::boolean IS TRUE THEN sqlc.narg('affiliation')
+    ELSE affiliation
+  END,
   demo_password = COALESCE(sqlc.narg('demo_password'), demo_password),
   updated_at = $2
 WHERE id = $1
@@ -66,6 +88,8 @@ RETURNING
   email_verified,
   phone,
   user_type,
+  conference_role,
+  affiliation,
   demo_password,
   state,
   is_platform_administrator,

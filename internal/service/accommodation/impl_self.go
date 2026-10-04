@@ -14,7 +14,7 @@ func (s *impl) GetMe(
 	ctx context.Context,
 	principal authmodels.AuthenticatedPrincipal,
 ) (models.SelfStatusDTO, error) {
-	allot, err := s.store.GetAccommodationRepo().GetAllotmentByUserID(ctx, principal.UserID)
+	allot, err := s.store.GetAccommodationRepo().GetActiveAllotmentByUserID(ctx, principal.UserID, nowUTC())
 	if err != nil {
 		return models.SelfStatusDTO{}, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
@@ -68,7 +68,7 @@ func (s *impl) CreateRequest(
 	principal authmodels.AuthenticatedPrincipal,
 	req *models.CreateStayRequestBody,
 ) (models.SelfStatusDTO, error) {
-	allot, err := s.store.GetAccommodationRepo().GetAllotmentByUserID(ctx, principal.UserID)
+	allot, err := s.store.GetAccommodationRepo().GetActiveAllotmentByUserID(ctx, principal.UserID, nowUTC())
 	if err != nil {
 		return models.SelfStatusDTO{}, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
