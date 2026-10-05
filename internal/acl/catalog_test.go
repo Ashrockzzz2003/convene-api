@@ -75,7 +75,7 @@ func TestMatchAuthRoutes(t *testing.T) {
 		t.Fatalf("transport self: got ok=%v access=%q", ok, rule.Access)
 	}
 
-	rule, ok = c.Match("POST", "/transport/allot")
+	rule, ok = c.Match("POST", "/transport/0198c2d1-0000-7000-8000-000000000002/allot")
 	if !ok || rule.Permission != "transport.allot" || rule.Scope != acl.ScopeOrg {
 		t.Fatalf("transport allot: %+v ok=%v", rule, ok)
 	}
@@ -124,6 +124,25 @@ func TestAuthorizeIdentities(t *testing.T) {
 	}
 	if !c.Authorize(verticalMember, "transport.read", &transportOrg) {
 		t.Fatal("transport member should read transport")
+	}
+
+	accomOrg := uuid.MustParse("0198c2d1-0000-7000-8000-000000000003")
+	accomMember := acl.Principal{
+		UserID: uuid.New(),
+		Memberships: []acl.Membership{
+			{OrgID: accomOrg, OrgSlug: "accommodation", Role: acl.RoleMember},
+		},
+	}
+	if !c.Authorize(accomMember, "accommodation.room.move", &accomOrg) {
+		t.Fatal("accommodation member should move rooms")
+	}
+	if c.Authorize(accomMember, "accommodation.room.write", &accomOrg) {
+		t.Fatal("accommodation member must not create/delete rooms")
+	}
+
+	rule, ok := c.Match("POST", "/accommodation/pool/0198c2d1-0000-7000-8000-000000000003/rooms/x/move")
+	if !ok || rule.Permission != "accommodation.room.move" {
+		t.Fatalf("move room route: %+v ok=%v", rule, ok)
 	}
 
 	generalAdmin := acl.Principal{

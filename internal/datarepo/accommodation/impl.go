@@ -161,10 +161,12 @@ func (r *repoImpl) ListRoomsByPoolID(ctx context.Context, poolID uuid.UUID) ([]R
 	return out, nil
 }
 
-func (r *repoImpl) ListRoomsWithOccupancy(ctx context.Context, orgID uuid.UUID, f RoomFilter, now time.Time) ([]RoomWithOccupancy, error) {
+func (r *repoImpl) ListRoomsWithOccupancy(ctx context.Context, orgID uuid.UUID, f RoomFilter, now time.Time, stay StayWindow) ([]RoomWithOccupancy, error) {
 	q := dbqueries.New()
 	rows, err := q.ListAccommodationRoomsWithOccupancyByOrgID(ctx, r.dbtx, &dbqueries.ListAccommodationRoomsWithOccupancyByOrgIDParams{
 		Now:              textutils.ToPgtime(now),
+		CheckIn:          textutils.ToPgtime(stay.CheckIn),
+		CheckOut:         textutils.ToPgtime(stay.CheckOut),
 		OrgID:            orgID,
 		Gender:           textPtr(f.Gender),
 		Ac:               boolPtr(f.AC),
@@ -222,16 +224,34 @@ func (r *repoImpl) UpdateRoom(ctx context.Context, p UpdateRoomParams) (*Room, e
 	return mapRoom(row), nil
 }
 
+func (r *repoImpl) UpdateRoomPoolID(ctx context.Context, roomID, poolID uuid.UUID, updatedAt time.Time) (*Room, error) {
+	q := dbqueries.New()
+	row, err := q.UpdateAccommodationRoomPoolID(ctx, r.dbtx, &dbqueries.UpdateAccommodationRoomPoolIDParams{
+		ID:        roomID,
+		PoolID:    poolID,
+		UpdatedAt: textutils.ToPgtime(updatedAt),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return mapRoom(row), nil
+}
+
 func (r *repoImpl) DeleteRoom(ctx context.Context, id uuid.UUID) error {
 	q := dbqueries.New()
 	return q.DeleteAccommodationRoom(ctx, r.dbtx, id)
 }
 
-func (r *repoImpl) CountActiveAllotmentsByRoomID(ctx context.Context, roomID uuid.UUID, now time.Time) (int64, error) {
+func (r *repoImpl) CountActiveAllotmentsByRoomID(ctx context.Context, roomID uuid.UUID, now time.Time, stay StayWindow) (int64, error) {
 	q := dbqueries.New()
 	return q.CountActiveAccommodationAllotmentsByRoomID(ctx, r.dbtx, &dbqueries.CountActiveAccommodationAllotmentsByRoomIDParams{
-		RoomID: roomID,
-		Now:    textutils.ToPgtime(now),
+		RoomID:   roomID,
+		Now:      textutils.ToPgtime(now),
+		CheckIn:  textutils.ToPgtime(stay.CheckIn),
+		CheckOut: textutils.ToPgtime(stay.CheckOut),
 	})
 }
 
@@ -290,16 +310,20 @@ func (r *repoImpl) GetAllotmentByIDForUpdate(ctx context.Context, id uuid.UUID) 
 	return mapAllotment(row), nil
 }
 
-func (r *repoImpl) GetActiveAllotmentByGuestEmail(ctx context.Context, emailNormalized string) (*Allotment, error) {
+func (r *repoImpl) ListActiveAllotmentsByGuestEmail(ctx context.Context, emailNormalized string, now time.Time) ([]Allotment, error) {
 	q := dbqueries.New()
-	row, err := q.GetActiveAccommodationAllotmentByGuestEmail(ctx, r.dbtx, emailNormalized)
+	rows, err := q.ListActiveAccommodationAllotmentsByGuestEmail(ctx, r.dbtx, &dbqueries.ListActiveAccommodationAllotmentsByGuestEmailParams{
+		GuestEmail: emailNormalized,
+		Now:        textutils.ToPgtime(now),
+	})
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil
-		}
 		return nil, err
 	}
-	return mapAllotment(row), nil
+	out := make([]Allotment, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, *mapAllotment(row))
+	}
+	return out, nil
 }
 
 func (r *repoImpl) ListActiveAllotmentsByRoomID(ctx context.Context, roomID uuid.UUID, now time.Time) ([]Allotment, error) {

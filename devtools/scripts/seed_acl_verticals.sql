@@ -54,6 +54,7 @@ INSERT INTO permission (id, resource, action, description, created_at) VALUES
   ('0198c2d2-0000-7000-8000-000000000016', 'accommodation', 'pool.read', NULL, now()),
   ('0198c2d2-0000-7000-8000-000000000017', 'accommodation', 'pool.write', NULL, now()),
   ('0198c2d2-0000-7000-8000-000000000018', 'accommodation', 'room.write', NULL, now()),
+  ('0198c2d2-0000-7000-8000-000000000024', 'accommodation', 'room.move', NULL, now()),
   ('0198c2d2-0000-7000-8000-000000000019', 'accommodation', 'allot', NULL, now()),
   ('0198c2d2-0000-7000-8000-00000000001a', 'accommodation', 'request', NULL, now()),
   ('0198c2d2-0000-7000-8000-00000000001b', 'procurement', 'read', NULL, now()),
@@ -130,7 +131,8 @@ WHERE r.name = 'admin'
       ('transport', 'read'), ('transport', 'request'), ('transport', 'allot'), ('transport', 'notify'),
       -- accommodation
       ('accommodation', 'pool.read'), ('accommodation', 'pool.write'),
-      ('accommodation', 'room.write'), ('accommodation', 'allot'), ('accommodation', 'request'),
+      ('accommodation', 'room.write'), ('accommodation', 'room.move'),
+      ('accommodation', 'allot'), ('accommodation', 'request'),
       -- finance
       ('procurement', 'read'), ('procurement', 'write'), ('procurement', 'approve'), ('procurement', 'comment'),
       ('bill', 'read'), ('bill', 'write'),
@@ -156,7 +158,8 @@ WHERE r.name = 'general_admin'
       ('notify', 'send'), ('notify', 'read'),
       ('transport', 'read'), ('transport', 'request'), ('transport', 'allot'), ('transport', 'notify'),
       ('accommodation', 'pool.read'), ('accommodation', 'pool.write'),
-      ('accommodation', 'room.write'), ('accommodation', 'allot'), ('accommodation', 'request'),
+      ('accommodation', 'room.write'), ('accommodation', 'room.move'),
+      ('accommodation', 'allot'), ('accommodation', 'request'),
       ('procurement', 'read'), ('procurement', 'write'), ('procurement', 'approve'), ('procurement', 'comment'),
       ('bill', 'read'), ('bill', 'write'),
       ('poster', 'read'), ('poster', 'write'), ('poster', 'review')
@@ -180,7 +183,7 @@ WHERE r.name = 'member'
       -- transport
       ('transport', 'read'), ('transport', 'notify'),
       -- accommodation
-      ('accommodation', 'pool.read'),
+      ('accommodation', 'pool.read'), ('accommodation', 'room.move'),
       -- finance
       ('procurement', 'read'), ('procurement', 'comment'),
       ('bill', 'read'),

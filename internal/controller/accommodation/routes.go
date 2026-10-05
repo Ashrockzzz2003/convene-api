@@ -38,6 +38,7 @@ func (c *Controller) ConfigRouter() {
 			{Endpoint: "/pool/{id}/rooms", Method: http.MethodPost, Handler: c.createRoom, Middlewares: access},
 			{Endpoint: "/pool/{id}/rooms/{roomId}", Method: http.MethodGet, Handler: c.getRoom, Middlewares: access},
 			{Endpoint: "/pool/{id}/rooms/{roomId}", Method: http.MethodPatch, Handler: c.updateRoom, Middlewares: access},
+			{Endpoint: "/pool/{id}/rooms/{roomId}/move", Method: http.MethodPost, Handler: c.moveRoom, Middlewares: access},
 			{Endpoint: "/pool/{id}/rooms/{roomId}", Method: http.MethodDelete, Handler: c.deleteRoom, Middlewares: access},
 			{Endpoint: "/pool/{id}/rooms/{roomId}/allot", Method: http.MethodPost, Handler: c.createAllotment, Middlewares: access},
 			{Endpoint: "/pool/{id}/rooms/{roomId}/allot/{allotId}", Method: http.MethodPatch, Handler: c.updateAllotment, Middlewares: access},

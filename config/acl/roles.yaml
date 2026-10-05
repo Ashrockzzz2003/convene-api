@@ -47,6 +47,7 @@ permissions:
   - accommodation.pool.read
   - accommodation.pool.write
   - accommodation.room.write
+  - accommodation.room.move
   - accommodation.allot
   - accommodation.request
   # Finance vertical
@@ -97,6 +98,7 @@ roles:
       - accommodation.pool.read
       - accommodation.pool.write
       - accommodation.room.write
+      - accommodation.room.move
       - accommodation.allot
       - accommodation.request
       # --- finance ---
@@ -115,7 +117,8 @@ roles:
     scope: ORGANIZATION
     description: >
       Vertical member within one vertical org. Read + limited write; no allot,
-      approve, room CRUD, or venue CUD. Same union/org-scoping rule as admin.
+      approve, room CRUD, or venue CUD. Accommodation members may move a room
+      between pools. Same union/org-scoping rule as admin.
     permissions:
       # --- hall ---
       - venue.read
@@ -135,6 +138,7 @@ roles:
       - transport.notify
       # --- accommodation ---
       - accommodation.pool.read
+      - accommodation.room.move
       # --- finance ---
       - procurement.read
       - procurement.write
@@ -176,6 +180,7 @@ roles:
       - accommodation.pool.read
       - accommodation.pool.write
       - accommodation.room.write
+      - accommodation.room.move
       - accommodation.allot
       - accommodation.request
       - procurement.read

@@ -131,16 +131,25 @@ WHERE room_id = $1
     status = 'CONFIRMED'
     OR (status = 'PENDING' AND expires_at > $2::timestamp)
   )
+  AND check_in_at < $3::timestamp
+  AND check_out_at > $4::timestamp
 `
 
 type CountActiveAccommodationAllotmentsByRoomIDParams struct {
-	RoomID uuid.UUID        `db:"room_id" json:"room_id"`
-	Now    pgtype.Timestamp `db:"now" json:"now"`
+	RoomID   uuid.UUID        `db:"room_id" json:"room_id"`
+	Now      pgtype.Timestamp `db:"now" json:"now"`
+	CheckOut pgtype.Timestamp `db:"check_out" json:"check_out"`
+	CheckIn  pgtype.Timestamp `db:"check_in" json:"check_in"`
 }
 
 // Active = occupies a bed: CONFIRMED, or PENDING whose hold has not lapsed.
 func (q *Queries) CountActiveAccommodationAllotmentsByRoomID(ctx context.Context, db DBTX, arg *CountActiveAccommodationAllotmentsByRoomIDParams) (int64, error) {
-	row := db.QueryRow(ctx, countActiveAccommodationAllotmentsByRoomID, arg.RoomID, arg.Now)
+	row := db.QueryRow(ctx, countActiveAccommodationAllotmentsByRoomID,
+		arg.RoomID,
+		arg.Now,
+		arg.CheckOut,
+		arg.CheckIn,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -404,64 +413,6 @@ func (q *Queries) GetAccommodationRoomByIDForUpdate(ctx context.Context, db DBTX
 		&i.AttachedBathroom,
 		&i.Notes,
 		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return &i, err
-}
-
-const getActiveAccommodationAllotmentByGuestEmail = `-- name: GetActiveAccommodationAllotmentByGuestEmail :one
-SELECT
-  id,
-  room_id,
-  user_id,
-  guest_name,
-  guest_email,
-  guest_phone,
-  guest_gender,
-  status,
-  source,
-  partner_ref,
-  registration_transaction_ids,
-  payment_transaction_id,
-  payment_amount,
-  paid_at,
-  notes,
-  check_in_at,
-  check_out_at,
-  expires_at,
-  confirmed_at,
-  allotted_at,
-  updated_at
-FROM accommodation_allotment
-WHERE guest_email = $1
-  AND status IN ('PENDING', 'CONFIRMED')
-LIMIT 1
-`
-
-func (q *Queries) GetActiveAccommodationAllotmentByGuestEmail(ctx context.Context, db DBTX, guestEmail string) (*AccommodationAllotment, error) {
-	row := db.QueryRow(ctx, getActiveAccommodationAllotmentByGuestEmail, guestEmail)
-	var i AccommodationAllotment
-	err := row.Scan(
-		&i.ID,
-		&i.RoomID,
-		&i.UserID,
-		&i.GuestName,
-		&i.GuestEmail,
-		&i.GuestPhone,
-		&i.GuestGender,
-		&i.Status,
-		&i.Source,
-		&i.PartnerRef,
-		&i.RegistrationTransactionIds,
-		&i.PaymentTransactionID,
-		&i.PaymentAmount,
-		&i.PaidAt,
-		&i.Notes,
-		&i.CheckInAt,
-		&i.CheckOutAt,
-		&i.ExpiresAt,
-		&i.ConfirmedAt,
-		&i.AllottedAt,
 		&i.UpdatedAt,
 	)
 	return &i, err
@@ -980,20 +931,24 @@ SELECT
         a.status = 'CONFIRMED'
         OR (a.status = 'PENDING' AND a.expires_at > $1::timestamp)
       )
+      AND a.check_in_at < $2::timestamp
+      AND a.check_out_at > $3::timestamp
   ) AS occupied
 FROM accommodation_room AS r
 JOIN accommodation_pool AS p
   ON p.id = r.pool_id
-WHERE p.org_id = $2
-  AND ($3::text IS NULL OR r.gender = $3::text)
-  AND ($4::boolean IS NULL OR r.ac = $4::boolean)
-  AND ($5::boolean IS NULL OR r.attached_bathroom = $5::boolean)
-  AND ($6::boolean IS NULL OR (r.capacity > 1) = $6::boolean)
+WHERE p.org_id = $4
+  AND ($5::text IS NULL OR r.gender = $5::text)
+  AND ($6::boolean IS NULL OR r.ac = $6::boolean)
+  AND ($7::boolean IS NULL OR r.attached_bathroom = $7::boolean)
+  AND ($8::boolean IS NULL OR (r.capacity > 1) = $8::boolean)
 ORDER BY occupied DESC, p.name ASC, r.floor ASC, r.number ASC
 `
 
 type ListAccommodationRoomsWithOccupancyByOrgIDParams struct {
 	Now              pgtype.Timestamp `db:"now" json:"now"`
+	CheckOut         pgtype.Timestamp `db:"check_out" json:"check_out"`
+	CheckIn          pgtype.Timestamp `db:"check_in" json:"check_in"`
 	OrgID            uuid.UUID        `db:"org_id" json:"org_id"`
 	Gender           pgtype.Text      `db:"gender" json:"gender"`
 	Ac               pgtype.Bool      `db:"ac" json:"ac"`
@@ -1022,6 +977,8 @@ type ListAccommodationRoomsWithOccupancyByOrgIDRow struct {
 func (q *Queries) ListAccommodationRoomsWithOccupancyByOrgID(ctx context.Context, db DBTX, arg *ListAccommodationRoomsWithOccupancyByOrgIDParams) ([]*ListAccommodationRoomsWithOccupancyByOrgIDRow, error) {
 	rows, err := db.Query(ctx, listAccommodationRoomsWithOccupancyByOrgID,
 		arg.Now,
+		arg.CheckOut,
+		arg.CheckIn,
 		arg.OrgID,
 		arg.Gender,
 		arg.Ac,
@@ -1051,6 +1008,85 @@ func (q *Queries) ListAccommodationRoomsWithOccupancyByOrgID(ctx context.Context
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Occupied,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveAccommodationAllotmentsByGuestEmail = `-- name: ListActiveAccommodationAllotmentsByGuestEmail :many
+SELECT
+  id,
+  room_id,
+  user_id,
+  guest_name,
+  guest_email,
+  guest_phone,
+  guest_gender,
+  status,
+  source,
+  partner_ref,
+  registration_transaction_ids,
+  payment_transaction_id,
+  payment_amount,
+  paid_at,
+  notes,
+  check_in_at,
+  check_out_at,
+  expires_at,
+  confirmed_at,
+  allotted_at,
+  updated_at
+FROM accommodation_allotment
+WHERE guest_email = $1
+  AND (
+    status = 'CONFIRMED'
+    OR (status = 'PENDING' AND expires_at > $2::timestamp)
+  )
+ORDER BY check_in_at ASC
+`
+
+type ListActiveAccommodationAllotmentsByGuestEmailParams struct {
+	GuestEmail string           `db:"guest_email" json:"guest_email"`
+	Now        pgtype.Timestamp `db:"now" json:"now"`
+}
+
+func (q *Queries) ListActiveAccommodationAllotmentsByGuestEmail(ctx context.Context, db DBTX, arg *ListActiveAccommodationAllotmentsByGuestEmailParams) ([]*AccommodationAllotment, error) {
+	rows, err := db.Query(ctx, listActiveAccommodationAllotmentsByGuestEmail, arg.GuestEmail, arg.Now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []*AccommodationAllotment
+	for rows.Next() {
+		var i AccommodationAllotment
+		if err := rows.Scan(
+			&i.ID,
+			&i.RoomID,
+			&i.UserID,
+			&i.GuestName,
+			&i.GuestEmail,
+			&i.GuestPhone,
+			&i.GuestGender,
+			&i.Status,
+			&i.Source,
+			&i.PartnerRef,
+			&i.RegistrationTransactionIds,
+			&i.PaymentTransactionID,
+			&i.PaymentAmount,
+			&i.PaidAt,
+			&i.Notes,
+			&i.CheckInAt,
+			&i.CheckOutAt,
+			&i.ExpiresAt,
+			&i.ConfirmedAt,
+			&i.AllottedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1312,6 +1348,53 @@ func (q *Queries) UpdateAccommodationRoom(ctx context.Context, db DBTX, arg *Upd
 		arg.Notes,
 		arg.UpdatedAt,
 	)
+	var i AccommodationRoom
+	err := row.Scan(
+		&i.ID,
+		&i.PoolID,
+		&i.Number,
+		&i.Floor,
+		&i.RoomType,
+		&i.Capacity,
+		&i.Gender,
+		&i.Ac,
+		&i.AttachedBathroom,
+		&i.Notes,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return &i, err
+}
+
+const updateAccommodationRoomPoolID = `-- name: UpdateAccommodationRoomPoolID :one
+UPDATE accommodation_room
+SET
+  pool_id = $2,
+  updated_at = $3
+WHERE id = $1
+RETURNING
+  id,
+  pool_id,
+  number,
+  floor,
+  room_type,
+  capacity,
+  gender,
+  ac,
+  attached_bathroom,
+  notes,
+  created_at,
+  updated_at
+`
+
+type UpdateAccommodationRoomPoolIDParams struct {
+	ID        uuid.UUID        `db:"id" json:"id"`
+	PoolID    uuid.UUID        `db:"pool_id" json:"pool_id"`
+	UpdatedAt pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
+func (q *Queries) UpdateAccommodationRoomPoolID(ctx context.Context, db DBTX, arg *UpdateAccommodationRoomPoolIDParams) (*AccommodationRoom, error) {
+	row := db.QueryRow(ctx, updateAccommodationRoomPoolID, arg.ID, arg.PoolID, arg.UpdatedAt)
 	var i AccommodationRoom
 	err := row.Scan(
 		&i.ID,

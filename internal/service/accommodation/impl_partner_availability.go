@@ -19,7 +19,7 @@ func (s *impl) PartnerAvailability(ctx context.Context, q models.AvailabilityQue
 		AC:               q.AC,
 		AttachedBathroom: q.AttachedBathroom,
 		Sharing:          q.Sharing,
-	}, nowUTC())
+	}, nowUTC(), repo.StayWindow{CheckIn: q.CheckIn, CheckOut: q.CheckOut})
 	if err != nil {
 		return models.AvailabilityResponse{}, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))

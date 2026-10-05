@@ -2,7 +2,6 @@ package accommodation
 
 import (
 	"context"
-	"errors"
 	"sort"
 	"strings"
 
@@ -11,7 +10,6 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/partnerauth"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/idutils"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/textutils"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // PartnerAllocate places a PENDING hold on one bed matching the requested
@@ -36,11 +34,13 @@ func (s *impl) PartnerAllocate(ctx context.Context, req *models.PartnerAllocateR
 			return internalErr(err)
 		}
 
-		existing, err := arepo.GetActiveAllotmentByGuestEmail(ctx, email)
+		stay := repo.StayWindow{CheckIn: req.CheckInAt.UTC(), CheckOut: req.CheckOutAt.UTC()}
+		lives, err := arepo.ListActiveAllotmentsByGuestEmail(ctx, email, now)
 		if err != nil {
 			return internalErr(err)
 		}
-		if existing != nil {
+		if len(lives) > 0 {
+			existing := &lives[0]
 			same, err := txs.isSamePendingRequest(ctx, existing, req, cat)
 			if err != nil {
 				return err
@@ -60,7 +60,7 @@ func (s *impl) PartnerAllocate(ctx context.Context, req *models.PartnerAllocateR
 			AC:               &cat.AC,
 			AttachedBathroom: &cat.AttachedBathroom,
 			Sharing:          &cat.Sharing,
-		}, now)
+		}, now, stay)
 		if err != nil {
 			return internalErr(err)
 		}
@@ -75,7 +75,7 @@ func (s *impl) PartnerAllocate(ctx context.Context, req *models.PartnerAllocateR
 			if room == nil {
 				continue
 			}
-			count, err := arepo.CountActiveAllotmentsByRoomID(ctx, room.ID, now)
+			count, err := arepo.CountActiveAllotmentsByRoomID(ctx, room.ID, now, stay)
 			if err != nil {
 				return internalErr(err)
 			}
@@ -102,14 +102,13 @@ func (s *impl) PartnerAllocate(ctx context.Context, req *models.PartnerAllocateR
 				PartnerRef:                 trimPtr(req.PartnerRef),
 				RegistrationTransactionIDs: normalizeTxnIDs(req.RegistrationTransactionIDs),
 				Notes:                      req.Notes,
-				CheckInAt:                  req.CheckInAt.UTC(),
-				CheckOutAt:                 req.CheckOutAt.UTC(),
+				CheckInAt:                  stay.CheckIn,
+				CheckOutAt:                 stay.CheckOut,
 				ExpiresAt:                  &expires,
 				AllottedAt:                 now,
 			})
 			if err != nil {
-				var pgErr *pgconn.PgError
-				if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				if isExclusionViolation(err) {
 					return conflictErr("guest already has an active allotment", nil)
 				}
 				return internalErr(err)

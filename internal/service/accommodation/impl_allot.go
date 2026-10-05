@@ -2,7 +2,6 @@ package accommodation
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
@@ -12,7 +11,6 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/idutils"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/textutils"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func (s *impl) CreateBedAllotment(
@@ -37,15 +35,26 @@ func (s *impl) CreateBedAllotment(
 	err = s.inTx(ctx, func(txs *impl) error {
 		arepo := txs.store.GetAccommodationRepo()
 		now := nowUTC()
-		// Lapsed partner holds must be swept so they neither occupy a bed nor
-		// trip the one-active-allotment-per-email index for this guest.
+		// Lapsed partner holds must be swept so they neither occupy a night
+		// nor trip the one-live-booking-per-email unique index.
 		if _, err := arepo.ExpireStaleAllotments(ctx, now); err != nil {
 			return internalErr(err)
 		}
 		if _, err := arepo.GetRoomByIDForUpdate(ctx, roomID); err != nil {
 			return internalErr(err)
 		}
-		count, err := arepo.CountActiveAllotmentsByRoomID(ctx, roomID, now)
+		stay := repo.StayWindow{CheckIn: req.CheckInAt.UTC(), CheckOut: req.CheckOutAt.UTC()}
+		lives, err := arepo.ListActiveAllotmentsByGuestEmail(ctx, email, now)
+		if err != nil {
+			return internalErr(err)
+		}
+		if len(lives) > 0 {
+			return conflictErr("guest already has an active allotment", map[string]any{
+				"allocation_id": lives[0].ID,
+				"status":        lives[0].Status,
+			})
+		}
+		count, err := arepo.CountActiveAllotmentsByRoomID(ctx, roomID, now, stay)
 		if err != nil {
 			return internalErr(err)
 		}
@@ -73,8 +82,7 @@ func (s *impl) CreateBedAllotment(
 			AllottedAt:                 now,
 		})
 		if err != nil {
-			var pgErr *pgconn.PgError
-			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			if isExclusionViolation(err) {
 				return conflictErr("guest already has an active allotment", nil)
 			}
 			return internalErr(err)
@@ -125,9 +133,9 @@ func (s *impl) UpdateBedAllotment(
 	if req.Notes != nil {
 		notes = req.Notes
 	}
-	if !checkOut.After(checkIn) {
+	if err := models.ValidateStayWindow(checkIn, checkOut); err != nil {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-			SetCustAppError(custerr.SetMessage("check_out_at must be after check_in_at"))
+			SetCustAppError(custerr.SetMessage(err.Error()))
 	}
 	err = s.inTx(ctx, func(txs *impl) error {
 		row, err := txs.store.GetAccommodationRepo().UpdateAllotment(ctx, repo.UpdateAllotmentParams{
@@ -138,6 +146,9 @@ func (s *impl) UpdateBedAllotment(
 			UpdatedAt:  nowUTC(),
 		})
 		if err != nil {
+			if isExclusionViolation(err) {
+				return conflictErr("guest already has an active allotment", nil)
+			}
 			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 				SetCustAppError(custerr.SetErr(err))
 		}

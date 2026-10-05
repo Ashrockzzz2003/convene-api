@@ -172,6 +172,8 @@ SELECT
         a.status = 'CONFIRMED'
         OR (a.status = 'PENDING' AND a.expires_at > sqlc.arg('now')::timestamp)
       )
+      AND a.check_in_at < sqlc.arg('check_out')::timestamp
+      AND a.check_out_at > sqlc.arg('check_in')::timestamp
   ) AS occupied
 FROM accommodation_room AS r
 JOIN accommodation_pool AS p
@@ -210,6 +212,26 @@ RETURNING
   created_at,
   updated_at;
 
+-- name: UpdateAccommodationRoomPoolID :one
+UPDATE accommodation_room
+SET
+  pool_id = $2,
+  updated_at = $3
+WHERE id = $1
+RETURNING
+  id,
+  pool_id,
+  number,
+  floor,
+  room_type,
+  capacity,
+  gender,
+  ac,
+  attached_bathroom,
+  notes,
+  created_at,
+  updated_at;
+
 -- name: DeleteAccommodationRoom :exec
 DELETE FROM accommodation_room
 WHERE id = $1;
@@ -223,7 +245,9 @@ WHERE room_id = $1
   AND (
     status = 'CONFIRMED'
     OR (status = 'PENDING' AND expires_at > sqlc.arg('now')::timestamp)
-  );
+  )
+  AND check_in_at < sqlc.arg('check_out')::timestamp
+  AND check_out_at > sqlc.arg('check_in')::timestamp;
 
 -- name: InsertAccommodationAllotment :one
 INSERT INTO accommodation_allotment (
@@ -324,7 +348,7 @@ FROM accommodation_allotment
 WHERE id = $1
 FOR UPDATE;
 
--- name: GetActiveAccommodationAllotmentByGuestEmail :one
+-- name: ListActiveAccommodationAllotmentsByGuestEmail :many
 SELECT
   id,
   room_id,
@@ -349,8 +373,11 @@ SELECT
   updated_at
 FROM accommodation_allotment
 WHERE guest_email = $1
-  AND status IN ('PENDING', 'CONFIRMED')
-LIMIT 1;
+  AND (
+    status = 'CONFIRMED'
+    OR (status = 'PENDING' AND expires_at > sqlc.arg('now')::timestamp)
+  )
+ORDER BY check_in_at ASC;
 
 -- name: ListActiveAccommodationAllotmentsByRoomID :many
 SELECT

@@ -167,16 +167,17 @@ func (s *impl) UpdateRoom(
 	if req.Notes != nil {
 		notes = req.Notes
 	}
-	count, err := s.store.GetAccommodationRepo().CountActiveAllotmentsByRoomID(ctx, roomID, nowUTC())
+	allots, err := s.store.GetAccommodationRepo().ListActiveAllotmentsByRoomID(ctx, roomID, nowUTC())
 	if err != nil {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
 	}
-	if int64(capacity) < count {
+	peak := peakOccupancy(allots)
+	if capacity < peak {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage("capacity cannot be less than current allotments"))
 	}
-	if gender != room.Gender && count > 0 {
+	if gender != room.Gender && len(allots) > 0 {
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage("gender cannot change while the room has active allotments"))
 	}
@@ -218,12 +219,12 @@ func (s *impl) DeleteRoom(
 	if _, err := s.requireRoomInPool(ctx, poolID, roomID); err != nil {
 		return err
 	}
-	count, err := s.store.GetAccommodationRepo().CountActiveAllotmentsByRoomID(ctx, roomID, nowUTC())
+	allots, err := s.store.GetAccommodationRepo().ListActiveAllotmentsByRoomID(ctx, roomID, nowUTC())
 	if err != nil {
 		return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
 	}
-	if count > 0 {
+	if len(allots) > 0 {
 		return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
 			SetCustAppError(custerr.SetMessage("room still has allotments"))
 	}

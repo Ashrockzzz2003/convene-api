@@ -2,6 +2,8 @@ package accommodation
 
 import (
 	"context"
+	"errors"
+	"sort"
 	"strings"
 	"time"
 
@@ -12,6 +14,7 @@ import (
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/userprovision"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const (
@@ -99,7 +102,7 @@ func (s *impl) enrichPool(ctx context.Context, pool *repo.Pool) (models.PoolDTO,
 			return models.PoolDTO{}, err
 		}
 		capacity += dto.Capacity
-		allotted += len(dto.Allotments)
+		allotted += dto.Capacity - dto.AvailableBeds
 		roomDTOs = append(roomDTOs, dto)
 	}
 	staff, err := s.staffSummaries(ctx, targetTypePool, pool.ID)
@@ -148,7 +151,7 @@ func (s *impl) enrichRoom(ctx context.Context, room *repo.Room, withStaff bool) 
 		AttachedBathroom: room.AttachedBathroom,
 		Sharing:          room.Capacity > 1,
 		Notes:            room.Notes,
-		AvailableBeds:    max(0, room.Capacity-len(allots)),
+		AvailableBeds:    max(0, room.Capacity-peakOccupancy(allots)),
 		Allotments:       beds,
 		CreatedAt:        room.CreatedAt,
 		UpdatedAt:        room.UpdatedAt,
@@ -334,6 +337,41 @@ func conflictErr(msg string, data map[string]any) error {
 		e = e.SetCustAppError(custerr.SetData(data))
 	}
 	return e
+}
+
+func isExclusionViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return false
+	}
+	return pgErr.Code == "23505" || pgErr.Code == "23P01"
+}
+
+// peakOccupancy is the maximum number of live stays that occupy the room on
+// any single night. Sequential [1–3) then [3–7) stays count as 1, not 2.
+func peakOccupancy(allots []repo.Allotment) int {
+	type ev struct {
+		t time.Time
+		d int
+	}
+	events := make([]ev, 0, len(allots)*2)
+	for i := range allots {
+		events = append(events, ev{allots[i].CheckInAt, 1}, ev{allots[i].CheckOutAt, -1})
+	}
+	sort.Slice(events, func(i, j int) bool {
+		if events[i].t.Equal(events[j].t) {
+			return events[i].d < events[j].d
+		}
+		return events[i].t.Before(events[j].t)
+	})
+	cur, peak := 0, 0
+	for _, e := range events {
+		cur += e.d
+		if cur > peak {
+			peak = cur
+		}
+	}
+	return peak
 }
 
 func derivePoolStatus(capacity, allotted int) string {

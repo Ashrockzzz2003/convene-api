@@ -6,22 +6,52 @@ import (
 	"time"
 )
 
-func TestParseAvailabilityQuery_AllOptional(t *testing.T) {
-	q, err := ParseAvailabilityQuery(url.Values{})
+func conferenceStay() (time.Time, time.Time) {
+	return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+		time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+}
+
+func availabilityValues(extra url.Values) url.Values {
+	in, out := conferenceStay()
+	values := url.Values{}
+	values.Set("check_in", in.Format(time.RFC3339))
+	values.Set("check_out", out.Format(time.RFC3339))
+	for k, vs := range extra {
+		values[k] = vs
+	}
+	return values
+}
+
+func TestParseAvailabilityQuery_DatesRequired(t *testing.T) {
+	if _, err := ParseAvailabilityQuery(url.Values{}); err == nil {
+		t.Fatal("missing dates should fail")
+	}
+	onlyIn := url.Values{"check_in": {"2026-12-01T00:00:00Z"}}
+	if _, err := ParseAvailabilityQuery(onlyIn); err == nil {
+		t.Fatal("missing check_out should fail")
+	}
+}
+
+func TestParseAvailabilityQuery_CategoryOptional(t *testing.T) {
+	q, err := ParseAvailabilityQuery(availabilityValues(nil))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if q.Gender != nil || q.Sharing != nil || q.AC != nil || q.AttachedBathroom != nil {
-		t.Fatalf("expected all-nil query, got %+v", q)
+		t.Fatalf("expected all-nil category filters, got %+v", q)
+	}
+	if !q.CheckIn.Equal(ConferenceStayStart) {
+		t.Fatalf("check_in: got %v", q.CheckIn)
 	}
 }
 
 func TestParseAvailabilityQuery_FullCombo(t *testing.T) {
-	values := url.Values{}
-	values.Set("gender", "female")
-	values.Set("sharing", "true")
-	values.Set("ac", "0")
-	values.Set("attached_bathroom", "TRUE")
+	values := availabilityValues(url.Values{
+		"gender":            {"female"},
+		"sharing":           {"true"},
+		"ac":                {"0"},
+		"attached_bathroom": {"TRUE"},
+	})
 
 	q, err := ParseAvailabilityQuery(values)
 	if err != nil {
@@ -43,9 +73,14 @@ func TestParseAvailabilityQuery_FullCombo(t *testing.T) {
 
 func TestParseAvailabilityQuery_Invalid(t *testing.T) {
 	cases := map[string]url.Values{
-		"bad gender": {"gender": {"OTHER"}},
-		"bad bool":   {"ac": {"maybe"}},
-		"bad share":  {"sharing": {"2"}},
+		"bad gender": availabilityValues(url.Values{"gender": {"OTHER"}}),
+		"bad bool":   availabilityValues(url.Values{"ac": {"maybe"}}),
+		"bad share":  availabilityValues(url.Values{"sharing": {"2"}}),
+		"bad date":   {"check_in": {"2026-12-01"}, "check_out": {"2026-12-03T00:00:00Z"}},
+		"outside": availabilityValues(url.Values{
+			"check_in":  {"2026-12-10T00:00:00Z"},
+			"check_out": {"2026-12-13T00:00:00Z"},
+		}),
 	}
 	for name, values := range cases {
 		if _, err := ParseAvailabilityQuery(values); err == nil {
@@ -73,6 +108,7 @@ func TestParsePartnerGuestEmail(t *testing.T) {
 func boolPtr(b bool) *bool { return &b }
 
 func validAllocate() PartnerAllocateRequest {
+	in, out := conferenceStay()
 	return PartnerAllocateRequest{
 		GuestName:  "Jane Doe",
 		GuestEmail: "jane@example.com",
@@ -83,8 +119,8 @@ func validAllocate() PartnerAllocateRequest {
 			AttachedBathroom: boolPtr(true),
 		},
 		RegistrationTransactionIDs: []string{"txn_1"},
-		CheckInAt:                  time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC),
-		CheckOutAt:                 time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC),
+		CheckInAt:                  in,
+		CheckOutAt:                 out,
 	}
 }
 
@@ -126,6 +162,28 @@ func TestPartnerAllocateRequest_Validate(t *testing.T) {
 	bad.CheckOutAt = bad.CheckInAt
 	if err := bad.Validate(); err == nil {
 		t.Error("check_out_at must be after check_in_at")
+	}
+
+	bad = validAllocate()
+	bad.CheckInAt = time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	bad.CheckOutAt = time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
+	if err := bad.Validate(); err == nil {
+		t.Error("stay outside conference window should fail")
+	}
+}
+
+func TestStaysOverlap(t *testing.T) {
+	d := func(day int) time.Time {
+		return time.Date(2026, 12, day, 0, 0, 0, 0, time.UTC)
+	}
+	if !StaysOverlap(d(1), d(3), d(2), d(4)) {
+		t.Error("2-4 should overlap 1-3")
+	}
+	if StaysOverlap(d(1), d(3), d(3), d(7)) {
+		t.Error("checkout on the 3rd must not overlap check-in on the 3rd")
+	}
+	if StaysOverlap(d(1), d(3), d(4), d(7)) {
+		t.Error("1-3 and 4-7 should not overlap")
 	}
 }
 

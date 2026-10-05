@@ -18,25 +18,38 @@ api env="prod": build-api
 api-image:
   docker build --platform=linux/amd64 -f deployment/images/api/Dockerfile -t convene-api:local .
 
-# Apply Atlas migrations using DIRECT_DATABASE_URL from .env.prod
+# Apply Atlas migrations to the Cloud Run *dev* Neon database (.env.dev).
+[group("db")]
+migup-dev:
+  ENV_FILE=".env.dev" ATLAS_ENV="{{ATLAS_ENV}}" ./deployment/scripts/migup-cloud.sh
+
+# Apply Atlas migrations to the Cloud Run *prod* Neon database (.env.prod).
 [group("db")]
 migup-prod:
-  #!/usr/bin/env bash
-  set -euo pipefail
-  if [[ ! -f .env.prod ]]; then
-    echo "missing .env.prod — copy deployment/env.prod.example and fill Neon URLs" >&2
-    exit 1
-  fi
-  set -a
-  source .env.prod
-  set +a
-  : "${DIRECT_DATABASE_URL:?DIRECT_DATABASE_URL required in .env.prod}"
-  : "${ATLAS_DEV_DATABASE_URL:?ATLAS_DEV_DATABASE_URL required in .env.prod}"
-  export DATABASE_URL="$DIRECT_DATABASE_URL"
-  # Neon: keep revisions table in public (avoids schema/table name clash)
-  atlas migrate apply --env "{{ATLAS_ENV}}" --revisions-schema public
+  ENV_FILE=".env.prod" ATLAS_ENV="{{ATLAS_ENV}}" ./deployment/scripts/migup-cloud.sh
 
-# Build, push, and deploy convene-api to GCP Cloud Run (requires .env.prod PROJECT_ID).
+# Seed platform admin + ACL on Cloud Run *dev* Neon (no demo rooms).
+[group("db")]
+seed-cloud-dev:
+  ENV_FILE=".env.dev" ./deployment/scripts/seed-cloud-bootstrap.sh
+
+# Seed platform admin + ACL on Cloud Run *prod* Neon (no demo rooms).
+[group("db")]
+seed-cloud-prod:
+  ENV_FILE=".env.prod" ./deployment/scripts/seed-cloud-bootstrap.sh
+
+# Build, push, and deploy the existing Cloud Run *dev* service (`convene-api`).
+[group("api")]
+api-deploy-dev:
+  ENV_FILE=".env.dev" ./deployment/scripts/deploy-api.sh
+
+# Build, push, and deploy the Cloud Run *prod* service (`convene-api-prod`).
+[group("api")]
+api-deploy-prod:
+  ENV_FILE=".env.prod" ./deployment/scripts/deploy-api.sh
+
+# Refuses to guess. Use api-deploy-dev or api-deploy-prod.
 [group("api")]
 api-deploy:
-  ./deployment/scripts/deploy-api.sh
+  @echo "Use just api-deploy-dev (existing URL) or just api-deploy-prod (new prod service)." >&2
+  @exit 1

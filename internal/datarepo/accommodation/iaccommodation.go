@@ -131,6 +131,12 @@ type RoomFilter struct {
 	Sharing          *bool
 }
 
+// StayWindow is a half-open [CheckIn, CheckOut) used for occupancy overlap.
+type StayWindow struct {
+	CheckIn  time.Time
+	CheckOut time.Time
+}
+
 type InsertAllotmentParams struct {
 	ID                         uuid.UUID
 	RoomID                     uuid.UUID
@@ -193,15 +199,16 @@ type DataRepo interface {
 	// concurrent allocations into the same room serialize on the capacity check.
 	GetRoomByIDForUpdate(ctx context.Context, id uuid.UUID) (*Room, error)
 	ListRoomsByPoolID(ctx context.Context, poolID uuid.UUID) ([]Room, error)
-	ListRoomsWithOccupancy(ctx context.Context, orgID uuid.UUID, f RoomFilter, now time.Time) ([]RoomWithOccupancy, error)
+	ListRoomsWithOccupancy(ctx context.Context, orgID uuid.UUID, f RoomFilter, now time.Time, stay StayWindow) ([]RoomWithOccupancy, error)
 	UpdateRoom(ctx context.Context, p UpdateRoomParams) (*Room, error)
+	UpdateRoomPoolID(ctx context.Context, roomID, poolID uuid.UUID, updatedAt time.Time) (*Room, error)
 	DeleteRoom(ctx context.Context, id uuid.UUID) error
-	CountActiveAllotmentsByRoomID(ctx context.Context, roomID uuid.UUID, now time.Time) (int64, error)
+	CountActiveAllotmentsByRoomID(ctx context.Context, roomID uuid.UUID, now time.Time, stay StayWindow) (int64, error)
 
 	InsertAllotment(ctx context.Context, p InsertAllotmentParams) (*Allotment, error)
 	GetAllotmentByID(ctx context.Context, id uuid.UUID) (*Allotment, error)
 	GetAllotmentByIDForUpdate(ctx context.Context, id uuid.UUID) (*Allotment, error)
-	GetActiveAllotmentByGuestEmail(ctx context.Context, emailNormalized string) (*Allotment, error)
+	ListActiveAllotmentsByGuestEmail(ctx context.Context, emailNormalized string, now time.Time) ([]Allotment, error)
 	ListActiveAllotmentsByRoomID(ctx context.Context, roomID uuid.UUID, now time.Time) ([]Allotment, error)
 	GetActiveAllotmentByUserID(ctx context.Context, userID uuid.UUID, now time.Time) (*Allotment, error)
 	UpdateAllotment(ctx context.Context, p UpdateAllotmentParams) (*Allotment, error)

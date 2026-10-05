@@ -4,9 +4,15 @@ Convene is the accommodation inventory of record. The ACM Compute registration
 backend calls these endpoints to check bed availability, hold a room while the
 guest pays, and confirm the hold after payment.
 
-**Production base**
+**Cloud Run *dev*** (existing service `convene-api`, URL unchanged)
 
 `https://convene-api-u4i6xemyda-uc.a.run.app/api/v1/accommodation/partner`
+
+**Cloud Run *prod*** (new service `convene-api-prod`, empty DB)
+
+`https://convene-api-prod-u4i6xemyda-uc.a.run.app/api/v1/accommodation/partner`
+
+Keys differ per environment (`.env.dev` / `.env.prod`). Do not mix them.
 
 **Local**
 
@@ -16,10 +22,25 @@ The API key is delivered out of band. Do not put it in a browser, a mobile app,
 or a public repo.
 
 ```
-availability  →  allocate (PENDING hold, 24h)  →  guest pays  →  verify (CONFIRMED)
+availability (with stay dates)  →  allocate (PENDING hold, 24h)  →  guest pays  →  verify (CONFIRMED)
 ```
 
-If the hold expires before verify, the bed is released and the guest must
+Stay nights are slots. Checkout on the morning of day N frees the bed for
+someone checking in on day N. Occupancy is half-open `[check_in, check_out)`:
+
+`new_in < existing_out AND new_out > existing_in`
+
+A 1–3 Dec stay occupies the nights of the 1st and 2nd, not the 3rd.
+
+**One live booking per email**, strictly — `PENDING` or `CONFIRMED`. A second
+allocate for the same Gmail is `409` even if the nights do not overlap (1–3
+then 4–7 is not allowed). Expired holds do not count.
+
+Conference window (UTC): **1 Dec 2026 00:00** through **8 Dec 2026 00:00**
+(checkout morning of the 8th if they stay the night of the 7th). Stays outside
+that window are `400`.
+
+If the hold expires before verify, those nights are released and the guest must
 allocate again.
 
 ---
@@ -85,17 +106,23 @@ it is not stored on the room.
 ## 1. Availability
 
 ```
-GET /availability?gender=FEMALE&sharing=true&ac=true&attached_bathroom=true
+GET /availability?check_in=2026-12-01T00:00:00Z&check_out=2026-12-03T00:00:00Z&gender=FEMALE&sharing=true&ac=true&attached_bathroom=true
 ```
 
-All four query params are optional.
+`check_in` and `check_out` are **required** RFC 3339 timestamps. Occupancy is
+counted only for allotments that overlap that window. Do not omit dates and do
+not default to the whole conference — that would hide inventory for short stays.
+
+Category query params are optional.
 
 - Omit any of them to get one row per matching combination (full matrix when all omitted).
 - Booleans accept `true` / `false` / `1` / `0` (case-insensitive).
 - `gender` is case-insensitive (`female` → `FEMALE`).
 - A fully specified combo with no rooms still returns **one** row with
   `available: false` and zeros — never an empty list.
-- `occupied_beds` includes `CONFIRMED` beds and unexpired `PENDING` holds.
+- `occupied_beds` includes `CONFIRMED` beds and unexpired `PENDING` holds that
+  overlap the requested window.
+- Missing dates, invalid RFC 3339, or a stay outside the conference window → `400`.
 
 `200`
 
@@ -124,7 +151,7 @@ All four query params are optional.
 ```bash
 curl -sS \
   -H "X-Api-Key: $CONVENNE_PARTNER_KEY" \
-  "$BASE/availability?gender=FEMALE&sharing=true&ac=true&attached_bathroom=true"
+  "$BASE/availability?check_in=2026-12-01T00:00:00Z&check_out=2026-12-03T00:00:00Z&gender=FEMALE&sharing=true&ac=true&attached_bathroom=true"
 ```
 
 ---
@@ -150,8 +177,8 @@ POST /allocations
   },
   "registration_transaction_ids": ["reg_txn_123", "reg_txn_124"],
   "partner_ref": "acm-reg-7781",
-  "check_in_at": "2026-12-10T12:00:00Z",
-  "check_out_at": "2026-12-13T10:00:00Z",
+  "check_in_at": "2026-12-01T00:00:00Z",
+  "check_out_at": "2026-12-03T00:00:00Z",
   "notes": "optional"
 }
 ```
@@ -159,13 +186,13 @@ POST /allocations
 | Field | Required | Notes |
 | --- | --- | --- |
 | `guest_name` | yes | |
-| `guest_email` | yes | valid email; used as the unique guest key |
+| `guest_email` | yes | valid email; used as the guest key across stays |
 | `gender` | yes | `MALE` or `FEMALE` |
 | `preferences.sharing` | yes | bool |
 | `preferences.ac` | yes | bool |
 | `preferences.attached_bathroom` | yes | bool |
 | `registration_transaction_ids` | yes | at least one non-blank string |
-| `check_in_at` / `check_out_at` | yes | RFC 3339; check-out must be after check-in |
+| `check_in_at` / `check_out_at` | yes | RFC 3339; must fall inside 1–8 Dec 2026 UTC; check-out after check-in |
 | `guest_phone` | no | |
 | `partner_ref` | no | your own reference, stored as-is |
 | `notes` | no | |
@@ -173,12 +200,14 @@ POST /allocations
 What happens, atomically:
 
 1. Stale `PENDING` holds are marked `EXPIRED`.
-2. If this email already has an active (`PENDING` or `CONFIRMED`) allotment:
+2. If this email already has a live (`PENDING` unexpired or `CONFIRMED`) stay:
    - same category + stay window + registration txn ids, and still `PENDING` →
      `201` with the existing hold (safe retry);
-   - anything else → `409` with `allocation_id` + `status`.
-3. The fullest matching room with a free bed is locked; a `PENDING` hold is
-   inserted with `expires_at = now + 24h`.
+   - anything else → `409` with that `allocation_id` + `status`.
+     A second stay for the same Gmail is **not** allowed, even on later nights.
+3. The fullest matching room with a free bed **in this window** is locked; a
+   `PENDING` hold is inserted with `expires_at = now + 24h`. The hold blocks
+   those nights even if the guest never pays.
 4. A Convene user is created if the email is new. `provisional_password` is
    returned **only in this response, and only when the account was just
    created**. Show or email it to the guest — they sign in to the Convene app
@@ -216,8 +245,8 @@ Response (`data`):
   },
   "registration_transaction_ids": ["reg_txn_123", "reg_txn_124"],
   "partner_ref": "acm-reg-7781",
-  "check_in_at": "2026-12-10T12:00:00Z",
-  "check_out_at": "2026-12-13T10:00:00Z",
+  "check_in_at": "2026-12-01T00:00:00Z",
+  "check_out_at": "2026-12-03T00:00:00Z",
   "expires_at": "2026-10-05T09:12:44Z",
   "allotted_at": "2026-10-04T09:12:44Z",
   "updated_at": "2026-10-04T09:12:44Z",
@@ -294,13 +323,12 @@ curl -sS -X POST \
 GET /allocations?email=jane@example.com
 ```
 
-`200` with the same allocation DTO as allocate/verify (room, status, guest,
-payment, stay dates, `expires_at` / `confirmed_at`). URL-encode the address.
+`200` with `{ "allocations": [ … ] }` — the live (`PENDING` unexpired /
+`CONFIRMED`) stay for that email, including staff-created ones
+(`source: "STAFF"`). At most one live row (one booking per email). URL-encode
+the address.
 
-- Matches the current `PENDING` or `CONFIRMED` row for that email (trim +
-  lowercase). Includes staff-created allotments (`source: "STAFF"`).
-- A lapsed hold still stored as `PENDING` is returned with `status: "EXPIRED"`.
-- No live allotment → `404` `no allocation for this email`.
+- No live stay → `200` with `"allocations": []` (not 404).
 - Missing / invalid `email` → `400`.
 
 ```bash
@@ -324,11 +352,12 @@ sweeps the row.
 ## Rules you can rely on
 
 - Hold TTL is **24 hours** (`expires_at` is authoritative). There is no cron —
-  the bed is free the moment `expires_at` passes.
+  those nights are free the moment `expires_at` passes.
 - Pay before `expires_at`. A late verify is `409`; allocate again (room may change).
-- **One active allotment per email**, system-wide (staff or partner).
+- **One live allotment per email**, system-wide (staff or partner). Sequential
+  nights for the same Gmail are not a second booking.
 - Allocate and verify are **idempotent** for the same request / same payment txn.
-- Cancellation and refunds are not built yet.
+- Cancellation, refunds, and mid-stay category change are not built yet.
 
 ---
 
@@ -340,7 +369,7 @@ sweeps the row.
 | `400` | `ERR_CODE_INVALID_REQ` | missing / invalid fields, bad gender, bad dates, blank txn ids |
 | `401` | `ERR_CODE_API_KEY_INVALID` | missing or wrong `X-Api-Key` |
 | `404` | `ERR_CODE_RESOURCE_NOT_FOUND` | unknown allocation id |
-| `409` | `ERR_CODE_RESOURCE_CONFLICT` | no beds, email already allotted, hold expired, different payment txn |
+| `409` | `ERR_CODE_RESOURCE_CONFLICT` | no beds in that window, email already allotted, hold expired, different payment txn |
 | `503` | — | keys not configured on the server |
 
 `409` `description.data` shapes:
@@ -361,7 +390,7 @@ sweeps the row.
 
 ## Suggested client flow
 
-1. `GET /availability` with the guest's four prefs. If `available` is false, stop.
+1. `GET /availability` with the guest's four prefs **and** `check_in` / `check_out`. If `available` is false, stop.
 2. `POST /allocations` with guest + prefs + registration txn ids + stay dates.
 3. Store `data.id` and `data.expires_at`. If `provisional_password` is present, deliver it to the guest.
 4. Collect payment on your side **before** `expires_at`.

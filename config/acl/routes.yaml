@@ -104,6 +104,7 @@ routes:
   - { method: POST, path: /accommodation/pool/:id/rooms, permission: accommodation.room.write, scope: org }
   - { method: GET, path: /accommodation/pool/:id/rooms/:roomId, permission: accommodation.pool.read, scope: org }
   - { method: PATCH, path: /accommodation/pool/:id/rooms/:roomId, permission: accommodation.room.write, scope: org }
+  - { method: POST, path: "/accommodation/pool/:id/rooms/:roomId/move", permission: accommodation.room.move, scope: org }
   - { method: DELETE, path: /accommodation/pool/:id/rooms/:roomId, permission: accommodation.room.write, scope: org }
   - { method: POST, path: /accommodation/pool/:id/rooms/:roomId/allot, permission: accommodation.allot, scope: org }
   - { method: PATCH, path: /accommodation/pool/:id/rooms/:roomId/allot/:allotId, permission: accommodation.allot, scope: org }

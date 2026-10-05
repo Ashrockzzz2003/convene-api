@@ -2,6 +2,7 @@ bin/
 /api
 
 .env
+.env.dev
 .env.prod
 .env.local
 .neon

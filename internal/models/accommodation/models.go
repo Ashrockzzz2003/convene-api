@@ -43,6 +43,13 @@ const (
 	RequestStatusCancelled = "CANCELLED"
 )
 
+// Conference stay window: nights of 1–7 Dec 2026. Checkout on the morning of
+// the 8th is allowed; occupancy is half-open [check_in, check_out).
+var (
+	ConferenceStayStart = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	ConferenceStayEnd   = time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+)
+
 // RoomCategory is the 4-attribute key the partner backend books against.
 // Sharing is derived from room capacity (> 1) rather than stored.
 type RoomCategory struct {
@@ -52,17 +59,20 @@ type RoomCategory struct {
 	AttachedBathroom bool   `json:"attached_bathroom"`
 }
 
-// AvailabilityQuery is a partial RoomCategory; nil fields are wildcards and
-// the response then contains one row per matching category combination.
+// AvailabilityQuery is a partial RoomCategory plus a required stay window.
+// Nil category fields are wildcards and the response then contains one row per
+// matching category combination.
 type AvailabilityQuery struct {
 	Gender           *string
 	Sharing          *bool
 	AC               *bool
 	AttachedBathroom *bool
+	CheckIn          time.Time
+	CheckOut         time.Time
 }
 
-// ParseAvailabilityQuery reads gender/sharing/ac/attached_bathroom from a URL
-// query string. Every parameter is optional; present values must be valid.
+// ParseAvailabilityQuery reads gender/sharing/ac/attached_bathroom (optional)
+// and required RFC 3339 check_in / check_out from a URL query string.
 func ParseAvailabilityQuery(values url.Values) (AvailabilityQuery, error) {
 	var q AvailabilityQuery
 	if raw := strings.TrimSpace(values.Get("gender")); raw != "" {
@@ -82,7 +92,32 @@ func ParseAvailabilityQuery(values url.Values) (AvailabilityQuery, error) {
 	if q.AttachedBathroom, err = parseOptionalBool(values, "attached_bathroom"); err != nil {
 		return q, err
 	}
+	checkIn, err := parseRequiredRFC3339(values, "check_in")
+	if err != nil {
+		return q, err
+	}
+	checkOut, err := parseRequiredRFC3339(values, "check_out")
+	if err != nil {
+		return q, err
+	}
+	if err := ValidateStayWindow(checkIn, checkOut); err != nil {
+		return q, err
+	}
+	q.CheckIn = checkIn
+	q.CheckOut = checkOut
 	return q, nil
+}
+
+func parseRequiredRFC3339(values url.Values, key string) (time.Time, error) {
+	raw := strings.TrimSpace(values.Get(key))
+	if raw == "" {
+		return time.Time{}, fmt.Errorf("%s is required", key)
+	}
+	t, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("%s must be RFC 3339", key)
+	}
+	return t.UTC(), nil
 }
 
 func parseOptionalBool(values url.Values, key string) (*bool, error) {
@@ -175,7 +210,7 @@ func (r *PartnerAllocateRequest) Validate() error {
 			return fmt.Errorf("registration_transaction_ids cannot contain blank entries")
 		}
 	}
-	return validateStayWindow(r.CheckInAt, r.CheckOutAt)
+	return ValidateStayWindow(r.CheckInAt, r.CheckOutAt)
 }
 
 // Category returns the normalized room category the request asks for.
@@ -248,6 +283,10 @@ type PartnerAllocationDTO struct {
 	AllottedAt                 time.Time                 `json:"allotted_at"`
 	UpdatedAt                  time.Time                 `json:"updated_at"`
 	ProvisionalPassword        *string                   `json:"provisional_password,omitempty"`
+}
+
+type PartnerAllocationsResponse struct {
+	Allocations []PartnerAllocationDTO `json:"allocations"`
 }
 
 type StaffAllotmentSummaryDTO struct {
@@ -473,6 +512,17 @@ func (r *UpdateRoomRequest) Validate() error {
 	return nil
 }
 
+type MoveRoomRequest struct {
+	PoolID uuid.UUID `json:"pool_id"`
+}
+
+func (r *MoveRoomRequest) Validate() error {
+	if r.PoolID == uuid.Nil {
+		return fmt.Errorf("pool_id is required")
+	}
+	return nil
+}
+
 type CreateBedAllotmentRequest struct {
 	GuestName  string    `json:"guest_name"`
 	GuestEmail string    `json:"guest_email"`
@@ -494,7 +544,7 @@ func (r *CreateBedAllotmentRequest) Validate() error {
 	if _, err := mail.ParseAddress(strings.TrimSpace(r.GuestEmail)); err != nil {
 		return fmt.Errorf("invalid guest_email")
 	}
-	return validateStayWindow(r.CheckInAt, r.CheckOutAt)
+	return ValidateStayWindow(r.CheckInAt, r.CheckOutAt)
 }
 
 type UpdateBedAllotmentRequest struct {
@@ -523,17 +573,28 @@ func (r *CreateStayRequestBody) Validate() error {
 	); err != nil {
 		return err
 	}
-	return validateStayWindow(r.CheckInAt, r.CheckOutAt)
+	return ValidateStayWindow(r.CheckInAt, r.CheckOutAt)
 }
 
-func validateStayWindow(checkIn, checkOut time.Time) error {
+func ValidateStayWindow(checkIn, checkOut time.Time) error {
 	if checkIn.IsZero() || checkOut.IsZero() {
 		return fmt.Errorf("check_in_at and check_out_at are required")
 	}
+	checkIn = checkIn.UTC()
+	checkOut = checkOut.UTC()
 	if !checkOut.After(checkIn) {
 		return fmt.Errorf("check_out_at must be after check_in_at")
 	}
+	if checkIn.Before(ConferenceStayStart) || checkOut.After(ConferenceStayEnd) {
+		return fmt.Errorf("stay must fall within 2026-12-01T00:00:00Z and 2026-12-08T00:00:00Z")
+	}
 	return nil
+}
+
+// StaysOverlap is the hotel-standard half-open rule: [aIn, aOut) overlaps
+// [bIn, bOut) when aIn < bOut AND aOut > bIn.
+func StaysOverlap(aIn, aOut, bIn, bOut time.Time) bool {
+	return aIn.Before(bOut) && aOut.After(bIn)
 }
 
 func validateRoomType(t string) error {

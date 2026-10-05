@@ -89,7 +89,7 @@ CREATE INDEX "accommodation_allotment__guest_email__idx"
   ON "accommodation_allotment"("guest_email");
 CREATE INDEX "accommodation_allotment__status__expires_at__idx"
   ON "accommodation_allotment"("status", "expires_at");
--- One live bed per guest across all rooms (expired holds do not count).
+-- One live booking per guest email (expired holds do not count).
 CREATE UNIQUE INDEX "accommodation_allotment__guest_email__active__key"
   ON "accommodation_allotment"("guest_email")
   WHERE ("status" IN ('PENDING', 'CONFIRMED'));

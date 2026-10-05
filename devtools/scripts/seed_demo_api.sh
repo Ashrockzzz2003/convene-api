@@ -137,8 +137,8 @@ R3=$(api POST "/accommodation/pool/${P2_ID}/rooms" -d '{"number":"D1","floor":"G
 R1_ID=$(echo "$R1" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["id"])')
 R2_ID=$(echo "$R2" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["id"])')
 R3_ID=$(echo "$R3" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["id"])')
-CI=$(python3 -c 'from datetime import datetime,timedelta,timezone; print((datetime.now(timezone.utc)+timedelta(days=6)).strftime("%Y-%m-%dT14:00:00Z"))')
-CO=$(python3 -c 'from datetime import datetime,timedelta,timezone; print((datetime.now(timezone.utc)+timedelta(days=9)).strftime("%Y-%m-%dT11:00:00Z"))')
+CI='2026-12-01T00:00:00Z'
+CO='2026-12-03T00:00:00Z'
 api POST "/accommodation/pool/${P1_ID}/rooms/${R1_ID}/allot" -d "{\"guest_name\":\"Alice Guest\",\"guest_email\":\"alice.guest@example.com\",\"check_in_at\":\"${CI}\",\"check_out_at\":\"${CO}\"}" >/dev/null
 api POST "/accommodation/pool/${P1_ID}/rooms/${R2_ID}/allot" -d "{\"guest_name\":\"Bob Guest\",\"guest_email\":\"bob.guest@example.com\",\"check_in_at\":\"${CI}\",\"check_out_at\":\"${CO}\"}" >/dev/null
 api POST "/accommodation/pool/${P2_ID}/rooms/${R3_ID}/allot" -d "{\"guest_name\":\"Cara Guest\",\"guest_email\":\"cara.guest@example.com\",\"check_in_at\":\"${CI}\",\"check_out_at\":\"${CO}\"}" >/dev/null

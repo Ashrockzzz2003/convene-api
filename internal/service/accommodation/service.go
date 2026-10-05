@@ -23,6 +23,7 @@ type Service interface {
 	CreateRoom(ctx context.Context, principal authmodels.AuthenticatedPrincipal, poolID uuid.UUID, req *models.CreateRoomRequest) (models.RoomDTO, error)
 	GetRoom(ctx context.Context, principal authmodels.AuthenticatedPrincipal, poolID, roomID uuid.UUID) (models.RoomDTO, error)
 	UpdateRoom(ctx context.Context, principal authmodels.AuthenticatedPrincipal, poolID, roomID uuid.UUID, req *models.UpdateRoomRequest) (models.RoomDTO, error)
+	MoveRoom(ctx context.Context, principal authmodels.AuthenticatedPrincipal, poolID, roomID uuid.UUID, req *models.MoveRoomRequest) (models.RoomDTO, error)
 	DeleteRoom(ctx context.Context, principal authmodels.AuthenticatedPrincipal, poolID, roomID uuid.UUID) error
 
 	CreateBedAllotment(ctx context.Context, principal authmodels.AuthenticatedPrincipal, poolID, roomID uuid.UUID, req *models.CreateBedAllotmentRequest) (models.BedAllotmentDTO, error)
@@ -37,5 +38,5 @@ type Service interface {
 	PartnerAllocate(ctx context.Context, req *models.PartnerAllocateRequest) (models.PartnerAllocationDTO, error)
 	PartnerVerify(ctx context.Context, allotID uuid.UUID, req *models.PartnerVerifyRequest) (models.PartnerAllocationDTO, error)
 	PartnerGetAllocation(ctx context.Context, allotID uuid.UUID) (models.PartnerAllocationDTO, error)
-	PartnerGetAllocationByEmail(ctx context.Context, guestEmail string) (models.PartnerAllocationDTO, error)
+	PartnerGetAllocationByEmail(ctx context.Context, guestEmail string) (models.PartnerAllocationsResponse, error)
 }
