@@ -7,6 +7,7 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/acl"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/approval"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/acmcompute"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/partnerauth"
 )
@@ -18,6 +19,7 @@ type ApiDependencies struct {
 }
 
 func (a ApiDependencies) Close() {
+	acmcompute.SetGlobal(nil)
 	_ = a.Infra.Shutdown()
 }
 
@@ -58,6 +60,18 @@ func initDependencies(ctx context.Context, log *logger.Logger) (ApiDependencies,
 		Build()
 	if err != nil {
 		return dep, fmt.Errorf("infra init failed: %w", err)
+	}
+
+	if cfg.AcmComputeDatabaseURL != "" {
+		acmClient, err := acmcompute.New(ctx, cfg.AcmComputeDatabaseURL, log)
+		if err != nil {
+			_ = appInfra.Shutdown()
+			return dep, fmt.Errorf("acm-compute db: %w", err)
+		}
+		acmcompute.SetGlobal(acmClient)
+		log.Info(ctx, "acm-compute read pool configured")
+	} else {
+		log.Warn(ctx, "acm-compute database url not set; /users/sync and /users/registrations will respond 503")
 	}
 
 	dep.Logger = log

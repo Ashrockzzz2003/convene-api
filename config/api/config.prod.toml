@@ -69,6 +69,7 @@ transport = "ENABLED"
 accommodation = "ENABLED"
 event = "ENABLED"
 staff = "ENABLED"
+users = "ENABLED"
 poster = "ENABLED"
 # Enabled after app_release migration is applied on Neon.
 apprelease = "DISABLED"

@@ -1,0 +1,95 @@
+package acmcompute
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/IAmRiteshKoushik/convene-platform/internal/literals"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// Client is a read-only connection to the ACM Compute registration database.
+type Client struct {
+	pool *pgxpool.Pool
+	log  *logger.Logger
+}
+
+func New(ctx context.Context, url string, log *logger.Logger) (*Client, error) {
+	log = log.Named(literals.DBAcmCompute)
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, err
+	}
+	cfg.MaxConns = 2
+	cfg.MinConns = 0
+	cfg.MaxConnIdleTime = 30 * time.Second
+	cfg.MaxConnLifetime = 30 * time.Minute
+	cfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		if _, err := conn.Exec(ctx, "SET default_transaction_read_only = on"); err != nil {
+			return err
+		}
+		_, err := conn.Exec(ctx, "SET statement_timeout = '15s'")
+		return err
+	}
+
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	pingCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	if err := pool.Ping(pingCtx); err != nil {
+		pool.Close()
+		return nil, err
+	}
+	log.Info(ctx, "acm-compute read pool ready")
+	return &Client{pool: pool, log: log}, nil
+}
+
+func (c *Client) Close() {
+	if c == nil || c.pool == nil {
+		return
+	}
+	c.pool.Close()
+}
+
+func (c *Client) ListAttendees(ctx context.Context) ([]Attendee, error) {
+	rows, err := c.pool.Query(ctx, listAttendeesSQL)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	raw, err := pgx.CollectRows(rows, pgx.RowToStructByName[attendeeRow])
+	if err != nil {
+		return nil, err
+	}
+	return GroupAttendees(raw), nil
+}
+
+var (
+	globalMu sync.RWMutex
+	global   *Client
+)
+
+func SetGlobal(c *Client) {
+	globalMu.Lock()
+	defer globalMu.Unlock()
+	if global != nil {
+		global.Close()
+	}
+	global = c
+}
+
+func Global() *Client {
+	globalMu.RLock()
+	defer globalMu.RUnlock()
+	return global
+}
+
+func Configured() bool {
+	return Global() != nil
+}

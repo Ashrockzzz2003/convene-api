@@ -37,6 +37,8 @@ type (
 		CORS       middleware.CORSConfig `koanf:"cors"`
 		Routes     *api.RouteConfig
 		Partner    partnerauth.Config `koanf:"partner"`
+		// ACM Compute registration DB. Env-only; never put the URL in toml.
+		AcmComputeDatabaseURL string
 
 		// Each infra component owns it's config
 		DB     db.Config     `koanf:"database"`
@@ -139,6 +141,9 @@ func applyEnvOverrides(cfg *AppConfig) {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			cfg.Partner.AccommodationHoldTTLMinutes = n
 		}
+	}
+	if v := os.Getenv("ACM_COMPUTE_DATABASE_URL"); v != "" {
+		cfg.AcmComputeDatabaseURL = v
 	}
 }
 

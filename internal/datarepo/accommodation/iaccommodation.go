@@ -173,6 +173,12 @@ type ConfirmAllotmentParams struct {
 	ConfirmedAt          time.Time
 }
 
+type PatchAllotmentSyncFieldsParams struct {
+	ID                         uuid.UUID
+	RegistrationTransactionIDs []string
+	UpdatedAt                  time.Time
+}
+
 type InsertRequestParams struct {
 	ID         uuid.UUID
 	OrgID      uuid.UUID
@@ -210,9 +216,11 @@ type DataRepo interface {
 	GetAllotmentByIDForUpdate(ctx context.Context, id uuid.UUID) (*Allotment, error)
 	ListActiveAllotmentsByGuestEmail(ctx context.Context, emailNormalized string, now time.Time) ([]Allotment, error)
 	ListActiveAllotmentsByRoomID(ctx context.Context, roomID uuid.UUID, now time.Time) ([]Allotment, error)
+	ListActiveAllotmentsByOrgID(ctx context.Context, orgID uuid.UUID, now time.Time) ([]Allotment, error)
 	GetActiveAllotmentByUserID(ctx context.Context, userID uuid.UUID, now time.Time) (*Allotment, error)
 	UpdateAllotment(ctx context.Context, p UpdateAllotmentParams) (*Allotment, error)
 	ConfirmAllotment(ctx context.Context, p ConfirmAllotmentParams) (*Allotment, error)
+	PatchAllotmentSyncFields(ctx context.Context, p PatchAllotmentSyncFieldsParams) (*Allotment, error)
 	// ExpireStaleAllotments flips PENDING holds whose expires_at <= now to EXPIRED
 	// and returns how many rows changed.
 	ExpireStaleAllotments(ctx context.Context, now time.Time) (int64, error)

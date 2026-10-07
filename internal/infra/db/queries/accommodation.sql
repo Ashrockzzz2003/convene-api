@@ -519,6 +519,70 @@ WHERE status = 'PENDING'
 DELETE FROM accommodation_allotment
 WHERE id = $1;
 
+-- name: PatchAccommodationAllotmentSyncFields :one
+UPDATE accommodation_allotment
+SET
+  registration_transaction_ids = $2,
+  updated_at = $3
+WHERE id = $1
+RETURNING
+  id,
+  room_id,
+  user_id,
+  guest_name,
+  guest_email,
+  guest_phone,
+  guest_gender,
+  status,
+  source,
+  partner_ref,
+  registration_transaction_ids,
+  payment_transaction_id,
+  payment_amount,
+  paid_at,
+  notes,
+  check_in_at,
+  check_out_at,
+  expires_at,
+  confirmed_at,
+  allotted_at,
+  updated_at;
+
+-- name: ListActiveAccommodationAllotmentsByOrgID :many
+SELECT
+  a.id,
+  a.room_id,
+  a.user_id,
+  a.guest_name,
+  a.guest_email,
+  a.guest_phone,
+  a.guest_gender,
+  a.status,
+  a.source,
+  a.partner_ref,
+  a.registration_transaction_ids,
+  a.payment_transaction_id,
+  a.payment_amount,
+  a.paid_at,
+  a.notes,
+  a.check_in_at,
+  a.check_out_at,
+  a.expires_at,
+  a.confirmed_at,
+  a.allotted_at,
+  a.updated_at
+FROM accommodation_allotment a
+JOIN accommodation_room r
+  ON r.id = a.room_id
+JOIN accommodation_pool p
+  ON p.id = r.pool_id
+WHERE p.org_id = sqlc.arg('org_id')
+  AND (
+    a.status = 'CONFIRMED'
+    OR (a.status = 'PENDING' AND a.expires_at > sqlc.arg('now')::timestamp)
+  )
+ORDER BY a.guest_email ASC;
+
 -- name: InsertAccommodationRequest :one
 INSERT INTO accommodation_request (
   id,

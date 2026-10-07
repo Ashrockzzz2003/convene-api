@@ -1098,6 +1098,89 @@ func (q *Queries) ListActiveAccommodationAllotmentsByGuestEmail(ctx context.Cont
 	return items, nil
 }
 
+const listActiveAccommodationAllotmentsByOrgID = `-- name: ListActiveAccommodationAllotmentsByOrgID :many
+SELECT
+  a.id,
+  a.room_id,
+  a.user_id,
+  a.guest_name,
+  a.guest_email,
+  a.guest_phone,
+  a.guest_gender,
+  a.status,
+  a.source,
+  a.partner_ref,
+  a.registration_transaction_ids,
+  a.payment_transaction_id,
+  a.payment_amount,
+  a.paid_at,
+  a.notes,
+  a.check_in_at,
+  a.check_out_at,
+  a.expires_at,
+  a.confirmed_at,
+  a.allotted_at,
+  a.updated_at
+FROM accommodation_allotment a
+JOIN accommodation_room r
+  ON r.id = a.room_id
+JOIN accommodation_pool p
+  ON p.id = r.pool_id
+WHERE p.org_id = $1
+  AND (
+    a.status = 'CONFIRMED'
+    OR (a.status = 'PENDING' AND a.expires_at > $2::timestamp)
+  )
+ORDER BY a.guest_email ASC
+`
+
+type ListActiveAccommodationAllotmentsByOrgIDParams struct {
+	OrgID uuid.UUID        `db:"org_id" json:"org_id"`
+	Now   pgtype.Timestamp `db:"now" json:"now"`
+}
+
+func (q *Queries) ListActiveAccommodationAllotmentsByOrgID(ctx context.Context, db DBTX, arg *ListActiveAccommodationAllotmentsByOrgIDParams) ([]*AccommodationAllotment, error) {
+	rows, err := db.Query(ctx, listActiveAccommodationAllotmentsByOrgID, arg.OrgID, arg.Now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []*AccommodationAllotment
+	for rows.Next() {
+		var i AccommodationAllotment
+		if err := rows.Scan(
+			&i.ID,
+			&i.RoomID,
+			&i.UserID,
+			&i.GuestName,
+			&i.GuestEmail,
+			&i.GuestPhone,
+			&i.GuestGender,
+			&i.Status,
+			&i.Source,
+			&i.PartnerRef,
+			&i.RegistrationTransactionIds,
+			&i.PaymentTransactionID,
+			&i.PaymentAmount,
+			&i.PaidAt,
+			&i.Notes,
+			&i.CheckInAt,
+			&i.CheckOutAt,
+			&i.ExpiresAt,
+			&i.ConfirmedAt,
+			&i.AllottedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActiveAccommodationAllotmentsByRoomID = `-- name: ListActiveAccommodationAllotmentsByRoomID :many
 SELECT
   id,
@@ -1175,6 +1258,71 @@ func (q *Queries) ListActiveAccommodationAllotmentsByRoomID(ctx context.Context,
 		return nil, err
 	}
 	return items, nil
+}
+
+const patchAccommodationAllotmentSyncFields = `-- name: PatchAccommodationAllotmentSyncFields :one
+UPDATE accommodation_allotment
+SET
+  registration_transaction_ids = $2,
+  updated_at = $3
+WHERE id = $1
+RETURNING
+  id,
+  room_id,
+  user_id,
+  guest_name,
+  guest_email,
+  guest_phone,
+  guest_gender,
+  status,
+  source,
+  partner_ref,
+  registration_transaction_ids,
+  payment_transaction_id,
+  payment_amount,
+  paid_at,
+  notes,
+  check_in_at,
+  check_out_at,
+  expires_at,
+  confirmed_at,
+  allotted_at,
+  updated_at
+`
+
+type PatchAccommodationAllotmentSyncFieldsParams struct {
+	ID                         uuid.UUID        `db:"id" json:"id"`
+	RegistrationTransactionIds []string         `db:"registration_transaction_ids" json:"registration_transaction_ids"`
+	UpdatedAt                  pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
+func (q *Queries) PatchAccommodationAllotmentSyncFields(ctx context.Context, db DBTX, arg *PatchAccommodationAllotmentSyncFieldsParams) (*AccommodationAllotment, error) {
+	row := db.QueryRow(ctx, patchAccommodationAllotmentSyncFields, arg.ID, arg.RegistrationTransactionIds, arg.UpdatedAt)
+	var i AccommodationAllotment
+	err := row.Scan(
+		&i.ID,
+		&i.RoomID,
+		&i.UserID,
+		&i.GuestName,
+		&i.GuestEmail,
+		&i.GuestPhone,
+		&i.GuestGender,
+		&i.Status,
+		&i.Source,
+		&i.PartnerRef,
+		&i.RegistrationTransactionIds,
+		&i.PaymentTransactionID,
+		&i.PaymentAmount,
+		&i.PaidAt,
+		&i.Notes,
+		&i.CheckInAt,
+		&i.CheckOutAt,
+		&i.ExpiresAt,
+		&i.ConfirmedAt,
+		&i.AllottedAt,
+		&i.UpdatedAt,
+	)
+	return &i, err
 }
 
 const updateAccommodationAllotment = `-- name: UpdateAccommodationAllotment :one

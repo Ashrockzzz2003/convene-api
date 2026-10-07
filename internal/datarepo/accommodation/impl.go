@@ -393,6 +393,42 @@ func (r *repoImpl) ConfirmAllotment(ctx context.Context, p ConfirmAllotmentParam
 	return mapAllotment(row), nil
 }
 
+func (r *repoImpl) PatchAllotmentSyncFields(ctx context.Context, p PatchAllotmentSyncFieldsParams) (*Allotment, error) {
+	q := dbqueries.New()
+	txnIDs := p.RegistrationTransactionIDs
+	if txnIDs == nil {
+		txnIDs = []string{}
+	}
+	row, err := q.PatchAccommodationAllotmentSyncFields(ctx, r.dbtx, &dbqueries.PatchAccommodationAllotmentSyncFieldsParams{
+		ID:                         p.ID,
+		RegistrationTransactionIds: txnIDs,
+		UpdatedAt:                  textutils.ToPgtime(p.UpdatedAt),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return mapAllotment(row), nil
+}
+
+func (r *repoImpl) ListActiveAllotmentsByOrgID(ctx context.Context, orgID uuid.UUID, now time.Time) ([]Allotment, error) {
+	q := dbqueries.New()
+	rows, err := q.ListActiveAccommodationAllotmentsByOrgID(ctx, r.dbtx, &dbqueries.ListActiveAccommodationAllotmentsByOrgIDParams{
+		OrgID: orgID,
+		Now:   textutils.ToPgtime(now),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Allotment, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, *mapAllotment(row))
+	}
+	return out, nil
+}
+
 func (r *repoImpl) ExpireStaleAllotments(ctx context.Context, now time.Time) (int64, error) {
 	q := dbqueries.New()
 	return q.ExpireStaleAccommodationAllotments(ctx, r.dbtx, textutils.ToPgtime(now))

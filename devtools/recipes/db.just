@@ -45,3 +45,11 @@ seed-demo base_url="http://localhost:8080":
   : "${DIRECT_DATABASE_URL:=${DATABASE_URL:?}}"
   echo "==> Pinning all demo passwords to acmamrita"
   docker run --rm -i postgres:16-alpine psql "$DIRECT_DATABASE_URL" < devtools/scripts/seed_demo_passwords.sql
+
+# Set one user's password (Argon2id) and clear demo_password.
+# Password from $PASSWORD or a hidden prompt. target: prod | dev | all
+[group("db")]
+set-password target email:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  ./devtools/scripts/set-password.sh --env "{{target}}" --email "{{email}}"

@@ -93,6 +93,7 @@ for optional in (
     "DB_POOL_MAX_CONNS",
     "ACCOMMODATION_PARTNER_API_KEYS",
     "ACCOMMODATION_HOLD_TTL_MINUTES",
+    "ACM_COMPUTE_DATABASE_URL",
 ):
     v = os.environ.get(optional)
     if v:
@@ -109,6 +110,8 @@ except ImportError:
 PY
 
 echo "==> Deploying Cloud Run service ${SERVICE} (${CONVENNE_CLOUD_ENV})"
+# New revision gets no live traffic until smoke passes, so a bad boot cannot
+# take down the current revision.
 gcloud run deploy "$SERVICE" \
   --project="$PROJECT_ID" \
   --region="$REGION" \
@@ -122,9 +125,40 @@ gcloud run deploy "$SERVICE" \
   --max-instances=5 \
   --timeout=300 \
   --cpu-boost \
+  --no-traffic \
+  --tag=next \
   --description="$DESCRIPTION" \
   --update-labels="convene-env=${CONVENNE_CLOUD_ENV}" \
   --env-vars-file="$ENV_YAML"
+
+NEXT_URL="$(gcloud run services describe "$SERVICE" \
+  --project="$PROJECT_ID" \
+  --region="$REGION" \
+  --format=json | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+for t in d.get("status", {}).get("traffic", []):
+    if t.get("tag") == "next" and t.get("url"):
+        print(t["url"])
+        break
+')"
+if [[ -z "$NEXT_URL" ]]; then
+  echo "could not find Cloud Run tag URL for next revision" >&2
+  exit 1
+fi
+
+echo "==> Smoking tagged revision ${NEXT_URL}"
+health="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' "${NEXT_URL}/api/v1/users/health" || true)"
+if [[ "$health" != "200" ]]; then
+  echo "tagged revision health failed (HTTP ${health}); live traffic stays on the previous revision" >&2
+  exit 1
+fi
+
+echo "==> Shifting 100% traffic to the new revision"
+gcloud run services update-traffic "$SERVICE" \
+  --project="$PROJECT_ID" \
+  --region="$REGION" \
+  --to-latest
 
 URL="$(gcloud run services describe "$SERVICE" \
   --project="$PROJECT_ID" \
@@ -132,4 +166,4 @@ URL="$(gcloud run services describe "$SERVICE" \
   --format='value(status.url)')"
 
 echo "==> Deployed ${CONVENNE_CLOUD_ENV}: ${URL}"
-echo "Smoke: curl -sS -o /dev/null -w '%{http_code}\\n' \"${URL}/api/v1/auth/login\" || true"
+echo "Smoke: curl -sS -o /dev/null -w '%{http_code}\\n' \"${URL}/api/v1/users/health\" || true"

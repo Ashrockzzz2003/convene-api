@@ -17,6 +17,7 @@ import (
 	staffallotmentctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/staffallotment"
 	statusupdatectrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/statusupdate"
 	transportctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/transport"
+	usersctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/users"
 	venuectrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/venue"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/datarepo"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
@@ -31,6 +32,7 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/staffallotment"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/statusupdate"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/transport"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/users"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/venue"
 )
 
@@ -163,6 +165,18 @@ func createRouteTree(ds *datarepo.DataStore, log *logger.Logger) []RouteEntry {
 			Register: func() http.Handler {
 				srv := transport.NewService(ds, log)
 				ctrl := transportctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
+			},
+			Status: RouteState("ENABLED"),
+		},
+		{
+			Name: "users",
+			Path: "/users",
+			Register: func() http.Handler {
+				srv := users.NewService(ds, log)
+				ctrl := usersctrl.NewController(log, srv)
 				ctrl.ConfigRouter()
 
 				return ctrl.Router.Handler(log)
