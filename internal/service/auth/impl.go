@@ -11,6 +11,7 @@ import (
 
 const (
 	verificationChallengeLifetime = 15 * time.Minute
+	passwordResetLifetime         = 30 * time.Minute
 	sessionIdleLifetime           = 12 * time.Hour
 	sessionAbsoluteLifetime       = 30 * 24 * time.Hour
 )

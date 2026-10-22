@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math/big"
 	"strings"
 
 	"golang.org/x/crypto/argon2"
@@ -125,6 +126,19 @@ func GenerateOpaqueToken() (string, error) {
 	}
 
 	return base64.RawURLEncoding.EncodeToString(rawToken), nil
+}
+
+// GenerateDigits returns a zero-padded numeric code of length n.
+func GenerateDigits(n int) (string, error) {
+	if n < 1 || n > 12 {
+		return "", errors.New("digit length out of range")
+	}
+	limit := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(n)), nil)
+	value, err := rand.Int(rand.Reader, limit)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%0*s", n, value.String()), nil
 }
 
 func HashOpaqueToken(token string) string {

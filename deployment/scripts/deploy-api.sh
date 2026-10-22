@@ -94,6 +94,11 @@ for optional in (
     "ACCOMMODATION_PARTNER_API_KEYS",
     "ACCOMMODATION_HOLD_TTL_MINUTES",
     "ACM_COMPUTE_DATABASE_URL",
+    "SMTP_HOST",
+    "SMTP_PORT",
+    "SMTP_USERNAME",
+    "SMTP_PASSWORD",
+    "SMTP_FROM",
 ):
     v = os.environ.get(optional)
     if v:

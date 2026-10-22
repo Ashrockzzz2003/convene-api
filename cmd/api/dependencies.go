@@ -8,6 +8,7 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/approval"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/acmcompute"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/mailer"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/partnerauth"
 )
@@ -60,6 +61,14 @@ func initDependencies(ctx context.Context, log *logger.Logger) (ApiDependencies,
 		Build()
 	if err != nil {
 		return dep, fmt.Errorf("infra init failed: %w", err)
+	}
+
+	if cfg.SMTP.Ready() {
+		mailer.SetGlobal(mailer.NewSMTP(cfg.SMTP))
+		log.Info(ctx, "smtp mailer configured")
+	} else {
+		mailer.SetGlobal(nil)
+		log.Warn(ctx, "smtp not configured; password reset email will respond 503")
 	}
 
 	if cfg.AcmComputeDatabaseURL != "" {

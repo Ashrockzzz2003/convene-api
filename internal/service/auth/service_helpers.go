@@ -31,6 +31,32 @@ func newVerificationChallenge(recipient string) (models.VerificationDelivery, au
 		}, nil
 }
 
+func newPasswordResetChallenge(recipient string) (models.VerificationDelivery, authrepo.VerificationChallenge, error) {
+	code, err := pkg.GenerateDigits(6)
+	if err != nil {
+		return models.VerificationDelivery{}, authrepo.VerificationChallenge{}, err
+	}
+
+	expiresAt := time.Now().Add(passwordResetLifetime).UTC()
+	return models.VerificationDelivery{
+			Recipient:  recipient,
+			Identifier: authrepo.ChallengeIdentifierOtp,
+			Purpose:    authrepo.ChallengePurposePasswordReset,
+			Secret:     code,
+			ExpiresAt:  expiresAt,
+		}, authrepo.VerificationChallenge{
+			ID:         idutils.NewUUID(),
+			Identifier: authrepo.ChallengeIdentifierOtp,
+			Purpose:    authrepo.ChallengePurposePasswordReset,
+			Value:      passwordResetCodeHash(recipient, code),
+			ExpiresAt:  expiresAt,
+		}, nil
+}
+
+func passwordResetCodeHash(email, code string) string {
+	return pkg.HashOpaqueToken(email + ":" + code)
+}
+
 func newInitialSession(issuedAt time.Time) (models.IssuedSession, authrepo.InitialSession, error) {
 	secret, err := pkg.GenerateOpaqueToken()
 	if err != nil {

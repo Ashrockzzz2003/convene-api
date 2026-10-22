@@ -11,6 +11,7 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/amqp"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/db"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/kv"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/mailer"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/rustfs"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/middleware"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/partnerauth"
@@ -39,6 +40,8 @@ type (
 		Partner    partnerauth.Config `koanf:"partner"`
 		// ACM Compute registration DB. Env-only; never put the URL in toml.
 		AcmComputeDatabaseURL string
+		// SMTP app password. Env-only.
+		SMTP mailer.Config
 
 		// Each infra component owns it's config
 		DB     db.Config     `koanf:"database"`
@@ -145,6 +148,15 @@ func applyEnvOverrides(cfg *AppConfig) {
 	if v := os.Getenv("ACM_COMPUTE_DATABASE_URL"); v != "" {
 		cfg.AcmComputeDatabaseURL = v
 	}
+
+	cfg.SMTP.Host = firstNonEmpty(os.Getenv("SMTP_HOST"), "smtp.gmail.com")
+	cfg.SMTP.Port = firstNonEmpty(os.Getenv("SMTP_PORT"), "587")
+	cfg.SMTP.Username = strings.TrimSpace(os.Getenv("SMTP_USERNAME"))
+	cfg.SMTP.Password = strings.ReplaceAll(strings.TrimSpace(os.Getenv("SMTP_PASSWORD")), " ", "")
+	cfg.SMTP.From = firstNonEmpty(os.Getenv("SMTP_FROM"), cfg.SMTP.Username)
+	if !cfg.SMTP.Ready() {
+		cfg.SMTP = mailer.Config{}
+	}
 }
 
 func splitCSV(v string) []string {
@@ -157,6 +169,15 @@ func splitCSV(v string) []string {
 		}
 	}
 	return out
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
 }
 
 func firstEnv(keys ...string) string {

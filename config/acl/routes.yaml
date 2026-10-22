@@ -13,6 +13,8 @@ routes:
   - { method: POST, path: /auth/register, access: public }
   - { method: POST, path: /auth/email-verification/resend, access: public }
   - { method: POST, path: /auth/email-verification/consume, access: public }
+  - { method: POST, path: /auth/forgot-password, access: public }
+  - { method: POST, path: /auth/reset-password, access: public }
   - { method: POST, path: /auth/login, access: public }
   - { method: GET, path: /auth/me, access: authenticated }
   - { method: POST, path: /auth/logout, access: authenticated }

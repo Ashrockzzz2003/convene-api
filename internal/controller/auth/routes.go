@@ -35,6 +35,16 @@ func (c *Controller) ConfigRouter() {
 				Handler:  c.verifyEmail,
 			},
 			{
+				Endpoint: "/forgot-password",
+				Method:   http.MethodPost,
+				Handler:  c.forgotPassword,
+			},
+			{
+				Endpoint: "/reset-password",
+				Method:   http.MethodPost,
+				Handler:  c.resetPassword,
+			},
+			{
 				Endpoint: "/login",
 				Method:   http.MethodPost,
 				Handler:  c.login,
