@@ -76,11 +76,69 @@ Stay stays on `/stay`. There is no Stay sync.
 
 ---
 
-## 2. Registration sync
+## 2. Revenue
+
+`GET /users/revenue`
+
+Live totals from ACM Compute `payment`. Amounts are whole INR rupees. **Earned** is `txn_status = succeeded` only. Failed attempts are reported separately and are not included in `earned`.
+
+Stay beds are still partner allotments. Accommodation **money** is the succeeded `purpose = accommodation` payments, not Convene inventory.
+
+**200 `data`**
+
+```json
+{
+  "currency": "INR",
+  "earned": { "payments": 26, "amount": 146575, "gst": 22590, "amount_with_gst": 169165 },
+  "by_purpose": [
+    { "purpose": "registration", "payments": 19, "amount": 125500, "gst": 22590, "amount_with_gst": 148090 },
+    { "purpose": "accommodation", "payments": 7, "amount": 21075, "gst": 0, "amount_with_gst": 21075 }
+  ],
+  "registration_by_category": [
+    { "category": "Working Group", "payments": 7, "amount": 31500, "gst": 5670, "amount_with_gst": 37170 }
+  ],
+  "receipts": [
+    {
+      "purpose": "registration",
+      "category": "Paper Authors – International",
+      "name": "Grace Hopper",
+      "email": "grace@example.com",
+      "phone": "+91…",
+      "transaction_id": "COMPUTE26-REG-…",
+      "amount": 17500,
+      "gst": 3150,
+      "amount_with_gst": 20650,
+      "paid_at": "2026-10-20T08:12:00Z"
+    },
+    {
+      "purpose": "accommodation",
+      "category": "Working Group",
+      "name": "Ada Lovelace",
+      "email": "ada@example.com",
+      "transaction_id": "COMPUTE26-STAY-…",
+      "amount": 3000,
+      "gst": 0,
+      "amount_with_gst": 3000,
+      "paid_at": "2026-10-18T04:00:00Z"
+    }
+  ],
+  "failed": { "payments": 7, "amount": 43000, "gst": 7740, "amount_with_gst": 50740 }
+}
+```
+
+`receipts` is one row per **succeeded** payment, newest `paid_at` first. This is who the money came from. Failed attempts stay in `failed` and are not listed here.
+
+`category` is the user type to filter on. For a registration payment it is the registration category (the fee that was paid). Accommodation payments have no registration row, so `category` is that user's profile category. One person who paid both appears twice, once per purpose. `phone` is omitted when empty.
+
+Same access as the registration list (`staff.read`). 401 / 403 / 503 as in section 1.
+
+---
+
+## 3. Registration sync
 
 `POST /users/sync`
 
-No body. No `dry_run`. Re-reads ACM Compute (same source as the list) and returns counts plus the full roster, including `stay` joins.
+No body. No `dry_run`. Re-reads ACM Compute and returns the roster plus the same revenue payload as `GET /users/revenue`. Nothing is copied into a Convene table. Both calls read Neon at request time.
 
 **200 `data`**
 
@@ -89,11 +147,21 @@ No body. No `dry_run`. Re-reads ACM Compute (same source as the list) and return
   "pending": 1,
   "done": 8,
   "total": 9,
-  "registrations": []
+  "registrations": [],
+  "revenue": {
+    "currency": "INR",
+    "earned": { "payments": 26, "amount": 146575, "gst": 22590, "amount_with_gst": 169165 },
+    "by_purpose": [],
+    "registration_by_category": [],
+    "receipts": [],
+    "failed": { "payments": 7, "amount": 43000, "gst": 7740, "amount_with_gst": 50740 }
+  }
 }
 ```
 
-Does **not** create, confirm, or free rooms. After sync, you can either use `registrations` from the response or refetch `GET /users/registrations`.
+`revenue` matches section 2, including `receipts`. Desk members with only `staff.read` cannot sync; they use `GET /users/revenue`.
+
+Does **not** create, confirm, or free rooms. After sync, you can use `registrations` and `revenue` from this response, or refetch the two GETs.
 
 | HTTP | When |
 | --- | --- |

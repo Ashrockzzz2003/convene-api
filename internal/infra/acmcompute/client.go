@@ -70,6 +70,42 @@ func (c *Client) ListAttendees(ctx context.Context) ([]Attendee, error) {
 	return GroupAttendees(raw), nil
 }
 
+func (c *Client) Revenue(ctx context.Context) (Revenue, error) {
+	purposeRows, err := c.pool.Query(ctx, revenueByPurposeSQL)
+	if err != nil {
+		return Revenue{}, err
+	}
+	defer purposeRows.Close()
+	purposes, err := pgx.CollectRows(purposeRows, pgx.RowToStructByName[revenueRow])
+	if err != nil {
+		return Revenue{}, err
+	}
+
+	categoryRows, err := c.pool.Query(ctx, revenueByCategorySQL)
+	if err != nil {
+		return Revenue{}, err
+	}
+	defer categoryRows.Close()
+	categories, err := pgx.CollectRows(categoryRows, pgx.RowToStructByName[categoryRevenueRow])
+	if err != nil {
+		return Revenue{}, err
+	}
+
+	receiptRows, err := c.pool.Query(ctx, revenueReceiptsSQL)
+	if err != nil {
+		return Revenue{}, err
+	}
+	defer receiptRows.Close()
+	rawReceipts, err := pgx.CollectRows(receiptRows, pgx.RowToStructByName[receiptRow])
+	if err != nil {
+		return Revenue{}, err
+	}
+
+	out := SummarizeRevenue(purposes, categories)
+	out.Receipts = MapReceipts(rawReceipts)
+	return out, nil
+}
+
 var (
 	globalMu sync.RWMutex
 	global   *Client

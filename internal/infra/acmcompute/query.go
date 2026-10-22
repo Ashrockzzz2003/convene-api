@@ -18,3 +18,62 @@ LEFT JOIN payment p
  AND p.purpose = 'registration'
 ORDER BY u.email ASC, p.txn_id ASC
 `
+
+const revenueByPurposeSQL = `
+SELECT
+  purpose,
+  txn_status,
+  currency,
+  COUNT(*)::bigint AS payments,
+  COALESCE(SUM(amount), 0)::bigint AS amount,
+  COALESCE(SUM(gst_amount), 0)::bigint AS gst,
+  COALESCE(SUM(amount_with_gst), 0)::bigint AS amount_with_gst
+FROM payment
+WHERE txn_status IN ('succeeded', 'failed')
+GROUP BY purpose, txn_status, currency
+ORDER BY purpose ASC, txn_status ASC
+`
+
+const revenueByCategorySQL = `
+SELECT
+  COALESCE(NULLIF(TRIM(r.category), ''), 'Unknown') AS category,
+  COUNT(*)::bigint AS payments,
+  COALESCE(SUM(p.amount), 0)::bigint AS amount,
+  COALESCE(SUM(p.gst_amount), 0)::bigint AS gst,
+  COALESCE(SUM(p.amount_with_gst), 0)::bigint AS amount_with_gst
+FROM payment p
+LEFT JOIN registration r
+  ON r.id = p.registration_id
+WHERE p.txn_status = 'succeeded'
+  AND p.purpose = 'registration'
+GROUP BY 1
+ORDER BY amount_with_gst DESC, category ASC
+`
+
+// revenueReceiptsSQL is one succeeded payment. Category is the fee type
+// on the registration; accommodation payments have no registration, so
+// they fall back to the user's profile category.
+const revenueReceiptsSQL = `
+SELECT
+  p.purpose,
+  COALESCE(
+    NULLIF(TRIM(r.category), ''),
+    NULLIF(TRIM(u.category), ''),
+    'Unknown'
+  ) AS category,
+  COALESCE(NULLIF(TRIM(u.name), ''), NULLIF(TRIM(p.payer_name), ''), '') AS name,
+  COALESCE(NULLIF(TRIM(u.email), ''), NULLIF(TRIM(p.payer_email), ''), '') AS email,
+  COALESCE(NULLIF(TRIM(u.phone_number), ''), NULLIF(TRIM(p.payer_phone), '')) AS phone,
+  p.txn_id,
+  p.amount::bigint AS amount,
+  p.gst_amount::bigint AS gst,
+  p.amount_with_gst::bigint AS amount_with_gst,
+  COALESCE(p.paid_at, p.created_at) AS paid_at
+FROM payment p
+LEFT JOIN registration r
+  ON r.id = p.registration_id
+LEFT JOIN "user" u
+  ON u.id = p.user_id
+WHERE p.txn_status = 'succeeded'
+ORDER BY p.paid_at DESC, email ASC, p.txn_id ASC
+`

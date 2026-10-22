@@ -54,9 +54,49 @@ type ListRegistrationsResponse struct {
 	Registrations []RegistrationDTO `json:"registrations"`
 }
 
+type MoneyDTO struct {
+	Payments      int64 `json:"payments"`
+	Amount        int64 `json:"amount"`
+	GST           int64 `json:"gst"`
+	AmountWithGST int64 `json:"amount_with_gst"`
+}
+
+type PurposeRevenueDTO struct {
+	Purpose string `json:"purpose"`
+	MoneyDTO
+}
+
+type CategoryRevenueDTO struct {
+	Category string `json:"category"`
+	MoneyDTO
+}
+
+type RevenueReceiptDTO struct {
+	Purpose       string    `json:"purpose"`
+	Category      string    `json:"category"`
+	Name          string    `json:"name"`
+	Email         string    `json:"email"`
+	Phone         *string   `json:"phone,omitempty"`
+	TransactionID string    `json:"transaction_id"`
+	Amount        int64     `json:"amount"`
+	GST           int64     `json:"gst"`
+	AmountWithGST int64     `json:"amount_with_gst"`
+	PaidAt        time.Time `json:"paid_at"`
+}
+
+type RevenueDTO struct {
+	Currency               string               `json:"currency"`
+	Earned                 MoneyDTO             `json:"earned"`
+	ByPurpose              []PurposeRevenueDTO  `json:"by_purpose"`
+	RegistrationByCategory []CategoryRevenueDTO `json:"registration_by_category"`
+	Receipts               []RevenueReceiptDTO  `json:"receipts"`
+	Failed                 MoneyDTO             `json:"failed"`
+}
+
 type SyncReportDTO struct {
 	Pending       int               `json:"pending"`
 	Done          int               `json:"done"`
 	Total         int               `json:"total"`
 	Registrations []RegistrationDTO `json:"registrations"`
+	Revenue       RevenueDTO        `json:"revenue"`
 }

@@ -22,6 +22,7 @@ func (c *Controller) ConfigRouter() {
 		},
 		Routes: []router.CommonRouter{
 			{Endpoint: "/registrations", Method: http.MethodGet, Handler: c.listRegistrations, Middlewares: access},
+			{Endpoint: "/revenue", Method: http.MethodGet, Handler: c.revenue, Middlewares: access},
 			{Endpoint: "/sync", Method: http.MethodPost, Handler: c.syncRegistrations, Middlewares: access},
 		},
 	}

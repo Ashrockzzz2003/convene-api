@@ -13,5 +13,6 @@ type Service interface {
 	AuthService() auth.Service
 
 	ListRegistrations(ctx context.Context, principal authmodels.AuthenticatedPrincipal, q models.ListRegistrationsQuery) (models.ListRegistrationsResponse, error)
+	Revenue(ctx context.Context, principal authmodels.AuthenticatedPrincipal) (models.RevenueDTO, error)
 	SyncRegistrations(ctx context.Context, principal authmodels.AuthenticatedPrincipal) (models.SyncReportDTO, error)
 }

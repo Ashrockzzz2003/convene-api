@@ -12,7 +12,10 @@ func (s *impl) SyncRegistrations(
 	ctx context.Context,
 	principal authmodels.AuthenticatedPrincipal,
 ) (models.SyncReportDTO, error) {
-	out := models.SyncReportDTO{Registrations: []models.RegistrationDTO{}}
+	out := models.SyncReportDTO{
+		Registrations: []models.RegistrationDTO{},
+		Revenue:       emptyRevenue(),
+	}
 	if err := s.assertStaffWrite(principal); err != nil {
 		return out, err
 	}
@@ -31,5 +34,10 @@ func (s *impl) SyncRegistrations(
 			out.Done++
 		}
 	}
+	rev, err := s.loadRevenue(ctx)
+	if err != nil {
+		return out, err
+	}
+	out.Revenue = rev
 	return out, nil
 }
