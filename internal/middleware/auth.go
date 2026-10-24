@@ -8,7 +8,6 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/literals"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
-	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/cookieutils"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/response"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/auth"
 )
@@ -22,13 +21,13 @@ func RequireSession(log *logger.Logger, resp *response.Response, service auth.Se
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			unauthorized := custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_UNAUTHORIZED)
 
-			cookie, err := r.Cookie(cookieutils.SessionCookieName)
-			if err != nil || cookie.Value == "" {
+			token, ok := SessionToken(r)
+			if !ok {
 				resp.HTTPFail(r, w, "session authentication failed", unauthorized)
 				return
 			}
 
-			principal, err := service.ValidateSession(r.Context(), cookie.Value)
+			principal, err := service.ValidateSession(r.Context(), token)
 			if err != nil {
 				// ValidateSession already maps missing/invalid sessions to UNAUTHORIZED.
 				resp.HTTPFail(r, w, "session authentication failed", err)

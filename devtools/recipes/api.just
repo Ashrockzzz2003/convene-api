@@ -3,6 +3,15 @@
 build-api:
   @go build -o bin/api ./cmd/api
 
+# Read-only Convene MCP. Requires CONVENE_SESSION. CONVENE_BASE_URL defaults to local.
+[group("api")]
+build-mcp:
+  @go build -o bin/mcp ./cmd/mcp
+
+[group("api")]
+mcp: build-mcp
+  @./bin/mcp
+
 # For running API server with HMR
 [group("api")]
 apihot:

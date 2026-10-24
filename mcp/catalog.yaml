@@ -1,0 +1,232 @@
+# Read-only staff tools. One row per session GET. Writes and partner routes
+# are intentionally absent.
+tools:
+  - name: whoami
+    method: GET
+    path: /auth/me
+    description: Who the logged-in session is, including email and org memberships.
+
+  - name: list_registrations
+    method: GET
+    path: /users/registrations
+    query: [q, status]
+    description: ACM Compute registrants. Query q matches name or email. status is pending or done. Stay is present only when an allotment already exists.
+
+  - name: get_revenue
+    method: GET
+    path: /users/revenue
+    description: Registration revenue from ACM Compute. Pool income is earned.amount_with_gst in whole rupees. Failed payments are omitted.
+
+  - name: list_procurements
+    method: GET
+    path: /procurement
+    description: Spends the caller can see. amount_cents is paise. settlement is none, pending_dispatch, partially_dispatched, or dispatched. bill_coverage is none, partial, full, or over.
+
+  - name: procurement_summary
+    method: GET
+    path: /procurement/summary
+    description: Conference pool in whole rupees. income_rupees is registration income. available_rupees is income minus dispatched. pending_dispatch_rupees is approved spend not yet dispatched.
+
+  - name: get_bill
+    method: GET
+    path: /procurement/bill/{billId}
+    description: One procurement bill head.
+
+  - name: list_bill_timeline
+    method: GET
+    path: /procurement/bill/{billId}/timeline
+    description: Activity timeline for one bill.
+
+  - name: list_bill_versions
+    method: GET
+    path: /procurement/bill/{billId}/versions
+    description: Uploaded versions of one bill.
+
+  - name: get_bill_version
+    method: GET
+    path: /procurement/bill/{billId}/versions/{version}
+    description: One numbered version of a bill.
+
+  - name: get_procurement
+    method: GET
+    path: /procurement/{id}
+    description: One spend, including settlement, bill coverage, dispatched paise, and pending dispatch paise.
+
+  - name: list_procurement_comments
+    method: GET
+    path: /procurement/{id}/comment
+    description: Comments on one spend.
+
+  - name: list_procurement_timeline
+    method: GET
+    path: /procurement/{id}/timeline
+    description: Activity timeline for one spend.
+
+  - name: list_procurement_bills
+    method: GET
+    path: /procurement/{id}/bills
+    description: Bills attached to one spend.
+
+  - name: get_my_stay
+    method: GET
+    path: /accommodation/me
+    description: The logged-in person's stay request and allotment, when they have one.
+
+  - name: list_stay_pools
+    method: GET
+    path: /accommodation/pool
+    description: Stay pools the caller can see.
+
+  - name: get_stay_pool
+    method: GET
+    path: /accommodation/pool/{id}
+    description: One stay pool.
+
+  - name: list_stay_rooms
+    method: GET
+    path: /accommodation/pool/{id}/rooms
+    description: Rooms in one stay pool.
+
+  - name: get_stay_room
+    method: GET
+    path: /accommodation/pool/{id}/rooms/{roomId}
+    description: One room, including its allotments.
+
+  - name: list_transport
+    method: GET
+    path: /transport
+    query: [org_id, status]
+    description: Transport requests on the desk. Query status is OPEN, COMPLETED, or CANCELLED. org_id filters by organisation.
+
+  - name: get_my_transport
+    method: GET
+    path: /transport/self
+    description: The logged-in guest's own transport request.
+
+  - name: get_transport
+    method: GET
+    path: /transport/{id}
+    description: One transport request.
+
+  - name: list_transport_notifications
+    method: GET
+    path: /transport/{id}/notify
+    description: Notification history for one transport request. This does not send a notification.
+
+  - name: list_staff
+    method: GET
+    path: /staff
+    query: [q, org_id]
+    description: Staff directory. Query q matches name or email. org_id filters by organisation.
+
+  - name: get_staff
+    method: GET
+    path: /staff/{id}
+    description: One staff user.
+
+  - name: list_staff_allotments
+    method: GET
+    path: /staffallotment
+    query: [org_id, target_type, target_id, venue_id, mine]
+    description: Staff duty allotments. mine=true limits the list to the caller. target_type and target_id filter a program target.
+
+  - name: get_staff_allotment
+    method: GET
+    path: /staffallotment/{id}
+    description: One staff duty allotment.
+
+  - name: list_venues
+    method: GET
+    path: /venue
+    query: [org_id, include_hidden]
+    description: Venues. include_hidden=true includes hidden venues. org_id filters by organisation.
+
+  - name: get_venue
+    method: GET
+    path: /venue/{id}
+    description: One venue.
+
+  - name: list_events
+    method: GET
+    path: /event
+    query: [venue_id]
+    description: Program events. venue_id filters by venue.
+
+  - name: get_event
+    method: GET
+    path: /event/{id}
+    description: One program event.
+
+  - name: list_event_speakers
+    method: GET
+    path: /event/{id}/speaker
+    description: Speakers on one event.
+
+  - name: list_event_registrations
+    method: GET
+    path: /event/{id}/registration
+    description: Registrations on one event. These are event sign-ups, not ACM Compute conference registrants.
+
+  - name: list_event_entries
+    method: GET
+    path: /event/{id}/entry
+    description: Entries on one event.
+
+  - name: list_posters
+    method: GET
+    path: /poster
+    query: [venue_id, event_id, status, poster_type, audience_type, q]
+    description: Posters the caller can see. Query keys filter venue, event, status, poster type, audience, and text.
+
+  - name: search_poster_people
+    method: GET
+    path: /poster/people
+    query: [q]
+    description: Search people who can be attached to a poster. Query q is the search text.
+
+  - name: get_poster
+    method: GET
+    path: /poster/{id}
+    description: One poster.
+
+  - name: list_poster_comments
+    method: GET
+    path: /poster/{id}/comment
+    description: Comments on one poster.
+
+  - name: list_poster_timeline
+    method: GET
+    path: /poster/{id}/timeline
+    description: Activity timeline for one poster.
+
+  - name: list_poster_versions
+    method: GET
+    path: /poster/{id}/version
+    description: Versions of one poster.
+
+  - name: get_poster_version
+    method: GET
+    path: /poster/{id}/version/{version}
+    description: One numbered poster version.
+
+  - name: download_poster_attachment
+    method: GET
+    path: /poster/{id}/attachment/{attachmentId}
+    description: Download details for one poster attachment. The response may include a URL. This tool does not upload a file.
+
+  - name: list_status_updates
+    method: GET
+    path: /statusupdate
+    query: [org_id, target_type, target_id]
+    description: Status updates. Pass org_id, or pass target_type and target_id together.
+
+  - name: get_status_update
+    method: GET
+    path: /statusupdate/{id}
+    description: One status update.
+
+  - name: check_app_release
+    method: GET
+    path: /apprelease/check
+    query: [platform, version_code]
+    description: Whether the installed app should update. platform is android or ios. version_code is the installed build number.
