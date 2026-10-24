@@ -21,6 +21,7 @@ type DataRepo interface {
 	GetUserByEmailNormalized(ctx context.Context, normalizedEmail string) (*UserByEmail, error)
 	ProvisionVerifiedUser(ctx context.Context, p ProvisionVerifiedUserParams) error
 	UpdatePasswordHash(ctx context.Context, userID uuid.UUID, passwordHash string) error
+	ClearDemoPassword(ctx context.Context, userID uuid.UUID) error
 	GetResendEligibility(ctx context.Context, normalizedEmail string) (ResendResult, error)
 	ReplaceEmailVerificationChallenge(ctx context.Context, userID uuid.UUID, normalizedEmail string, challenge VerificationChallenge, replacedAt time.Time) error
 	ConsumeEmailVerification(ctx context.Context, challenge VerificationChallenge, consumedAt time.Time) (uuid.UUID, error)

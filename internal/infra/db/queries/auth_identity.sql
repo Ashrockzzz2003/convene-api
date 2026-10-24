@@ -22,6 +22,13 @@ SET
   updated_at = now()
 WHERE user_id = $1;
 
+-- name: ClearUserDemoPassword :exec
+UPDATE "user"
+SET
+  demo_password = false,
+  updated_at = now()
+WHERE id = $1;
+
 -- name: GetUserByEmailNormalized :one
 SELECT
   id,

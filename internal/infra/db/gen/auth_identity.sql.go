@@ -12,6 +12,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearUserDemoPassword = `-- name: ClearUserDemoPassword :exec
+UPDATE "user"
+SET
+  demo_password = false,
+  updated_at = now()
+WHERE id = $1
+`
+
+func (q *Queries) ClearUserDemoPassword(ctx context.Context, db DBTX, id uuid.UUID) error {
+	_, err := db.Exec(ctx, clearUserDemoPassword, id)
+	return err
+}
+
 const createEmailPasswordIdentity = `-- name: CreateEmailPasswordIdentity :one
 INSERT INTO auth_identity (
   id, user_id, password_hash

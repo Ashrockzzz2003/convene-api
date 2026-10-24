@@ -32,7 +32,10 @@ func (s *impl) ResetPassword(ctx context.Context, req *models.ResetPasswordReque
 		if err != nil {
 			return err
 		}
-		return store.GetAuthRepo().UpdatePasswordHash(ctx, userID, passwordHash)
+		if err := store.GetAuthRepo().UpdatePasswordHash(ctx, userID, passwordHash); err != nil {
+			return err
+		}
+		return store.GetAuthRepo().ClearDemoPassword(ctx, userID)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
