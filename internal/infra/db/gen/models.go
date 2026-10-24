@@ -280,6 +280,8 @@ type Procurement struct {
 	Title             string           `db:"title" json:"title"`
 	Description       string           `db:"description" json:"description"`
 	AmountCents       pgtype.Int8      `db:"amount_cents" json:"amount_cents"`
+	DispatchedCents   pgtype.Int8      `db:"dispatched_cents" json:"dispatched_cents"`
+	DispatchedAt      pgtype.Timestamp `db:"dispatched_at" json:"dispatched_at"`
 	Status            string           `db:"status" json:"status"`
 	RequestedByUserID uuid.UUID        `db:"requested_by_user_id" json:"requested_by_user_id"`
 	RejectionReason   pgtype.Text      `db:"rejection_reason" json:"rejection_reason"`

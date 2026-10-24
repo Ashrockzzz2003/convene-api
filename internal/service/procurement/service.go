@@ -14,6 +14,7 @@ type Service interface {
 	Stop() error
 
 	List(ctx context.Context, principal authmodels.AuthenticatedPrincipal) ([]models.ProcurementDTO, error)
+	Summary(ctx context.Context, principal authmodels.AuthenticatedPrincipal) (models.PoolSummaryDTO, error)
 	Create(ctx context.Context, principal authmodels.AuthenticatedPrincipal, req *models.CreateProcurementRequest) (models.ProcurementDTO, error)
 	Get(ctx context.Context, principal authmodels.AuthenticatedPrincipal, id uuid.UUID) (models.ProcurementDTO, error)
 	Update(ctx context.Context, principal authmodels.AuthenticatedPrincipal, id uuid.UUID, req *models.UpdateProcurementRequest) (models.ProcurementDTO, error)
@@ -21,6 +22,8 @@ type Service interface {
 	Approve(ctx context.Context, principal authmodels.AuthenticatedPrincipal, id uuid.UUID) (models.ProcurementDTO, error)
 	Reject(ctx context.Context, principal authmodels.AuthenticatedPrincipal, id uuid.UUID, req *models.RejectRequest) (models.ProcurementDTO, error)
 	Cancel(ctx context.Context, principal authmodels.AuthenticatedPrincipal, id uuid.UUID) (models.ProcurementDTO, error)
+	Dispatch(ctx context.Context, principal authmodels.AuthenticatedPrincipal, id uuid.UUID, req *models.DispatchRequest) (models.ProcurementDTO, error)
+	Undispatch(ctx context.Context, principal authmodels.AuthenticatedPrincipal, id uuid.UUID, req *models.DispatchRequest) (models.ProcurementDTO, error)
 
 	ListComments(ctx context.Context, principal authmodels.AuthenticatedPrincipal, id uuid.UUID) ([]models.CommentDTO, error)
 	AddComment(ctx context.Context, principal authmodels.AuthenticatedPrincipal, id uuid.UUID, req *models.CommentRequest) (models.CommentDTO, error)

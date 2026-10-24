@@ -139,6 +139,57 @@ func (r *repoImpl) UpdateProcurementStatus(ctx context.Context, id uuid.UUID, st
 	return mapProcurement(row), nil
 }
 
+func (r *repoImpl) SetProcurementDispatch(ctx context.Context, id uuid.UUID, dispatchedCents int64, dispatchedAt, now time.Time) (*Procurement, error) {
+	q := dbqueries.New()
+	row, err := q.SetProcurementDispatch(ctx, r.dbtx, &dbqueries.SetProcurementDispatchParams{
+		ID:              id,
+		DispatchedCents: int8Ptr(&dispatchedCents),
+		DispatchedAt:    timeVal(dispatchedAt),
+		UpdatedAt:       timeVal(now),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return mapProcurement(row), nil
+}
+
+func (r *repoImpl) ClearProcurementDispatch(ctx context.Context, id uuid.UUID, now time.Time) (*Procurement, error) {
+	q := dbqueries.New()
+	row, err := q.ClearProcurementDispatch(ctx, r.dbtx, &dbqueries.ClearProcurementDispatchParams{
+		ID:        id,
+		UpdatedAt: timeVal(now),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return mapProcurement(row), nil
+}
+
+func (r *repoImpl) ListApprovedProcurementPools(ctx context.Context) ([]ProcurementPool, error) {
+	q := dbqueries.New()
+	rows, err := q.ListApprovedProcurementPools(ctx, r.dbtx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ProcurementPool, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, ProcurementPool{
+			ID:                row.ID,
+			AmountCents:       fromPgInt8(row.AmountCents),
+			DispatchedCents:   fromPgInt8(row.DispatchedCents),
+			ReceiptTotalCents: row.ReceiptTotalCents,
+			BillHeadCount:     int(row.BillHeadCount),
+		})
+	}
+	return out, nil
+}
+
 func (r *repoImpl) InsertComment(ctx context.Context, id, procurementID, author uuid.UUID, body string, now time.Time) (*Comment, error) {
 	q := dbqueries.New()
 	row, err := q.InsertProcurementComment(ctx, r.dbtx, &dbqueries.InsertProcurementCommentParams{
@@ -520,6 +571,8 @@ func mapProcurement(row *dbqueries.Procurement) *Procurement {
 		Title:             row.Title,
 		Description:       row.Description,
 		AmountCents:       fromPgInt8(row.AmountCents),
+		DispatchedCents:   fromPgInt8(row.DispatchedCents),
+		DispatchedAt:      fromPgTimePtr(row.DispatchedAt),
 		Status:            row.Status,
 		RequestedByUserID: row.RequestedByUserID,
 		RejectionReason:   fromPgText(row.RejectionReason),
@@ -592,6 +645,14 @@ func fromPgTime(t pgtype.Timestamp) time.Time {
 		return time.Time{}
 	}
 	return t.Time
+}
+
+func fromPgTimePtr(t pgtype.Timestamp) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	v := t.Time
+	return &v
 }
 
 func int8Ptr(n *int64) pgtype.Int8 {

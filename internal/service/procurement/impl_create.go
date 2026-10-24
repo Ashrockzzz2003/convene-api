@@ -31,6 +31,15 @@ func (s *impl) Create(
 
 	now := nowUTC()
 	err = s.inTx(ctx, func(txs *impl) error {
+		if req.AmountCents != nil && *req.AmountCents > 0 {
+			income, pendingPaise, dispatchedPaise, err := txs.registrationPool(ctx)
+			if err != nil {
+				return err
+			}
+			if CommitExceedsIncome(*req.AmountCents, pendingPaise, dispatchedPaise, income) {
+				return conflictErr(incomeCapMessage())
+			}
+		}
 		row, err := txs.store.GetProcurementRepo().InsertProcurement(ctx, repo.InsertProcurementParams{
 			ID:                idutils.NewUUID(),
 			OrgID:             financeOrgID,

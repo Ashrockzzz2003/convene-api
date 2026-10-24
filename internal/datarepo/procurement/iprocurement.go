@@ -17,6 +17,8 @@ type Procurement struct {
 	Title             string
 	Description       string
 	AmountCents       *int64
+	DispatchedCents   *int64
+	DispatchedAt      *time.Time
 	Status            string
 	RequestedByUserID uuid.UUID
 	RejectionReason   *string
@@ -25,11 +27,11 @@ type Procurement struct {
 }
 
 type Comment struct {
-	ID             uuid.UUID
-	ProcurementID  uuid.UUID
-	AuthorUserID   uuid.UUID
-	Body           string
-	CreatedAt      time.Time
+	ID            uuid.UUID
+	ProcurementID uuid.UUID
+	AuthorUserID  uuid.UUID
+	Body          string
+	CreatedAt     time.Time
 }
 
 type TimelineEvent struct {
@@ -86,6 +88,14 @@ type InsertProcurementParams struct {
 	UpdatedAt         time.Time
 }
 
+type ProcurementPool struct {
+	ID                uuid.UUID
+	AmountCents       *int64
+	DispatchedCents   *int64
+	ReceiptTotalCents int64
+	BillHeadCount     int
+}
+
 type UpdateProcurementParams struct {
 	ID          uuid.UUID
 	Title       string
@@ -124,6 +134,9 @@ type DataRepo interface {
 	ListProcurements(ctx context.Context, limit, offset int32) ([]Procurement, error)
 	UpdateProcurement(ctx context.Context, p UpdateProcurementParams) (*Procurement, error)
 	UpdateProcurementStatus(ctx context.Context, id uuid.UUID, status, fromStatus string, reason *string, now time.Time) (*Procurement, error)
+	SetProcurementDispatch(ctx context.Context, id uuid.UUID, dispatchedCents int64, dispatchedAt, now time.Time) (*Procurement, error)
+	ClearProcurementDispatch(ctx context.Context, id uuid.UUID, now time.Time) (*Procurement, error)
+	ListApprovedProcurementPools(ctx context.Context) ([]ProcurementPool, error)
 
 	InsertComment(ctx context.Context, id, procurementID, author uuid.UUID, body string, now time.Time) (*Comment, error)
 	ListComments(ctx context.Context, procurementID uuid.UUID) ([]Comment, error)

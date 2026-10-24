@@ -27,6 +27,7 @@ func (c *Controller) ConfigRouter() {
 		Routes: []router.CommonRouter{
 			{Endpoint: "/", Method: http.MethodGet, Handler: c.listProcurements, Middlewares: access},
 			{Endpoint: "/", Method: http.MethodPost, Handler: c.createProcurement, Middlewares: jsonAccess},
+			{Endpoint: "/summary", Method: http.MethodGet, Handler: c.summary, Middlewares: access},
 			// Static /bill/* before /{id} so "bill" is not captured as an id.
 			{Endpoint: "/bill/{billId}", Method: http.MethodGet, Handler: c.getBill, Middlewares: access},
 			{Endpoint: "/bill/{billId}", Method: http.MethodPatch, Handler: c.updateBill, Middlewares: jsonAccess},
@@ -44,6 +45,8 @@ func (c *Controller) ConfigRouter() {
 			{Endpoint: "/{id}/submit", Method: http.MethodPost, Handler: c.submitProcurement, Middlewares: jsonAccess},
 			{Endpoint: "/{id}/approve", Method: http.MethodPost, Handler: c.approveProcurement, Middlewares: access},
 			{Endpoint: "/{id}/reject", Method: http.MethodPost, Handler: c.rejectProcurement, Middlewares: jsonAccess},
+			{Endpoint: "/{id}/dispatch", Method: http.MethodPost, Handler: c.dispatchProcurement, Middlewares: jsonAccess},
+			{Endpoint: "/{id}/undispatch", Method: http.MethodPost, Handler: c.undispatchProcurement, Middlewares: jsonAccess},
 			{Endpoint: "/{id}/cancel", Method: http.MethodPost, Handler: c.cancelProcurement, Middlewares: access},
 			{Endpoint: "/{id}/comment", Method: http.MethodGet, Handler: c.listComments, Middlewares: access},
 			{Endpoint: "/{id}/comment", Method: http.MethodPost, Handler: c.addComment, Middlewares: jsonAccess},

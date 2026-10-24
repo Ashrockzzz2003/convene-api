@@ -19,14 +19,26 @@ const (
 	StatusRejected  = "REJECTED"
 	StatusCancelled = "CANCELLED"
 
-	TimelineCreated        = "CREATED"
-	TimelineEdited         = "EDITED"
-	TimelineStatusChanged  = "STATUS_CHANGED"
-	TimelineCommentAdded   = "COMMENT_ADDED"
-	TimelineReviewRecorded = "REVIEW_RECORDED"
-	TimelineBillAdded      = "BILL_ADDED"
-	TimelineBillEdited     = "BILL_EDITED"
+	TimelineCreated         = "CREATED"
+	TimelineEdited          = "EDITED"
+	TimelineStatusChanged   = "STATUS_CHANGED"
+	TimelineCommentAdded    = "COMMENT_ADDED"
+	TimelineReviewRecorded  = "REVIEW_RECORDED"
+	TimelineBillAdded       = "BILL_ADDED"
+	TimelineBillEdited      = "BILL_EDITED"
 	TimelineVersionUploaded = "VERSION_UPLOADED"
+	TimelineDispatched      = "DISPATCHED"
+	TimelineUndispatched    = "UNDISPATCHED"
+
+	SettlementNone                = "none"
+	SettlementPendingDispatch     = "pending_dispatch"
+	SettlementPartiallyDispatched = "partially_dispatched"
+	SettlementDispatched          = "dispatched"
+
+	BillCoverageNone    = "none"
+	BillCoveragePartial = "partial"
+	BillCoverageFull    = "full"
+	BillCoverageOver    = "over"
 )
 
 type StageAssigneeDTO struct {
@@ -86,6 +98,17 @@ func (r UpdateProcurementRequest) Validate() error {
 	)
 }
 
+type DispatchRequest struct {
+	AmountCents int64 `json:"amount_cents"`
+}
+
+func (r DispatchRequest) Validate() error {
+	if r.AmountCents <= 0 {
+		return fmt.Errorf("amount_cents must be positive")
+	}
+	return nil
+}
+
 type SubmitProcurementRequest struct {
 	StageAssignees      []StageAssigneeDTO `json:"stage_assignees"`
 	OptionalReviewerIDs []uuid.UUID        `json:"optional_reviewer_ids"`
@@ -112,24 +135,36 @@ func (r CommentRequest) Validate() error {
 }
 
 type ProcurementDTO struct {
-	ID                uuid.UUID         `json:"id"`
-	OrgID             uuid.UUID         `json:"org_id"`
-	VerticalOrgID     uuid.UUID         `json:"vertical_org_id"`
-	VenueID           *uuid.UUID        `json:"venue_id,omitempty"`
-	EventID           *uuid.UUID        `json:"event_id,omitempty"`
-	Title             string            `json:"title"`
-	Description       string            `json:"description"`
-	AmountCents       *int64            `json:"amount_cents,omitempty"`
-	Status            string            `json:"status"`
-	RequestedByUserID uuid.UUID         `json:"requested_by_user_id"`
-	RejectionReason   *string           `json:"rejection_reason,omitempty"`
-	CreatedAt         time.Time         `json:"created_at"`
-	UpdatedAt         time.Time         `json:"updated_at"`
-	Reviewers         []ReviewerDTO     `json:"reviewers,omitempty"`
-	ReviewSummary     *ReviewSummaryDTO `json:"review_summary,omitempty"`
-	Comments          []CommentDTO      `json:"comments,omitempty"`
-	Timeline          []TimelineDTO     `json:"timeline,omitempty"`
-	Bills             []BillDTO         `json:"bills,omitempty"`
+	ID                   uuid.UUID         `json:"id"`
+	OrgID                uuid.UUID         `json:"org_id"`
+	VerticalOrgID        uuid.UUID         `json:"vertical_org_id"`
+	VenueID              *uuid.UUID        `json:"venue_id,omitempty"`
+	EventID              *uuid.UUID        `json:"event_id,omitempty"`
+	Title                string            `json:"title"`
+	Description          string            `json:"description"`
+	AmountCents          *int64            `json:"amount_cents,omitempty"`
+	Settlement           string            `json:"settlement"`
+	BillCoverage         string            `json:"bill_coverage"`
+	DispatchedCents      *int64            `json:"dispatched_cents,omitempty"`
+	PendingDispatchCents int64             `json:"pending_dispatch_cents"`
+	ReceiptTotalCents    int64             `json:"receipt_total_cents"`
+	Status               string            `json:"status"`
+	RequestedByUserID    uuid.UUID         `json:"requested_by_user_id"`
+	RejectionReason      *string           `json:"rejection_reason,omitempty"`
+	CreatedAt            time.Time         `json:"created_at"`
+	UpdatedAt            time.Time         `json:"updated_at"`
+	Reviewers            []ReviewerDTO     `json:"reviewers,omitempty"`
+	ReviewSummary        *ReviewSummaryDTO `json:"review_summary,omitempty"`
+	Comments             []CommentDTO      `json:"comments,omitempty"`
+	Timeline             []TimelineDTO     `json:"timeline,omitempty"`
+	Bills                []BillDTO         `json:"bills,omitempty"`
+}
+
+type PoolSummaryDTO struct {
+	IncomeRupees          int64 `json:"income_rupees"`
+	AvailableRupees       int64 `json:"available_rupees"`
+	PendingDispatchRupees int64 `json:"pending_dispatch_rupees"`
+	DispatchedRupees      int64 `json:"dispatched_rupees"`
 }
 
 type CommentDTO struct {

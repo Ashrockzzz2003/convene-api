@@ -125,8 +125,7 @@ func (s *impl) Cancel(
 				SetCustAppError(custerr.SetErr(err))
 		}
 		if updated == nil {
-			return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-				SetCustAppError(custerr.SetMessage("status changed concurrently"))
+			return invalidErr("status changed concurrently")
 		}
 		if err := txs.approvalEngine().CancelCase(ctx, approvalrepo.SubjectProcurement, row.ID); err != nil {
 			return err
@@ -134,6 +133,13 @@ func (s *impl) Cancel(
 		detail := fmt.Sprintf("%s → %s", row.Status, models.StatusCancelled)
 		if err := txs.appendTimeline(ctx, row.ID, models.TimelineStatusChanged, "Status changed", &detail, principal.UserID, now); err != nil {
 			return err
+		}
+		if hasStoredDispatch(row) {
+			cleared, err := txs.clearStoredDispatch(ctx, row, principal.UserID, now, "by cancelling the spend")
+			if err != nil {
+				return err
+			}
+			updated = cleared
 		}
 		out, err = txs.enrichProcurement(ctx, updated)
 		return err
@@ -204,6 +210,19 @@ func (s *impl) recordProcurementReview(
 				to = models.StatusRejected
 				headReason = reason
 			}
+			if to == models.StatusApproved {
+				income, pendingPaise, dispatchedPaise, err := txs.registrationPool(ctx)
+				if err != nil {
+					return err
+				}
+				amount := int64(0)
+				if row.AmountCents != nil {
+					amount = *row.AmountCents
+				}
+				if CommitExceedsIncome(amount, pendingPaise, dispatchedPaise, income) {
+					return conflictErr(incomeCapMessage())
+				}
+			}
 			updated, err := txs.store.GetProcurementRepo().UpdateProcurementStatus(ctx, row.ID, to, row.Status, headReason, now)
 			if err != nil {
 				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
@@ -216,6 +235,13 @@ func (s *impl) recordProcurementReview(
 			statusDetail := fmt.Sprintf("%s → %s", row.Status, to)
 			if err := txs.appendTimeline(ctx, row.ID, models.TimelineStatusChanged, "Status changed", &statusDetail, principal.UserID, now); err != nil {
 				return err
+			}
+			if to == models.StatusRejected && hasStoredDispatch(row) {
+				cleared, err := txs.clearStoredDispatch(ctx, row, principal.UserID, now, "by rejecting the spend")
+				if err != nil {
+					return err
+				}
+				updated = cleared
 			}
 			out, err = txs.enrichProcurement(ctx, updated)
 			return err

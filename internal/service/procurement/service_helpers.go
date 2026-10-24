@@ -6,9 +6,9 @@ import (
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/acl"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/approval"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
 	approvalrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/approval"
 	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/procurement"
-	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/procurement"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/idutils"
@@ -174,6 +174,8 @@ func (s *impl) enrichProcurement(ctx context.Context, row *repo.Procurement) (mo
 		return dto, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
 	}
+	receipt, heads := receiptFromHeads(bills)
+	applySettlement(&dto, row, receipt, heads)
 	dto.Bills = make([]models.BillDTO, 0, len(bills))
 	for i := range bills {
 		b, err := s.mapBillDTO(ctx, &bills[i])

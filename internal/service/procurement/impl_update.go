@@ -27,8 +27,7 @@ func (s *impl) Update(
 		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
 	}
 	if row.Status == models.StatusCancelled {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-			SetCustAppError(custerr.SetMessage("cancelled procurement cannot be edited"))
+		return out, invalidErr("cancelled procurement cannot be edited")
 	}
 
 	title, desc := row.Title, row.Description
@@ -50,6 +49,22 @@ func (s *impl) Update(
 		event = req.EventID
 	}
 
+	heads, err := s.store.GetProcurementRepo().ListBillHeadsByProcurementID(ctx, id)
+	if err != nil {
+		return out, internalErr(err)
+	}
+	receipt, headCount := receiptFromHeads(heads)
+	snap := snapshotFromRow(row, receipt, headCount)
+	decision := DecideEdit(snap, req.AmountCents, req.AmountCents != nil)
+	if decision.FlagBelowFloor {
+		return out, conflictErr(belowDispatchMessage(req.AmountCents, decision.FloorCents))
+	}
+	if decision.KeepApproved && req.AmountCents != nil && !sameCents(row.AmountCents, req.AmountCents) {
+		if err := s.rejectRaiseOverIncome(ctx, snap, req.AmountCents); err != nil {
+			return out, err
+		}
+	}
+
 	fromStatus := row.Status
 	now := nowUTC()
 	err = s.inTx(ctx, func(txs *impl) error {
@@ -57,11 +72,30 @@ func (s *impl) Update(
 			ID: id, Title: title, Description: desc, AmountCents: amount, VenueID: venue, EventID: event, UpdatedAt: now,
 		})
 		if err != nil {
-			return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-				SetCustAppError(custerr.SetErr(err))
+			return internalErr(err)
 		}
 		if updated == nil {
 			return custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST)
+		}
+
+		if decision.KeepApproved {
+			if decision.PersistFloor {
+				stored, err := txs.store.GetProcurementRepo().SetProcurementDispatch(ctx, id, decision.FloorCents, now, now)
+				if err != nil {
+					return internalErr(err)
+				}
+				if stored == nil {
+					return invalidErr("status changed concurrently")
+				}
+				updated = stored
+			}
+			name, email := txs.lookupUserDisplay(ctx, principal.UserID)
+			message, detail := keptDispatchEditMessage(name, email, row, req, decision.FloorCents)
+			if err := txs.appendTimeline(ctx, id, models.TimelineEdited, message, detail, principal.UserID, now); err != nil {
+				return err
+			}
+			out, err = txs.enrichProcurement(ctx, updated)
+			return err
 		}
 
 		// Any edit invalidates in-flight / prior approval; withdraw the case and
@@ -72,12 +106,10 @@ func (s *impl) Update(
 			}
 			flipped, err := txs.store.GetProcurementRepo().UpdateProcurementStatus(ctx, id, models.StatusDraft, fromStatus, nil, now)
 			if err != nil {
-				return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
-					SetCustAppError(custerr.SetErr(err))
+				return internalErr(err)
 			}
 			if flipped == nil {
-				return custerr.NewBasicAppError(custerr.ERR_CODE_INVALID_REQ, custerr.ERR_KIND_INVALID_REQUEST).
-					SetCustAppError(custerr.SetMessage("status changed concurrently"))
+				return invalidErr("status changed concurrently")
 			}
 			updated = flipped
 			detail := fmt.Sprintf("%s → %s", fromStatus, models.StatusDraft)
@@ -85,7 +117,6 @@ func (s *impl) Update(
 				return err
 			}
 		} else if err := txs.approvalEngine().WithdrawCaseForEdit(ctx, approvalrepo.SubjectProcurement, id); err != nil {
-			// DRAFT may still have an OPEN case after a prior withdraw; clear chips.
 			return err
 		}
 
@@ -96,4 +127,64 @@ func (s *impl) Update(
 		return err
 	})
 	return out, err
+}
+
+func (s *impl) rejectRaiseOverIncome(ctx context.Context, snap SpendSnapshot, next *int64) error {
+	if next == nil || snap.AmountCents == nil || *next <= *snap.AmountCents {
+		return nil
+	}
+	income, pendingPaise, dispatchedPaise, err := s.registrationPool(ctx)
+	if err != nil {
+		return err
+	}
+	class := Classify(snap)
+	previous := class.PoolPendingCents + class.PoolDispatchedCents
+	if CommitExceedsIncomeReplacing(*next, previous, pendingPaise, dispatchedPaise, income) {
+		return conflictErr(incomeCapMessage())
+	}
+	return nil
+}
+
+func keptDispatchEditMessage(name, email string, row *repo.Procurement, req *models.UpdateProcurementRequest, floor int64) (string, *string) {
+	who := actorPhrase(name, email)
+	if req.AmountCents != nil && !sameCents(row.AmountCents, req.AmountCents) && row.AmountCents != nil {
+		message := fmt.Sprintf("%s changed the amount from %s to %s. %s stays dispatched",
+			who, formatRupees(*row.AmountCents), formatRupees(*req.AmountCents), formatRupees(floor))
+		detail := fmt.Sprintf("amount_cents %d → %d", *row.AmountCents, *req.AmountCents)
+		return message, &detail
+	}
+	fields := editedFieldNames(row, req)
+	message := fmt.Sprintf("%s edited %s", who, fields)
+	return message, nil
+}
+
+func editedFieldNames(row *repo.Procurement, req *models.UpdateProcurementRequest) string {
+	names := make([]string, 0, 4)
+	if req.Title != nil && *req.Title != row.Title {
+		names = append(names, "title")
+	}
+	if req.Description != nil && *req.Description != row.Description {
+		names = append(names, "description")
+	}
+	if req.VenueID != nil && !sameUUID(req.VenueID, row.VenueID) {
+		names = append(names, "venue")
+	}
+	if req.EventID != nil && !sameUUID(req.EventID, row.EventID) {
+		names = append(names, "event")
+	}
+	if len(names) == 0 {
+		return "the spend"
+	}
+	out := names[0]
+	for i := 1; i < len(names); i++ {
+		out += ", " + names[i]
+	}
+	return out
+}
+
+func sameUUID(a, b *uuid.UUID) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
 }

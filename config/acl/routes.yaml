@@ -120,6 +120,7 @@ routes:
   # Finance / procurement
   - { method: GET, path: /procurement, permission: procurement.read, scope: org }
   - { method: POST, path: /procurement, permission: procurement.write, scope: org }
+  - { method: GET, path: /procurement/summary, permission: procurement.read, scope: org }
   - { method: GET, path: /procurement/:id, permission: procurement.read, scope: org }
   - { method: PATCH, path: /procurement/:id, permission: procurement.write, scope: org }
   - { method: POST, path: /procurement/:id/submit, permission: procurement.write, scope: org }
@@ -129,6 +130,8 @@ routes:
   - { method: DELETE, path: /procurement/:id/comment/:commentId, permission: procurement.comment, scope: org }
   - { method: POST, path: /procurement/:id/approve, permission: procurement.approve, scope: org }
   - { method: POST, path: /procurement/:id/reject, permission: procurement.approve, scope: org }
+  - { method: POST, path: /procurement/:id/dispatch, permission: procurement.approve, scope: org }
+  - { method: POST, path: /procurement/:id/undispatch, permission: procurement.approve, scope: org }
   - { method: GET, path: /procurement/:id/timeline, permission: procurement.read, scope: org }
   - { method: GET, path: /procurement/:id/bills, permission: bill.read, scope: org }
   - { method: POST, path: /procurement/:id/bills/presign, permission: bill.write, scope: org }

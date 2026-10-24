@@ -12,6 +12,59 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearProcurementDispatch = `-- name: ClearProcurementDispatch :one
+UPDATE procurement
+SET
+  dispatched_cents = NULL,
+  dispatched_at = NULL,
+  updated_at = $2
+WHERE id = $1
+RETURNING
+  id,
+  org_id,
+  vertical_org_id,
+  venue_id,
+  event_id,
+  title,
+  description,
+  amount_cents,
+  dispatched_cents,
+  dispatched_at,
+  status,
+  requested_by_user_id,
+  rejection_reason,
+  created_at,
+  updated_at
+`
+
+type ClearProcurementDispatchParams struct {
+	ID        uuid.UUID        `db:"id" json:"id"`
+	UpdatedAt pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
+func (q *Queries) ClearProcurementDispatch(ctx context.Context, db DBTX, arg *ClearProcurementDispatchParams) (*Procurement, error) {
+	row := db.QueryRow(ctx, clearProcurementDispatch, arg.ID, arg.UpdatedAt)
+	var i Procurement
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.VerticalOrgID,
+		&i.VenueID,
+		&i.EventID,
+		&i.Title,
+		&i.Description,
+		&i.AmountCents,
+		&i.DispatchedCents,
+		&i.DispatchedAt,
+		&i.Status,
+		&i.RequestedByUserID,
+		&i.RejectionReason,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return &i, err
+}
+
 const deleteBill = `-- name: DeleteBill :execrows
 DELETE FROM bill
 WHERE id = $1
@@ -210,6 +263,8 @@ SELECT
   title,
   description,
   amount_cents,
+  dispatched_cents,
+  dispatched_at,
   status,
   requested_by_user_id,
   rejection_reason,
@@ -231,6 +286,8 @@ func (q *Queries) GetProcurementByID(ctx context.Context, db DBTX, id uuid.UUID)
 		&i.Title,
 		&i.Description,
 		&i.AmountCents,
+		&i.DispatchedCents,
+		&i.DispatchedAt,
 		&i.Status,
 		&i.RequestedByUserID,
 		&i.RejectionReason,
@@ -419,6 +476,8 @@ INSERT INTO procurement (
   title,
   description,
   amount_cents,
+  dispatched_cents,
+  dispatched_at,
   status,
   requested_by_user_id,
   rejection_reason,
@@ -468,6 +527,8 @@ func (q *Queries) InsertProcurement(ctx context.Context, db DBTX, arg *InsertPro
 		&i.Title,
 		&i.Description,
 		&i.AmountCents,
+		&i.DispatchedCents,
+		&i.DispatchedAt,
 		&i.Status,
 		&i.RequestedByUserID,
 		&i.RejectionReason,
@@ -575,6 +636,66 @@ func (q *Queries) InsertProcurementTimeline(ctx context.Context, db DBTX, arg *I
 		&i.OccurredAt,
 	)
 	return &i, err
+}
+
+const listApprovedProcurementPools = `-- name: ListApprovedProcurementPools :many
+SELECT
+  p.id,
+  p.amount_cents,
+  p.dispatched_cents,
+  COALESCE(SUM(heads.amount_cents), 0)::bigint AS receipt_total_cents,
+  COUNT(heads.lineage_id)::bigint AS bill_head_count
+FROM procurement AS p
+LEFT JOIN (
+  SELECT DISTINCT ON (lineage_id)
+    lineage_id,
+    procurement_id,
+    amount_cents,
+    status
+  FROM bill
+  ORDER BY lineage_id, version DESC
+) AS heads
+  ON heads.procurement_id = p.id
+  AND heads.status <> 'CANCELLED'
+WHERE p.status = 'APPROVED'
+GROUP BY
+  p.id,
+  p.amount_cents,
+  p.dispatched_cents
+`
+
+type ListApprovedProcurementPoolsRow struct {
+	ID                uuid.UUID   `db:"id" json:"id"`
+	AmountCents       pgtype.Int8 `db:"amount_cents" json:"amount_cents"`
+	DispatchedCents   pgtype.Int8 `db:"dispatched_cents" json:"dispatched_cents"`
+	ReceiptTotalCents int64       `db:"receipt_total_cents" json:"receipt_total_cents"`
+	BillHeadCount     int64       `db:"bill_head_count" json:"bill_head_count"`
+}
+
+func (q *Queries) ListApprovedProcurementPools(ctx context.Context, db DBTX) ([]*ListApprovedProcurementPoolsRow, error) {
+	rows, err := db.Query(ctx, listApprovedProcurementPools)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []*ListApprovedProcurementPoolsRow
+	for rows.Next() {
+		var i ListApprovedProcurementPoolsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AmountCents,
+			&i.DispatchedCents,
+			&i.ReceiptTotalCents,
+			&i.BillHeadCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, &i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listBillHeadsByProcurementID = `-- name: ListBillHeadsByProcurementID :many
@@ -1001,6 +1122,8 @@ SELECT
   title,
   description,
   amount_cents,
+  dispatched_cents,
+  dispatched_at,
   status,
   requested_by_user_id,
   rejection_reason,
@@ -1034,6 +1157,8 @@ func (q *Queries) ListProcurements(ctx context.Context, db DBTX, arg *ListProcur
 			&i.Title,
 			&i.Description,
 			&i.AmountCents,
+			&i.DispatchedCents,
+			&i.DispatchedAt,
 			&i.Status,
 			&i.RequestedByUserID,
 			&i.RejectionReason,
@@ -1048,6 +1173,67 @@ func (q *Queries) ListProcurements(ctx context.Context, db DBTX, arg *ListProcur
 		return nil, err
 	}
 	return items, nil
+}
+
+const setProcurementDispatch = `-- name: SetProcurementDispatch :one
+UPDATE procurement
+SET
+  dispatched_cents = $2,
+  dispatched_at = $3,
+  updated_at = $4
+WHERE id = $1
+  AND status = 'APPROVED'
+RETURNING
+  id,
+  org_id,
+  vertical_org_id,
+  venue_id,
+  event_id,
+  title,
+  description,
+  amount_cents,
+  dispatched_cents,
+  dispatched_at,
+  status,
+  requested_by_user_id,
+  rejection_reason,
+  created_at,
+  updated_at
+`
+
+type SetProcurementDispatchParams struct {
+	ID              uuid.UUID        `db:"id" json:"id"`
+	DispatchedCents pgtype.Int8      `db:"dispatched_cents" json:"dispatched_cents"`
+	DispatchedAt    pgtype.Timestamp `db:"dispatched_at" json:"dispatched_at"`
+	UpdatedAt       pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+}
+
+func (q *Queries) SetProcurementDispatch(ctx context.Context, db DBTX, arg *SetProcurementDispatchParams) (*Procurement, error) {
+	row := db.QueryRow(ctx, setProcurementDispatch,
+		arg.ID,
+		arg.DispatchedCents,
+		arg.DispatchedAt,
+		arg.UpdatedAt,
+	)
+	var i Procurement
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.VerticalOrgID,
+		&i.VenueID,
+		&i.EventID,
+		&i.Title,
+		&i.Description,
+		&i.AmountCents,
+		&i.DispatchedCents,
+		&i.DispatchedAt,
+		&i.Status,
+		&i.RequestedByUserID,
+		&i.RejectionReason,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return &i, err
 }
 
 const softDeleteProcurementComment = `-- name: SoftDeleteProcurementComment :execrows
@@ -1211,6 +1397,8 @@ RETURNING
   title,
   description,
   amount_cents,
+  dispatched_cents,
+  dispatched_at,
   status,
   requested_by_user_id,
   rejection_reason,
@@ -1248,6 +1436,8 @@ func (q *Queries) UpdateProcurement(ctx context.Context, db DBTX, arg *UpdatePro
 		&i.Title,
 		&i.Description,
 		&i.AmountCents,
+		&i.DispatchedCents,
+		&i.DispatchedAt,
 		&i.Status,
 		&i.RequestedByUserID,
 		&i.RejectionReason,
@@ -1274,6 +1464,8 @@ RETURNING
   title,
   description,
   amount_cents,
+  dispatched_cents,
+  dispatched_at,
   status,
   requested_by_user_id,
   rejection_reason,
@@ -1307,6 +1499,8 @@ func (q *Queries) UpdateProcurementStatus(ctx context.Context, db DBTX, arg *Upd
 		&i.Title,
 		&i.Description,
 		&i.AmountCents,
+		&i.DispatchedCents,
+		&i.DispatchedAt,
 		&i.Status,
 		&i.RequestedByUserID,
 		&i.RejectionReason,

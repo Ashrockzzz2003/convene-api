@@ -24,6 +24,8 @@ INSERT INTO procurement (
   title,
   description,
   amount_cents,
+  dispatched_cents,
+  dispatched_at,
   status,
   requested_by_user_id,
   rejection_reason,
@@ -40,6 +42,8 @@ SELECT
   title,
   description,
   amount_cents,
+  dispatched_cents,
+  dispatched_at,
   status,
   requested_by_user_id,
   rejection_reason,
@@ -58,6 +62,8 @@ SELECT
   title,
   description,
   amount_cents,
+  dispatched_cents,
+  dispatched_at,
   status,
   requested_by_user_id,
   rejection_reason,
@@ -86,6 +92,8 @@ RETURNING
   title,
   description,
   amount_cents,
+  dispatched_cents,
+  dispatched_at,
   status,
   requested_by_user_id,
   rejection_reason,
@@ -109,6 +117,8 @@ RETURNING
   title,
   description,
   amount_cents,
+  dispatched_cents,
+  dispatched_at,
   status,
   requested_by_user_id,
   rejection_reason,
@@ -489,3 +499,77 @@ WHERE lineage_id = $1;
 DELETE FROM bill
 WHERE id = $1
   AND status = 'DRAFT';
+
+-- name: SetProcurementDispatch :one
+UPDATE procurement
+SET
+  dispatched_cents = $2,
+  dispatched_at = $3,
+  updated_at = $4
+WHERE id = $1
+  AND status = 'APPROVED'
+RETURNING
+  id,
+  org_id,
+  vertical_org_id,
+  venue_id,
+  event_id,
+  title,
+  description,
+  amount_cents,
+  dispatched_cents,
+  dispatched_at,
+  status,
+  requested_by_user_id,
+  rejection_reason,
+  created_at,
+  updated_at;
+
+-- name: ClearProcurementDispatch :one
+UPDATE procurement
+SET
+  dispatched_cents = NULL,
+  dispatched_at = NULL,
+  updated_at = $2
+WHERE id = $1
+RETURNING
+  id,
+  org_id,
+  vertical_org_id,
+  venue_id,
+  event_id,
+  title,
+  description,
+  amount_cents,
+  dispatched_cents,
+  dispatched_at,
+  status,
+  requested_by_user_id,
+  rejection_reason,
+  created_at,
+  updated_at;
+
+-- name: ListApprovedProcurementPools :many
+SELECT
+  p.id,
+  p.amount_cents,
+  p.dispatched_cents,
+  COALESCE(SUM(heads.amount_cents), 0)::bigint AS receipt_total_cents,
+  COUNT(heads.lineage_id)::bigint AS bill_head_count
+FROM procurement AS p
+LEFT JOIN (
+  SELECT DISTINCT ON (lineage_id)
+    lineage_id,
+    procurement_id,
+    amount_cents,
+    status
+  FROM bill
+  ORDER BY lineage_id, version DESC
+) AS heads
+  ON heads.procurement_id = p.id
+  AND heads.status <> 'CANCELLED'
+WHERE p.status = 'APPROVED'
+GROUP BY
+  p.id,
+  p.amount_cents,
+  p.dispatched_cents;

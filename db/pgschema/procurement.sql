@@ -12,6 +12,8 @@ CREATE TABLE "procurement" (
   "title" TEXT NOT NULL,
   "description" TEXT NOT NULL DEFAULT '',
   "amount_cents" BIGINT,
+  "dispatched_cents" BIGINT,
+  "dispatched_at" TIMESTAMP,
   "status" TEXT NOT NULL,
   "requested_by_user_id" UUID NOT NULL,
   "rejection_reason" TEXT,
@@ -25,7 +27,10 @@ CREATE TABLE "procurement" (
   FOREIGN KEY ("requested_by_user_id") REFERENCES "user"("id") ON DELETE NO ACTION,
   CONSTRAINT "procurement_status_check" CHECK ("status" IN (
     'DRAFT', 'IN_REVIEW', 'APPROVED', 'REJECTED', 'CANCELLED'
-  ))
+  )),
+  CONSTRAINT "procurement_dispatched_cents_check" CHECK (
+    "dispatched_cents" IS NULL OR "dispatched_cents" >= 0
+  )
 );
 
 CREATE INDEX "procurement__org_id__idx" ON "procurement"("org_id");
@@ -61,7 +66,7 @@ CREATE TABLE "procurement_timeline" (
   FOREIGN KEY ("actor_user_id") REFERENCES "user"("id") ON DELETE NO ACTION,
   CONSTRAINT "procurement_timeline_kind_check" CHECK ("kind" IN (
     'CREATED', 'EDITED', 'STATUS_CHANGED', 'COMMENT_ADDED', 'REVIEW_RECORDED',
-    'BILL_ADDED', 'BILL_EDITED', 'VERSION_UPLOADED'
+    'BILL_ADDED', 'BILL_EDITED', 'VERSION_UPLOADED', 'DISPATCHED', 'UNDISPATCHED'
   ))
 );
 
