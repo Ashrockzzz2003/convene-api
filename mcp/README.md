@@ -1,8 +1,8 @@
 # Convene MCP
 
-This is the read-only tool server for Convene. A managed agent (AGY, Claude Code, or Codex) starts it, loads the desk skills, and answers as the staff member who is signed in. It cannot create, edit, approve, or send anything.
+This is the read-only tool server for Convene. Google AI Studio custom agents call `POST /mcp` on the Convene API. The agent answers as the staff member in the `Authorization` header. It cannot create, edit, approve, or send anything.
 
-The binary is `cmd/mcp`. It speaks MCP over stdio and calls the Convene HTTP API. It does not have its own database.
+`cmd/mcp` serves the same endpoint on port 8090 when you want it beside a local API. It does not have its own database.
 
 ## Convene
 
@@ -162,56 +162,74 @@ Registration sync does not create beds. An empty `stay` on a registrant means no
 
 ## Connect it
 
-The process reads two environment variables.
+The MCP is an HTTP endpoint, `POST /mcp`. Google AI Studio custom agents call that URL. Streamable HTTP is the transport they support. Stdio is not.
+
+The same endpoint is mounted on the Convene API, and `just mcp` also serves it on port 8090 for a local process. Both forward `Authorization: Bearer` to the API as that staff member. `CONVENE_SESSION` is only a fallback when the request has no Authorization header.
 
 | Variable | Meaning |
 | --- | --- |
-| `CONVENE_BASE_URL` | API prefix. Local default is `http://localhost:8080/api/v1`. |
-| `CONVENE_SESSION` | The raw `convene_session` cookie from login. Required. |
+| `CONVENE_BASE_URL` | API prefix the tools call. Default `http://127.0.0.1:8080/api/v1`. Dev is `https://convene-api-u4i6xemyda-uc.a.run.app/api/v1`. |
+| `CONVENE_MCP_ADDR` | Listen address for `just mcp`. Default `:8090`. |
+| `CONVENE_SESSION` | Optional fallback session. Prefer the request header. |
 
-The login JSON does not include that token. Read it from the `Set-Cookie` header. The API accepts the same value as `Authorization: Bearer`.
+The login JSON does not include the token. Read `convene_session` from `Set-Cookie`.
 
 ```sh
 curl -sS -D - -o /dev/null \
   -H 'Content-Type: application/json' \
   -d '{"email":"<staff email>","password":"<password>"}' \
-  http://localhost:8080/api/v1/auth/login
+  https://convene-api-u4i6xemyda-uc.a.run.app/api/v1/auth/login
 ```
 
-Copy the `convene_session` value. Do not log it or commit it.
-
-Build and run from the repository root:
+Call a tool:
 
 ```sh
-just build-mcp
-CONVENE_BASE_URL='http://localhost:8080/api/v1' \
-CONVENE_SESSION='<cookie value>' \
-  ./bin/mcp
+curl -sS https://convene-api-u4i6xemyda-uc.a.run.app/mcp \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H 'Authorization: Bearer <cookie value>' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"whoami","arguments":{}}}'
 ```
 
-`just mcp` does the same. The process speaks MCP on stdin and stdout. Logs go to stderr. A missing session exits immediately.
+`initialize` and `tools/list` do not need the bearer. A tool call without it returns an error. Do not log or commit the token.
 
-Point a harness at the binary. This shape works for Claude Code, Codex, and AGY:
+### Google AI Studio
 
-```json
-{
-  "mcpServers": {
-    "convene": {
-      "command": "/absolute/path/to/convene-platform/bin/mcp",
-      "env": {
-        "CONVENE_BASE_URL": "http://localhost:8080/api/v1",
-        "CONVENE_SESSION": "<cookie value>"
-      }
-    }
-  }
-}
+Register the server on an Antigravity interaction. The server name must be lowercase. The URL must be reachable from Google, so use the dev API, not `localhost`.
+
+```javascript
+import { GoogleGenAI } from "@google/genai";
+
+const client = new GoogleGenAI({});
+
+const interaction = await client.interactions.create({
+  agent: "antigravity-preview-09-2026",
+  input: "Who am I, and what is the registration revenue pool?",
+  environment: "remote",
+  tools: [{
+    type: "mcp_server",
+    name: "convene",
+    url: "https://convene-api-u4i6xemyda-uc.a.run.app/mcp",
+    headers: {
+      Authorization: "Bearer <convene_session cookie>",
+    },
+  }],
+}, { timeout: 300000 });
+
+console.log(interaction.output_text);
 ```
 
-Load every playbook under `mcp/skills/` into the agent. `convene-agent` is the charter. The others are the desks: `registered-desk`, `finance-desk`, `stay-desk`, `transport-desk`, `program-desk`, `roster-desk`.
+Mount the files in `mcp/skills/` as `.agents/skills/.../SKILL.md` if you want the desk playbooks. The session expires. When tools return HTTP 401, sign in again and replace the header. HTTP 403 means this person cannot see that desk.
 
-The session expires. When tools return HTTP 401, sign in again and replace `CONVENE_SESSION`. HTTP 403 means this person cannot see that desk. Do not swap in another user's token to get around it.
+Dev accepts Bearer. Prod does not until this API is deployed there.
 
-Bearer sessions are in this tree and on a local API started from it. Dev (`convene-api`) and prod (`convene-api-prod`) Cloud Run do not accept `Authorization: Bearer` until that API change is deployed. Until then, point `CONVENE_BASE_URL` at the local API.
+Local process, if you are not using the API's `/mcp` route:
+
+```sh
+just mcp
+```
+
+That listens on `http://127.0.0.1:8090/mcp` and calls the API on port 8080.
 
 ## Errors
 

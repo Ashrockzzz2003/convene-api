@@ -68,7 +68,7 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 			}
 			return err
 		}
-		resp, ok := s.handle(ctx, req)
+		resp, ok := s.handle(ctx, req, s.client)
 		if !ok {
 			continue
 		}
@@ -81,7 +81,7 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 	}
 }
 
-func (s *Server) handle(ctx context.Context, req rpcRequest) (rpcResponse, bool) {
+func (s *Server) handle(ctx context.Context, req rpcRequest, client *Client) (rpcResponse, bool) {
 	if len(req.ID) == 0 || string(req.ID) == "null" {
 		return rpcResponse{}, false
 	}
@@ -109,7 +109,7 @@ func (s *Server) handle(ctx context.Context, req rpcRequest) (rpcResponse, bool)
 	case "tools/list":
 		resp.Result = map[string]any{"tools": s.toolList()}
 	case "tools/call":
-		resp.Result = s.callTool(ctx, req.Params)
+		resp.Result = s.callTool(ctx, client, req.Params)
 	case "ping":
 		resp.Result = map[string]any{}
 	default:
@@ -164,7 +164,7 @@ func inputSchema(tool Tool) map[string]any {
 	return schema
 }
 
-func (s *Server) callTool(ctx context.Context, params json.RawMessage) toolResult {
+func (s *Server) callTool(ctx context.Context, client *Client, params json.RawMessage) toolResult {
 	var call struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
@@ -176,7 +176,10 @@ func (s *Server) callTool(ctx context.Context, params json.RawMessage) toolResul
 	if !ok {
 		return textResult(fmt.Sprintf("unknown tool %s", call.Name), true)
 	}
-	text, isError := Call(ctx, s.client, tool, call.Arguments)
+	if client == nil {
+		return textResult("Authorization Bearer session is required", true)
+	}
+	text, isError := Call(ctx, client, tool, call.Arguments)
 	return textResult(text, isError)
 }
 

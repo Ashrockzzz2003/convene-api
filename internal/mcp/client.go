@@ -20,10 +20,9 @@ type Client struct {
 }
 
 func NewClient(baseURL, session string) (*Client, error) {
-	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
-	parsed, err := url.Parse(base)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return nil, fmt.Errorf("CONVENE_BASE_URL must be an absolute URL")
+	base, err := ParseBaseURL(baseURL)
+	if err != nil {
+		return nil, err
 	}
 	session = strings.TrimSpace(session)
 	if session == "" || strings.ContainsAny(session, " \t\r\n") {
@@ -34,6 +33,16 @@ func NewClient(baseURL, session string) (*Client, error) {
 		session: session,
 		http:    &http.Client{Timeout: 30 * time.Second},
 	}, nil
+}
+
+// ParseBaseURL checks the Convene API prefix the MCP calls.
+func ParseBaseURL(baseURL string) (string, error) {
+	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	parsed, err := url.Parse(base)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return "", fmt.Errorf("CONVENE_BASE_URL must be an absolute URL")
+	}
+	return base, nil
 }
 
 // Do performs a GET. query may be nil.
