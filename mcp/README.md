@@ -50,7 +50,7 @@ The agent must quote those figures. It must not invent a rupee amount, a name, o
 | Tool | Use |
 | --- | --- |
 | `list_registrations` | Registrants. Query `q` (name or email) and `status` (`pending` or `done`). A `stay` object is present only when a bed is already allotted. |
-| `get_revenue` | Registration revenue. Use `earned.amount_with_gst` as income. |
+| `get_revenue` | Conference total is `earned.amount_with_gst`. Each payer is a `receipts` row (`name`, `email`, `amount_with_gst`). Category totals are not a per-person fee. |
 
 ### Finance
 

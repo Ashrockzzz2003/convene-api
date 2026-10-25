@@ -15,7 +15,7 @@ tools:
   - name: get_revenue
     method: GET
     path: /users/revenue
-    description: Registration revenue from ACM Compute. Pool income is earned.amount_with_gst in whole rupees. Failed payments are omitted.
+    description: Registration revenue from ACM Compute, in whole rupees. earned.amount_with_gst is the conference total including GST. receipts is each succeeded payment with name, email, purpose, and amount_with_gst. registration_by_category is category totals only. Do not invent a person's fee from their category. Failed payments are in failed, not in income.
 
   - name: list_procurements
     method: GET

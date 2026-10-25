@@ -11,6 +11,7 @@ Money:
 
 - Summary fields `income_rupees`, `available_rupees`, `pending_dispatch_rupees`, and `dispatched_rupees` are whole rupees.
 - `income_rupees` comes from `get_revenue` `earned.amount_with_gst`.
+- A person's payment is a row in `get_revenue` `receipts` (`name`, `email`, `amount_with_gst`). Category totals are not a per-person fee.
 - `available_rupees` is income minus what has already been dispatched. Pending dispatch is still available.
 - Spend fields `amount_cents`, `dispatched_cents`, `pending_dispatch_cents`, and `receipt_total_cents` are paise. 100 paise is one rupee.
 
