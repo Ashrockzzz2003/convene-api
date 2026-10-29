@@ -99,6 +99,71 @@ func TestGroupAttendees_PaidWinsOverPending(t *testing.T) {
 	}
 }
 
+func TestGroupAttendees_PaidCategoryWinsOverCancelled(t *testing.T) {
+	// Ananya-style: cancelled student fee still has a succeeded txn, then a
+	// newer paid paper-author registration. Category must follow paid.
+	succeeded := "succeeded"
+	txn := "COMPUTE26-REG-OLD"
+	got := GroupAttendees([]attendeeRow{
+		{
+			Name:                  "ANANYA S",
+			Email:                 "ananyasuresh220@gmail.com",
+			Category:              "Attendee – Students (Non-ACM)",
+			Status:                "cancelled",
+			RegistrationTxnID:     &txn,
+			RegistrationTxnStatus: &succeeded,
+		},
+		{
+			Name:     "ANANYA S",
+			Email:    "ananyasuresh220@gmail.com",
+			Category: "Paper Authors (Non-ACM)",
+			Status:   "paid",
+		},
+	})
+	if len(got) != 1 {
+		t.Fatalf("attendees: %d", len(got))
+	}
+	if got[0].Status != StatusDone {
+		t.Fatalf("status: %s", got[0].Status)
+	}
+	if got[0].Category != "Paper Authors (Non-ACM)" {
+		t.Fatalf("category: %q", got[0].Category)
+	}
+	if len(got[0].RegistrationTxnIDs) != 1 || got[0].RegistrationTxnIDs[0] != txn {
+		t.Fatalf("txn ids: %v", got[0].RegistrationTxnIDs)
+	}
+}
+
+func TestGroupAttendees_PaidCategoryNotOverwrittenByCancelled(t *testing.T) {
+	got := GroupAttendees([]attendeeRow{
+		{
+			Name:     "Ada",
+			Email:    "ada@example.com",
+			Category: "Working Group",
+			Status:   "paid",
+		},
+		{
+			Name:     "Ada",
+			Email:    "ada@example.com",
+			Category: "Attendee – Students (Non-ACM)",
+			Status:   "cancelled",
+		},
+	})
+	if len(got) != 1 || got[0].Category != "Working Group" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestGroupAttendees_LaterPaidCategoryWins(t *testing.T) {
+	got := GroupAttendees([]attendeeRow{
+		{Name: "Ada", Email: "ada@example.com", Category: "Working Group", Status: "paid"},
+		{Name: "Ada", Email: "ada@example.com", Category: "Paper Authors (ACM)", Status: "paid"},
+	})
+	if len(got) != 1 || got[0].Category != "Paper Authors (ACM)" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
 func TestGroupAttendees_SkipsBlankEmail(t *testing.T) {
 	got := GroupAttendees([]attendeeRow{{
 		Name:     "Nobody",
