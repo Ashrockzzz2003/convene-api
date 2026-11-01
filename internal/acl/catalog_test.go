@@ -186,4 +186,55 @@ func TestAuthorizeIdentities(t *testing.T) {
 	if !c.Authorize(superAdmin, "venue.write", nil) {
 		t.Fatal("super admin should have venue CUD")
 	}
+
+	registrationOrg := uuid.MustParse("0198c2d1-0000-7000-8000-000000000009")
+	registrationMember := acl.Principal{
+		UserID: uuid.New(),
+		Memberships: []acl.Membership{
+			{OrgID: registrationOrg, OrgSlug: "registration", Role: acl.RoleMember},
+		},
+	}
+	if !c.Authorize(registrationMember, "registration.read", &registrationOrg) {
+		t.Fatal("registration member should read the roster")
+	}
+	if c.Authorize(registrationMember, "registration.detail", &registrationOrg) {
+		t.Fatal("registration member must not see detail")
+	}
+	if c.Authorize(registrationMember, "registration.sync", &registrationOrg) {
+		t.Fatal("registration member must not sync")
+	}
+	registrationAdmin := acl.Principal{
+		UserID: uuid.New(),
+		Memberships: []acl.Membership{
+			{OrgID: registrationOrg, OrgSlug: "registration", Role: acl.RoleAdmin},
+		},
+	}
+	if !c.Authorize(registrationAdmin, "registration.detail", &registrationOrg) {
+		t.Fatal("registration admin should see detail")
+	}
+	if !c.Authorize(registrationAdmin, "registration.sync", &registrationOrg) {
+		t.Fatal("registration admin should sync")
+	}
+	if c.Authorize(hallAdmin, "registration.read", &registrationOrg) {
+		t.Fatal("hall admin must not read registrations")
+	}
+	if !c.Authorize(generalAdmin, "registration.detail", &registrationOrg) {
+		t.Fatal("general admin should see registration detail")
+	}
+	if !c.Authorize(superAdmin, "registration.sync", nil) {
+		t.Fatal("super admin should sync")
+	}
+
+	rule, ok = c.Match("GET", "/users/registrations")
+	if !ok || rule.Permission != "registration.read" {
+		t.Fatalf("registrations route: %+v ok=%v", rule, ok)
+	}
+	rule, ok = c.Match("GET", "/users/revenue")
+	if !ok || rule.Permission != "registration.detail" {
+		t.Fatalf("revenue route: %+v ok=%v", rule, ok)
+	}
+	rule, ok = c.Match("POST", "/users/sync")
+	if !ok || rule.Permission != "registration.sync" {
+		t.Fatalf("sync route: %+v ok=%v", rule, ok)
+	}
 }

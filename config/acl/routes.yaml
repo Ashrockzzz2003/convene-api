@@ -66,9 +66,9 @@ routes:
   # Staff directory (future) + allotments mount /staffallotment
   - { method: GET, path: /staff, permission: staff.read, scope: org }
   - { method: POST, path: /staff, permission: staff.write, scope: org }
-  - { method: GET, path: /users/registrations, permission: staff.read, scope: org }
-  - { method: GET, path: /users/revenue, permission: staff.read, scope: org }
-  - { method: POST, path: /users/sync, permission: staff.write, scope: org }
+  - { method: GET, path: /users/registrations, permission: registration.read, scope: org }
+  - { method: GET, path: /users/revenue, permission: registration.detail, scope: org }
+  - { method: POST, path: /users/sync, permission: registration.sync, scope: org }
   - { method: PATCH, path: /staff/:id, permission: staff.write, scope: org }
   - { method: DELETE, path: /staff/:id, permission: staff.write, scope: org }
   - { method: GET, path: /staffallotment, permission: staff.read, scope: org }

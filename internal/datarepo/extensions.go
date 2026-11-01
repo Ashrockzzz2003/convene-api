@@ -4,21 +4,22 @@
 package datarepo
 
 import (
-	auth "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/auth"
 	accommodation "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/accommodation"
 	apprelease "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/apprelease"
+	approvalrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/approval"
+	auth "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/auth"
 	devutil "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/devutil"
+	eventrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/event"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/perms"
+	posterrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/poster"
+	procurementrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/procurement"
+	registrationrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/registration"
+	staffrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/staff"
 	staffallotment "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/staffallotment"
 	statusupdate "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/statusupdate"
 	transport "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/transport"
 	user "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/user"
 	venue "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/venue"
-	eventrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/event"
-	staffrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/staff"
-	posterrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/poster"
-	approvalrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/approval"
-	procurementrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/procurement"
 )
 
 func (s *DataStore) GetStatusRepo() devutil.DataRepo {
@@ -79,4 +80,8 @@ func (s *DataStore) GetProcurementRepo() procurementrepo.DataRepo {
 
 func (s *DataStore) GetAppReleaseRepo() apprelease.DataRepo {
 	return apprelease.NewRepo(s.dbtx(), s.log)
+}
+
+func (s *DataStore) GetRegistrationRepo() registrationrepo.DataRepo {
+	return registrationrepo.NewRepo(s.dbtx(), s.log)
 }

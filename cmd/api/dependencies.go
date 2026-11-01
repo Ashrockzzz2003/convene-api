@@ -80,7 +80,7 @@ func initDependencies(ctx context.Context, log *logger.Logger) (ApiDependencies,
 		acmcompute.SetGlobal(acmClient)
 		log.Info(ctx, "acm-compute read pool configured")
 	} else {
-		log.Warn(ctx, "acm-compute database url not set; /users/sync and /users/registrations will respond 503")
+		log.Warn(ctx, "acm-compute database url not set; POST /users/sync will respond 503 until it is configured")
 	}
 
 	dep.Logger = log

@@ -2,17 +2,19 @@ package users
 
 import (
 	"context"
-	"strings"
+	"encoding/json"
 	"time"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/acl"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
-	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/accommodation"
+	accrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/accommodation"
+	regrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/registration"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/acmcompute"
 	accmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/accommodation"
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/users"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/textutils"
+	"github.com/google/uuid"
 )
 
 func toACLPrincipal(p authmodels.AuthenticatedPrincipal) acl.Principal {
@@ -32,46 +34,35 @@ func toACLPrincipal(p authmodels.AuthenticatedPrincipal) acl.Principal {
 	}
 }
 
-func (s *impl) isGlobalAdmin(principal authmodels.AuthenticatedPrincipal) bool {
-	return principal.IsPlatformAdministrator || principal.IsGeneralAdmin
+func (s *impl) registrationOrgID(ctx context.Context) (uuid.UUID, error) {
+	org, err := s.store.GetAccommodationRepo().GetOrganizationBySlug(ctx, models.OrgSlugRegistration)
+	if err != nil {
+		return uuid.Nil, internalErr(err)
+	}
+	if org == nil {
+		return uuid.Nil, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetMessage("registration org is not configured"))
+	}
+	return org.ID, nil
 }
 
-// assertStaffRead allows platform/general admins, or anyone with staff.read
-// on at least one org. Conference registrations are not a vertical desk.
-func (s *impl) assertStaffRead(principal authmodels.AuthenticatedPrincipal) error {
-	if s.isGlobalAdmin(principal) {
-		return nil
-	}
+func (s *impl) allowRegistration(principal authmodels.AuthenticatedPrincipal, permission string, orgID uuid.UUID) error {
 	catalog := acl.Global()
 	if catalog == nil {
 		return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL)
 	}
-	ap := toACLPrincipal(principal)
-	for _, m := range principal.Memberships {
-		orgID := m.OrgID
-		if catalog.Authorize(ap, "staff.read", &orgID) {
-			return nil
-		}
+	if catalog.Authorize(toACLPrincipal(principal), permission, &orgID) {
+		return nil
 	}
 	return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
 }
 
-func (s *impl) assertStaffWrite(principal authmodels.AuthenticatedPrincipal) error {
-	if s.isGlobalAdmin(principal) {
-		return nil
+func (s *impl) authorizeRegistration(ctx context.Context, principal authmodels.AuthenticatedPrincipal, permission string) error {
+	orgID, err := s.registrationOrgID(ctx)
+	if err != nil {
+		return err
 	}
-	catalog := acl.Global()
-	if catalog == nil {
-		return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL)
-	}
-	ap := toACLPrincipal(principal)
-	for _, m := range principal.Memberships {
-		orgID := m.OrgID
-		if catalog.Authorize(ap, "staff.write", &orgID) {
-			return nil
-		}
-	}
-	return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
+	return s.allowRegistration(principal, permission, orgID)
 }
 
 func internalErr(err error) error {
@@ -84,8 +75,13 @@ func acmUnavailable() error {
 		SetCustAppError(custerr.SetMessage("acm compute database is not configured"))
 }
 
-func (s *impl) stayByEmail(ctx context.Context) (map[string]*repo.Allotment, error) {
-	out := map[string]*repo.Allotment{}
+func snapshotMissing() error {
+	return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_SERVICE_UNAVAILABLE).
+		SetCustAppError(custerr.SetMessage("registrations have not been synced"))
+}
+
+func (s *impl) stayByEmail(ctx context.Context) (map[string]*accrepo.Allotment, error) {
+	out := map[string]*accrepo.Allotment{}
 	org, err := s.store.GetAccommodationRepo().GetOrganizationBySlug(ctx, accmodels.OrgSlugAccommodation)
 	if err != nil {
 		return nil, internalErr(err)
@@ -107,53 +103,149 @@ func (s *impl) stayByEmail(ctx context.Context) (map[string]*repo.Allotment, err
 	return out, nil
 }
 
-func registrationDTO(att acmcompute.Attendee, stay *repo.Allotment) models.RegistrationDTO {
-	ids := att.RegistrationTxnIDs
+func registrationDTO(row regrepo.Registration, stay *accrepo.Allotment, detail bool) models.RegistrationDTO {
+	dto := models.RegistrationDTO{
+		Email:    row.EmailNormalized,
+		Name:     row.Name,
+		Phone:    row.Phone,
+		Category: row.Category,
+		Status:   row.Status,
+	}
+	if !detail {
+		return dto
+	}
+	ids := row.RegistrationTransactionIDs
 	if ids == nil {
 		ids = []string{}
 	}
-	dto := models.RegistrationDTO{
-		Email:                      att.Email,
-		Name:                       att.Name,
-		Phone:                      att.Phone,
-		Category:                   att.Category,
-		Status:                     att.Status,
-		RegistrationTransactionIDs: ids,
-	}
-	if stay == nil {
-		return dto
-	}
-	dto.Stay = &models.RegistrationStayDTO{
-		AllotmentID: stay.ID,
-		RoomID:      stay.RoomID,
-		Status:      stay.Status,
-		Source:      stay.Source,
-		CheckInAt:   stay.CheckInAt,
-		CheckOutAt:  stay.CheckOutAt,
-	}
-	return dto
-}
-
-func registrationMatches(dto models.RegistrationDTO, needle string) bool {
-	if strings.Contains(strings.ToLower(dto.Name), needle) {
-		return true
-	}
-	if strings.Contains(strings.ToLower(dto.Email), needle) {
-		return true
-	}
-	if strings.Contains(strings.ToLower(dto.Category), needle) {
-		return true
-	}
-	if strings.Contains(strings.ToLower(dto.Status), needle) {
-		return true
-	}
-	if dto.Phone != nil && strings.Contains(strings.ToLower(*dto.Phone), needle) {
-		return true
-	}
-	for _, id := range dto.RegistrationTransactionIDs {
-		if strings.Contains(strings.ToLower(id), needle) {
-			return true
+	dto.RegistrationTransactionIDs = ids
+	if stay != nil {
+		dto.Stay = &models.RegistrationStayDTO{
+			AllotmentID: stay.ID,
+			RoomID:      stay.RoomID,
+			Status:      stay.Status,
+			Source:      stay.Source,
+			CheckInAt:   stay.CheckInAt,
+			CheckOutAt:  stay.CheckOutAt,
 		}
 	}
-	return false
+	return dto.AsDetail()
+}
+
+func (s *impl) loadRegistrations(
+	ctx context.Context,
+	q models.ListRegistrationsQuery,
+	detail bool,
+) (models.ListRegistrationsResponse, error) {
+	out := models.ListRegistrationsResponse{Registrations: []models.RegistrationDTO{}}
+	repo := s.store.GetRegistrationRepo()
+	snap, err := repo.GetRevenue(ctx)
+	if err != nil {
+		return out, internalErr(err)
+	}
+	if snap == nil {
+		return out, snapshotMissing()
+	}
+	rows, err := repo.List(ctx, q.Q, q.Status)
+	if err != nil {
+		return out, internalErr(err)
+	}
+	var stayByEmail map[string]*accrepo.Allotment
+	if detail {
+		stayByEmail, err = s.stayByEmail(ctx)
+		if err != nil {
+			return out, err
+		}
+	}
+	for _, row := range rows {
+		var stay *accrepo.Allotment
+		if stayByEmail != nil {
+			stay = stayByEmail[row.EmailNormalized]
+		}
+		out.Registrations = append(out.Registrations, registrationDTO(row, stay, detail))
+	}
+	return out, nil
+}
+
+func (s *impl) loadRevenue(ctx context.Context) (models.RevenueDTO, error) {
+	out := emptyRevenue()
+	snap, err := s.store.GetRegistrationRepo().GetRevenue(ctx)
+	if err != nil {
+		return out, internalErr(err)
+	}
+	if snap == nil {
+		return out, snapshotMissing()
+	}
+	if err := json.Unmarshal(snap.Payload, &out); err != nil {
+		return emptyRevenue(), internalErr(err)
+	}
+	return normalizeRevenue(out), nil
+}
+
+func emptyRevenue() models.RevenueDTO {
+	return models.RevenueDTO{
+		Currency:               "INR",
+		ByPurpose:              []models.PurposeRevenueDTO{},
+		RegistrationByCategory: []models.CategoryRevenueDTO{},
+		Receipts:               []models.RevenueReceiptDTO{},
+	}
+}
+
+func normalizeRevenue(in models.RevenueDTO) models.RevenueDTO {
+	if in.Currency == "" {
+		in.Currency = "INR"
+	}
+	if in.ByPurpose == nil {
+		in.ByPurpose = []models.PurposeRevenueDTO{}
+	}
+	if in.RegistrationByCategory == nil {
+		in.RegistrationByCategory = []models.CategoryRevenueDTO{}
+	}
+	if in.Receipts == nil {
+		in.Receipts = []models.RevenueReceiptDTO{}
+	}
+	return in
+}
+
+func revenueDTO(rev acmcompute.Revenue) models.RevenueDTO {
+	out := emptyRevenue()
+	out.Currency = rev.Currency
+	out.Earned = moneyDTO(rev.Earned)
+	out.Failed = moneyDTO(rev.Failed)
+	for _, item := range rev.ByPurpose {
+		out.ByPurpose = append(out.ByPurpose, models.PurposeRevenueDTO{
+			Purpose:  item.Purpose,
+			MoneyDTO: moneyDTO(item.Money),
+		})
+	}
+	for _, item := range rev.RegistrationByCategory {
+		out.RegistrationByCategory = append(out.RegistrationByCategory, models.CategoryRevenueDTO{
+			Category: item.Category,
+			MoneyDTO: moneyDTO(item.Money),
+		})
+	}
+	for _, item := range rev.Receipts {
+		out.Receipts = append(out.Receipts, models.RevenueReceiptDTO{
+			Purpose:       item.Purpose,
+			Category:      item.Category,
+			Name:          item.Name,
+			Email:         item.Email,
+			Phone:         item.Phone,
+			TransactionID: item.TransactionID,
+			Amount:        item.Amount,
+			GST:           item.GST,
+			AmountWithGST: item.AmountWithGST,
+			PaidAt:        item.PaidAt,
+		})
+	}
+	return out
+}
+
+func moneyDTO(m acmcompute.Money) models.MoneyDTO {
+	return models.MoneyDTO{
+		Payments:      m.Payments,
+		Amount:        m.Amount,
+		GST:           m.GST,
+		AmountWithGST: m.AmountWithGST,
+	}
 }

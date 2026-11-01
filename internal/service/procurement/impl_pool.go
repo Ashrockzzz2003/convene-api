@@ -2,11 +2,11 @@ package procurement
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
 	repo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/procurement"
-	"github.com/IAmRiteshKoushik/convene-platform/internal/infra/acmcompute"
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/procurement"
 )
@@ -16,8 +16,12 @@ func (s *impl) Summary(
 	principal authmodels.AuthenticatedPrincipal,
 ) (models.PoolSummaryDTO, error) {
 	var out models.PoolSummaryDTO
-	if !s.anyMembership(principal) {
-		return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN)
+	financeOrgID, err := s.store.GetProcurementRepo().GetOrganizationBySlug(ctx, models.OrgSlugFinance)
+	if err != nil {
+		return out, internalErr(err)
+	}
+	if err := s.authorize(principal, "procurement.read", &financeOrgID); err != nil {
+		return out, err
 	}
 	income, pendingPaise, dispatchedPaise, err := s.registrationPool(ctx)
 	if err != nil {
@@ -31,11 +35,19 @@ func (s *impl) Summary(
 }
 
 func (s *impl) registrationPool(ctx context.Context) (incomeRupees, pendingPaise, dispatchedPaise int64, err error) {
-	if !acmcompute.Configured() {
-		return 0, 0, 0, acmUnavailable()
-	}
-	rev, err := acmcompute.Global().Revenue(ctx)
+	snap, err := s.store.GetRegistrationRepo().GetRevenue(ctx)
 	if err != nil {
+		return 0, 0, 0, internalErr(err)
+	}
+	if snap == nil {
+		return 0, 0, 0, snapshotMissing()
+	}
+	var payload struct {
+		Earned struct {
+			AmountWithGST int64 `json:"amount_with_gst"`
+		} `json:"earned"`
+	}
+	if err := json.Unmarshal(snap.Payload, &payload); err != nil {
 		return 0, 0, 0, internalErr(err)
 	}
 	rows, err := s.store.GetProcurementRepo().ListApprovedProcurementPools(ctx)
@@ -47,7 +59,7 @@ func (s *impl) registrationPool(ctx context.Context) (incomeRupees, pendingPaise
 		pendingPaise += class.PoolPendingCents
 		dispatchedPaise += class.PoolDispatchedCents
 	}
-	return rev.Earned.AmountWithGST, pendingPaise, dispatchedPaise, nil
+	return payload.Earned.AmountWithGST, pendingPaise, dispatchedPaise, nil
 }
 
 func snapshotFromPool(row repo.ProcurementPool) SpendSnapshot {
@@ -111,9 +123,9 @@ func internalErr(err error) error {
 		SetCustAppError(custerr.SetErr(err))
 }
 
-func acmUnavailable() error {
+func snapshotMissing() error {
 	return custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_SERVICE_UNAVAILABLE).
-		SetCustAppError(custerr.SetMessage("acm compute database is not configured"))
+		SetCustAppError(custerr.SetMessage("registrations have not been synced"))
 }
 
 func belowDispatchMessage(next *int64, floor int64) string {

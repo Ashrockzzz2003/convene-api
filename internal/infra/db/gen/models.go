@@ -5,6 +5,8 @@
 package dbqueries
 
 import (
+	"encoding/json"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -149,6 +151,22 @@ type BillTimeline struct {
 	Detail      pgtype.Text      `db:"detail" json:"detail"`
 	ActorUserID uuid.UUID        `db:"actor_user_id" json:"actor_user_id"`
 	OccurredAt  pgtype.Timestamp `db:"occurred_at" json:"occurred_at"`
+}
+
+type ConferenceRegistration struct {
+	EmailNormalized            string           `db:"email_normalized" json:"email_normalized"`
+	Name                       string           `db:"name" json:"name"`
+	Phone                      pgtype.Text      `db:"phone" json:"phone"`
+	Category                   string           `db:"category" json:"category"`
+	Status                     string           `db:"status" json:"status"`
+	RegistrationTransactionIds []string         `db:"registration_transaction_ids" json:"registration_transaction_ids"`
+	SyncedAt                   pgtype.Timestamp `db:"synced_at" json:"synced_at"`
+}
+
+type ConferenceRevenue struct {
+	ID       string           `db:"id" json:"id"`
+	Payload  json.RawMessage  `db:"payload" json:"payload"`
+	SyncedAt pgtype.Timestamp `db:"synced_at" json:"synced_at"`
 }
 
 type Event struct {

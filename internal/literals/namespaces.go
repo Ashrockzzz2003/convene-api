@@ -63,6 +63,7 @@ const (
 	RepoPoster         Namespace = "datarepo.poster"
 	RepoApproval       Namespace = "datarepo.approval"
 	RepoAppRelease     Namespace = "datarepo.apprelease"
+	RepoRegistration   Namespace = "datarepo.registration"
 )
 
 const (

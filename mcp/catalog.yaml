@@ -10,12 +10,12 @@ tools:
     method: GET
     path: /users/registrations
     query: [q, status]
-    description: ACM Compute registrants. Query q matches name or email. status is pending or done. Stay is present only when an allotment already exists.
+    description: Cached conference registrants from the last sync. Query q matches name, email, phone, category, or transaction id. status is pending or done. Stay and registration_transaction_ids are included only for registration admins, general admins, and platform admins. Amounts are not on this list.
 
   - name: get_revenue
     method: GET
     path: /users/revenue
-    description: Registration revenue from ACM Compute, in whole rupees. earned.amount_with_gst is the conference total including GST. receipts is each succeeded payment with name, email, purpose, and amount_with_gst. registration_by_category is category totals only. Do not invent a person's fee from their category. Failed payments are in failed, not in income.
+    description: Cached registration revenue from the last sync, in whole rupees. earned.amount_with_gst is the conference total including GST. receipts is each succeeded payment with name, email, purpose, and amount_with_gst. registration_by_category is category totals only. Do not invent a person's fee from their category. Failed payments are in failed, not in income. Empty until POST /users/sync.
 
   - name: list_procurements
     method: GET
@@ -25,7 +25,7 @@ tools:
   - name: procurement_summary
     method: GET
     path: /procurement/summary
-    description: Conference pool in whole rupees. income_rupees is registration income. available_rupees is income minus dispatched. pending_dispatch_rupees is approved spend not yet dispatched.
+    description: Conference pool in whole rupees. income_rupees is registration income from the last sync snapshot. available_rupees is income minus dispatched. pending_dispatch_rupees is approved spend not yet dispatched. Finance org only.
 
   - name: get_bill
     method: GET

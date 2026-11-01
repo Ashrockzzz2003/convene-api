@@ -1,7 +1,7 @@
 -- Development ACL seed: vertical orgs + permission/role catalog.
 -- Must stay in lockstep with config/acl/roles.yaml.
 --
--- Primary vertical orgs: hall, transport, accommodation, finance, pr
+-- Primary vertical orgs: hall, transport, accommodation, finance, pr, registration
 -- Extra seeded orgs (same admin/member roles): design, food, sponsor
 -- Roles: admin (ORGANIZATION), member (ORGANIZATION), general_admin (PLATFORM)
 -- venue.write is general_admin only (plus super-admin flag bypass).
@@ -19,7 +19,8 @@ INSERT INTO org (id, name, slug, state, created_at, updated_at) VALUES
   ('0198c2d1-0000-7000-8000-000000000005', 'Design', 'design', 'active', now(), now()),
   ('0198c2d1-0000-7000-8000-000000000006', 'Finance', 'finance', 'active', now(), now()),
   ('0198c2d1-0000-7000-8000-000000000007', 'Food', 'food', 'active', now(), now()),
-  ('0198c2d1-0000-7000-8000-000000000008', 'Sponsor', 'sponsor', 'active', now(), now())
+  ('0198c2d1-0000-7000-8000-000000000008', 'Sponsor', 'sponsor', 'active', now(), now()),
+  ('0198c2d1-0000-7000-8000-000000000009', 'Registrations', 'registration', 'active', now(), now())
 ON CONFLICT (slug) DO UPDATE
 SET
   name = EXCLUDED.name,
@@ -65,7 +66,10 @@ INSERT INTO permission (id, resource, action, description, created_at) VALUES
   ('0198c2d2-0000-7000-8000-000000000020', 'bill', 'write', NULL, now()),
   ('0198c2d2-0000-7000-8000-000000000021', 'poster', 'read', NULL, now()),
   ('0198c2d2-0000-7000-8000-000000000022', 'poster', 'write', NULL, now()),
-  ('0198c2d2-0000-7000-8000-000000000023', 'poster', 'review', NULL, now())
+  ('0198c2d2-0000-7000-8000-000000000023', 'poster', 'review', NULL, now()),
+  ('0198c2d2-0000-7000-8000-000000000025', 'registration', 'read', NULL, now()),
+  ('0198c2d2-0000-7000-8000-000000000026', 'registration', 'detail', NULL, now()),
+  ('0198c2d2-0000-7000-8000-000000000027', 'registration', 'sync', NULL, now())
 ON CONFLICT (resource, action) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
@@ -137,7 +141,9 @@ WHERE r.name = 'admin'
       ('procurement', 'read'), ('procurement', 'write'), ('procurement', 'approve'), ('procurement', 'comment'),
       ('bill', 'read'), ('bill', 'write'),
       -- pr
-      ('poster', 'read'), ('poster', 'write'), ('poster', 'review')
+      ('poster', 'read'), ('poster', 'write'), ('poster', 'review'),
+      -- registration
+      ('registration', 'read'), ('registration', 'detail'), ('registration', 'sync')
     )
   );
 
@@ -162,7 +168,8 @@ WHERE r.name = 'general_admin'
       ('accommodation', 'allot'), ('accommodation', 'request'),
       ('procurement', 'read'), ('procurement', 'write'), ('procurement', 'approve'), ('procurement', 'comment'),
       ('bill', 'read'), ('bill', 'write'),
-      ('poster', 'read'), ('poster', 'write'), ('poster', 'review')
+      ('poster', 'read'), ('poster', 'write'), ('poster', 'review'),
+      ('registration', 'read'), ('registration', 'detail'), ('registration', 'sync')
     )
   );
 
@@ -188,7 +195,9 @@ WHERE r.name = 'member'
       ('procurement', 'read'), ('procurement', 'comment'),
       ('bill', 'read'),
       -- pr
-      ('poster', 'read'), ('poster', 'write')
+      ('poster', 'read'), ('poster', 'write'),
+      -- registration
+      ('registration', 'read')
     )
   );
 

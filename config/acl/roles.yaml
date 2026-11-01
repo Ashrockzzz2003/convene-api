@@ -14,6 +14,7 @@
 #   accommodation  — stay pools / rooms / allotments
 #   finance        — procurements + bills
 #   pr             — posters / creatives
+#   registration   — cached conference roster and revenue
 #
 # venue.write (create/update/delete venue) is general_admin + super admin only.
 
@@ -61,6 +62,10 @@ permissions:
   - poster.read
   - poster.write
   - poster.review
+  # Registration desk (cached ACM roster). detail and sync are admin-only.
+  - registration.read
+  - registration.detail
+  - registration.sync
 
 roles:
   # Union of per-vertical admin grants. Org membership decides which org's
@@ -69,7 +74,7 @@ roles:
     scope: ORGANIZATION
     description: >
       Vertical admin within one vertical org. Permissions below are the union
-      across hall / transport / accommodation / finance / pr; Authorize still
+      across hall / transport / accommodation / finance / pr / registration; Authorize still
       requires the resource's org_id to match the membership. No venue CUD.
     permissions:
       # --- hall (HALL venues + events) ---
@@ -112,6 +117,10 @@ roles:
       - poster.read
       - poster.write
       - poster.review
+      # --- registration ---
+      - registration.read
+      - registration.detail
+      - registration.sync
 
   member:
     scope: ORGANIZATION
@@ -148,6 +157,8 @@ roles:
       # --- pr ---
       - poster.read
       - poster.write
+      # --- registration (roster only; no stay, txn ids, revenue, or sync) ---
+      - registration.read
 
   general_admin:
     scope: PLATFORM
@@ -192,3 +203,6 @@ roles:
       - poster.read
       - poster.write
       - poster.review
+      - registration.read
+      - registration.detail
+      - registration.sync
