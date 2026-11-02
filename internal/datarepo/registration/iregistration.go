@@ -5,6 +5,11 @@ import (
 	"time"
 )
 
+type Paper struct {
+	PaperID string `json:"paper_id"`
+	Title   string `json:"title"`
+}
+
 type Registration struct {
 	EmailNormalized            string
 	Name                       string
@@ -12,6 +17,7 @@ type Registration struct {
 	Category                   string
 	Status                     string
 	RegistrationTransactionIDs []string
+	Papers                     []Paper
 	SyncedAt                   time.Time
 }
 
@@ -21,7 +27,7 @@ type RevenueSnapshot struct {
 }
 
 type DataRepo interface {
-	List(ctx context.Context, q, status string) ([]Registration, error)
+	List(ctx context.Context, q, status string, matchPapers bool) ([]Registration, error)
 	GetRevenue(ctx context.Context) (*RevenueSnapshot, error)
 	ReplaceSnapshot(ctx context.Context, rows []Registration, payload []byte, syncedAt time.Time) error
 }

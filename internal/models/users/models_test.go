@@ -37,6 +37,7 @@ func TestRegistrationJSONOmitsDetailUnlessMarked(t *testing.T) {
 		Phone:                      &phone,
 		Category:                   "Students",
 		Status:                     StatusDone,
+		Papers:                     []RegistrationPaperDTO{{PaperID: "24", Title: "A paper"}},
 		RegistrationTransactionIDs: []string{"txn-1"},
 		Stay: &RegistrationStayDTO{
 			AllotmentID: uuid.MustParse("0198c2d1-0000-7000-8000-000000000003"),
@@ -50,17 +51,15 @@ func TestRegistrationJSONOmitsDetailUnlessMarked(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := string(member)
-	for _, forbidden := range []string{"stay", "registration_transaction_ids", "txn-1", "allotment_id"} {
-		if strings.Contains(body, forbidden) {
-			t.Fatalf("member json contains %q: %s", forbidden, body)
-		}
+	if strings.Contains(body, "stay") || strings.Contains(body, "registration_transaction_ids") || strings.Contains(body, "txn-1") || strings.Contains(body, "allotment_id") || strings.Contains(body, "papers") || strings.Contains(body, "paper_id") {
+		t.Fatalf("member json leaked detail: %s", body)
 	}
 	admin, err := json.Marshal(dto.AsDetail())
 	if err != nil {
 		t.Fatal(err)
 	}
 	adminBody := string(admin)
-	if !strings.Contains(adminBody, "registration_transaction_ids") || !strings.Contains(adminBody, "stay") {
+	if !strings.Contains(adminBody, "registration_transaction_ids") || !strings.Contains(adminBody, "stay") || !strings.Contains(adminBody, `"paper_id":"24"`) {
 		t.Fatalf("detail json: %s", adminBody)
 	}
 }

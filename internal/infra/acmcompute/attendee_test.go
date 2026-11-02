@@ -175,3 +175,31 @@ func TestGroupAttendees_SkipsBlankEmail(t *testing.T) {
 		t.Fatalf("expected empty, got %+v", got)
 	}
 }
+
+func TestGroupAttendees_KeepsMultiplePapersAndDropsCancelled(t *testing.T) {
+	id10 := "10"
+	title10 := "First paper"
+	idW1 := "W1"
+	titleW1 := "Workshop"
+	id35 := "35"
+	title35 := "Dropped"
+	got := GroupAttendees([]attendeeRow{
+		{Name: "Ada", Email: "ada@example.com", Category: "Paper Authors (ACM)", Status: "paid", PaperPublicID: &idW1, PaperTitle: &titleW1},
+		{Name: "Ada", Email: "ada@example.com", Category: "Paper Authors (ACM)", Status: "paid", PaperPublicID: &id10, PaperTitle: &title10},
+		{Name: "Ada", Email: "ada@example.com", Category: "Paper Authors (ACM)", Status: "paid", PaperPublicID: &id10, PaperTitle: &title10},
+		{Name: "Ada", Email: "ada@example.com", Category: "Attendee – Students (Non-ACM)", Status: "cancelled", PaperPublicID: &id35, PaperTitle: &title35},
+	})
+	if len(got) != 1 {
+		t.Fatalf("attendees: %d", len(got))
+	}
+	papers := got[0].Papers
+	if len(papers) != 2 {
+		t.Fatalf("papers: %+v", papers)
+	}
+	if papers[0].PaperID != "10" || papers[0].Title != "First paper" {
+		t.Fatalf("first: %+v", papers[0])
+	}
+	if papers[1].PaperID != "W1" || papers[1].Title != "Workshop" {
+		t.Fatalf("second: %+v", papers[1])
+	}
+}

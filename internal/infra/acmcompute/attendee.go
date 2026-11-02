@@ -1,6 +1,7 @@
 package acmcompute
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/textutils"
@@ -22,6 +23,15 @@ type attendeeRow struct {
 	Status                string  `db:"status"`
 	RegistrationTxnID     *string `db:"registration_txn_id"`
 	RegistrationTxnStatus *string `db:"registration_txn_status"`
+	PaperPublicID         *string `db:"paper_public_id"`
+	PaperTitle            *string `db:"paper_title"`
+}
+
+// Paper is one conference paper a registration points at. PaperID is the
+// public identifier (for example "24" or "W1"), not the ACM row UUID.
+type Paper struct {
+	PaperID string
+	Title   string
 }
 
 type Attendee struct {
@@ -31,6 +41,7 @@ type Attendee struct {
 	Category           string
 	Status             string
 	RegistrationTxnIDs []string
+	Papers             []Paper
 }
 
 func MapStatus(acm string) string {
@@ -129,14 +140,71 @@ func GroupAttendees(rows []attendeeRow) []Attendee {
 		if txnID := trimPtr(row.RegistrationTxnID); txnID != nil && succeededTxn(row.RegistrationTxnStatus) {
 			att.RegistrationTxnIDs = appendUnique(att.RegistrationTxnIDs, *txnID)
 		}
+		if !cancelledRegistration(row.Status) {
+			att.Papers = appendPaper(att.Papers, trimPtr(row.PaperPublicID), trimPtr(row.PaperTitle))
+		}
 	}
 	out := make([]Attendee, 0, len(order))
 	for _, email := range order {
-		out = append(out, *byEmail[email])
+		att := *byEmail[email]
+		sortPapers(att.Papers)
+		out = append(out, att)
 	}
 	return out
 }
 
+func cancelledRegistration(status string) bool {
+	return strings.EqualFold(strings.TrimSpace(status), "cancelled")
+}
+
+func appendPaper(papers []Paper, id, title *string) []Paper {
+	if id == nil {
+		return papers
+	}
+	paperID := strings.TrimSpace(*id)
+	if paperID == "" {
+		return papers
+	}
+	for _, existing := range papers {
+		if existing.PaperID == paperID {
+			return papers
+		}
+	}
+	name := ""
+	if title != nil {
+		name = strings.TrimSpace(*title)
+	}
+	return append(papers, Paper{PaperID: paperID, Title: name})
+}
+
+func sortPapers(papers []Paper) {
+	for i := 1; i < len(papers); i++ {
+		item := papers[i]
+		j := i
+		for j > 0 && paperIDLess(item.PaperID, papers[j-1].PaperID) {
+			papers[j] = papers[j-1]
+			j--
+		}
+		papers[j] = item
+	}
+}
+
+func paperIDLess(a, b string) bool {
+	an, aErr := strconv.Atoi(a)
+	bn, bErr := strconv.Atoi(b)
+	aOK := aErr == nil
+	bOK := bErr == nil
+	switch {
+	case aOK && bOK:
+		return an < bn
+	case aOK:
+		return true
+	case bOK:
+		return false
+	default:
+		return a < b
+	}
+}
 func succeededTxn(status *string) bool {
 	if status == nil {
 		return false

@@ -104,6 +104,13 @@ func (s *impl) stayByEmail(ctx context.Context) (map[string]*accrepo.Allotment, 
 }
 
 func registrationDTO(row regrepo.Registration, stay *accrepo.Allotment, detail bool) models.RegistrationDTO {
+	papers := make([]models.RegistrationPaperDTO, 0, len(row.Papers))
+	for _, paper := range row.Papers {
+		papers = append(papers, models.RegistrationPaperDTO{
+			PaperID: paper.PaperID,
+			Title:   paper.Title,
+		})
+	}
 	dto := models.RegistrationDTO{
 		Email:    row.EmailNormalized,
 		Name:     row.Name,
@@ -114,6 +121,7 @@ func registrationDTO(row regrepo.Registration, stay *accrepo.Allotment, detail b
 	if !detail {
 		return dto
 	}
+	dto.Papers = papers
 	ids := row.RegistrationTransactionIDs
 	if ids == nil {
 		ids = []string{}
@@ -146,7 +154,7 @@ func (s *impl) loadRegistrations(
 	if snap == nil {
 		return out, snapshotMissing()
 	}
-	rows, err := repo.List(ctx, q.Q, q.Status)
+	rows, err := repo.List(ctx, q.Q, q.Status, detail)
 	if err != nil {
 		return out, internalErr(err)
 	}

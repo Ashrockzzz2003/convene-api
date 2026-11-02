@@ -2,6 +2,7 @@ package registrationrepo
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -22,10 +23,11 @@ func NewRepo(dbtx dbqueries.DBTX, log *logger.Logger) DataRepo {
 	return &repoImpl{dbtx: dbtx, log: log.Named(literals.RepoRegistration)}
 }
 
-func (r *repoImpl) List(ctx context.Context, q, status string) ([]Registration, error) {
+func (r *repoImpl) List(ctx context.Context, q, status string, matchPapers bool) ([]Registration, error) {
 	rows, err := dbqueries.New().ListConferenceRegistrations(ctx, r.dbtx, &dbqueries.ListConferenceRegistrationsParams{
-		Status: optionalText(status),
-		Q:      optionalText(q),
+		Status:      optionalText(status),
+		Q:           optionalText(q),
+		MatchPapers: matchPapers,
 	})
 	if err != nil {
 		return nil, err
@@ -39,6 +41,10 @@ func (r *repoImpl) List(ctx context.Context, q, status string) ([]Registration, 
 		if ids == nil {
 			ids = []string{}
 		}
+		papers, err := decodePapers(row.Papers)
+		if err != nil {
+			return nil, err
+		}
 		out = append(out, Registration{
 			EmailNormalized:            row.EmailNormalized,
 			Name:                       row.Name,
@@ -46,6 +52,7 @@ func (r *repoImpl) List(ctx context.Context, q, status string) ([]Registration, 
 			Category:                   row.Category,
 			Status:                     row.Status,
 			RegistrationTransactionIDs: ids,
+			Papers:                     papers,
 			SyncedAt:                   fromPgTime(row.SyncedAt),
 		})
 	}
@@ -80,6 +87,10 @@ func (r *repoImpl) ReplaceSnapshot(ctx context.Context, rows []Registration, pay
 		if ids == nil {
 			ids = []string{}
 		}
+		papers, err := encodePapers(row.Papers)
+		if err != nil {
+			return err
+		}
 		if err := q.InsertConferenceRegistration(ctx, r.dbtx, &dbqueries.InsertConferenceRegistrationParams{
 			EmailNormalized:            row.EmailNormalized,
 			Name:                       row.Name,
@@ -87,6 +98,7 @@ func (r *repoImpl) ReplaceSnapshot(ctx context.Context, rows []Registration, pay
 			Category:                   row.Category,
 			Status:                     row.Status,
 			RegistrationTransactionIds: ids,
+			Papers:                     papers,
 			SyncedAt:                   synced,
 		}); err != nil {
 			return err
@@ -96,6 +108,27 @@ func (r *repoImpl) ReplaceSnapshot(ctx context.Context, rows []Registration, pay
 		Payload:  payload,
 		SyncedAt: synced,
 	})
+}
+
+func encodePapers(papers []Paper) (json.RawMessage, error) {
+	if papers == nil {
+		papers = []Paper{}
+	}
+	return json.Marshal(papers)
+}
+
+func decodePapers(raw json.RawMessage) ([]Paper, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return []Paper{}, nil
+	}
+	var papers []Paper
+	if err := json.Unmarshal(raw, &papers); err != nil {
+		return nil, err
+	}
+	if papers == nil {
+		return []Paper{}, nil
+	}
+	return papers, nil
 }
 
 func optionalText(s string) pgtype.Text {

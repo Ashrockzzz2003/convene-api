@@ -9,13 +9,17 @@ SELECT
   r.category,
   r.status,
   p.txn_id AS registration_txn_id,
-  p.txn_status AS registration_txn_status
+  p.txn_status AS registration_txn_status,
+  pap.paper_id AS paper_public_id,
+  pap.title AS paper_title
 FROM registration r
 JOIN "user" u
   ON u.id = r.user_id
 LEFT JOIN payment p
   ON p.registration_id = r.id
  AND p.purpose = 'registration'
+LEFT JOIN paper pap
+  ON pap.id = r.paper_id
 ORDER BY u.email ASC, p.txn_id ASC
 `
 

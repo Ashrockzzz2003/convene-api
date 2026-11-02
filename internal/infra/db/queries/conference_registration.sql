@@ -6,6 +6,7 @@ SELECT
   category,
   status,
   registration_transaction_ids,
+  papers,
   synced_at
 FROM conference_registration
 WHERE (
@@ -19,6 +20,15 @@ WHERE (
     OR strpos(lower(category), lower(sqlc.narg('q')::text)) > 0
     OR strpos(lower(coalesce(phone, '')), lower(sqlc.narg('q')::text)) > 0
     OR strpos(lower(array_to_string(registration_transaction_ids, ' ')), lower(sqlc.narg('q')::text)) > 0
+    OR (
+      sqlc.arg('match_papers')::boolean
+      AND EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements(papers) AS paper
+        WHERE strpos(lower(paper->>'paper_id'), lower(sqlc.narg('q')::text)) > 0
+          OR strpos(lower(coalesce(paper->>'title', '')), lower(sqlc.narg('q')::text)) > 0
+      )
+    )
   )
 ORDER BY
   lower(name),
@@ -35,9 +45,10 @@ INSERT INTO conference_registration (
   category,
   status,
   registration_transaction_ids,
+  papers,
   synced_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7
+  $1, $2, $3, $4, $5, $6, $7, $8
 );
 
 -- name: GetConferenceRevenue :one

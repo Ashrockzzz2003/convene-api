@@ -160,6 +160,7 @@ type ConferenceRegistration struct {
 	Category                   string           `db:"category" json:"category"`
 	Status                     string           `db:"status" json:"status"`
 	RegistrationTransactionIds []string         `db:"registration_transaction_ids" json:"registration_transaction_ids"`
+	Papers                     json.RawMessage  `db:"papers" json:"papers"`
 	SyncedAt                   pgtype.Timestamp `db:"synced_at" json:"synced_at"`
 }
 

@@ -7,6 +7,7 @@ CREATE TABLE "conference_registration" (
   "category" TEXT NOT NULL,
   "status" TEXT NOT NULL,
   "registration_transaction_ids" TEXT[] NOT NULL DEFAULT '{}',
+  "papers" JSONB NOT NULL DEFAULT '[]',
   "synced_at" TIMESTAMP NOT NULL
 );
 

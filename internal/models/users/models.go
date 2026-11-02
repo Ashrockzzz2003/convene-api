@@ -47,46 +47,62 @@ type RegistrationStayDTO struct {
 	CheckOutAt  time.Time `json:"check_out_at"`
 }
 
+type RegistrationPaperDTO struct {
+	PaperID string `json:"paper_id"`
+	Title   string `json:"title"`
+}
+
 type RegistrationDTO struct {
-	Email                      string               `json:"email"`
-	Name                       string               `json:"name"`
-	Phone                      *string              `json:"phone,omitempty"`
-	Category                   string               `json:"category"`
-	Status                     string               `json:"status"`
-	RegistrationTransactionIDs []string             `json:"registration_transaction_ids"`
-	Stay                       *RegistrationStayDTO `json:"stay,omitempty"`
+	Email                      string                 `json:"email"`
+	Name                       string                 `json:"name"`
+	Phone                      *string                `json:"phone,omitempty"`
+	Category                   string                 `json:"category"`
+	Status                     string                 `json:"status"`
+	Papers                     []RegistrationPaperDTO `json:"papers"`
+	RegistrationTransactionIDs []string               `json:"registration_transaction_ids"`
+	Stay                       *RegistrationStayDTO   `json:"stay,omitempty"`
 	// includeDetail is the only switch that emits stay and transaction ids.
 	includeDetail bool
 }
 
 // AsDetail marks a roster row for the admin response. Member rows stay unmarked
-// so stay and transaction ids are left out of the JSON.
+// so papers, stay, and transaction ids are left out of the JSON.
 func (d RegistrationDTO) AsDetail() RegistrationDTO {
 	d.includeDetail = true
 	return d
 }
 
+func papersOrEmpty(papers []RegistrationPaperDTO) []RegistrationPaperDTO {
+	if papers == nil {
+		return []RegistrationPaperDTO{}
+	}
+	return papers
+}
+
 func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 	phone := d.Phone
+	papers := papersOrEmpty(d.Papers)
 	if d.includeDetail {
 		ids := d.RegistrationTransactionIDs
 		if ids == nil {
 			ids = []string{}
 		}
 		return json.Marshal(struct {
-			Email                      string               `json:"email"`
-			Name                       string               `json:"name"`
-			Phone                      *string              `json:"phone,omitempty"`
-			Category                   string               `json:"category"`
-			Status                     string               `json:"status"`
-			RegistrationTransactionIDs []string             `json:"registration_transaction_ids"`
-			Stay                       *RegistrationStayDTO `json:"stay,omitempty"`
+			Email                      string                 `json:"email"`
+			Name                       string                 `json:"name"`
+			Phone                      *string                `json:"phone,omitempty"`
+			Category                   string                 `json:"category"`
+			Status                     string                 `json:"status"`
+			Papers                     []RegistrationPaperDTO `json:"papers"`
+			RegistrationTransactionIDs []string               `json:"registration_transaction_ids"`
+			Stay                       *RegistrationStayDTO   `json:"stay,omitempty"`
 		}{
 			Email:                      d.Email,
 			Name:                       d.Name,
 			Phone:                      phone,
 			Category:                   d.Category,
 			Status:                     d.Status,
+			Papers:                     papers,
 			RegistrationTransactionIDs: ids,
 			Stay:                       d.Stay,
 		})

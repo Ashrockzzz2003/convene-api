@@ -45,6 +45,13 @@ func (s *impl) SyncRegistrations(
 		if ids == nil {
 			ids = []string{}
 		}
+		papers := make([]regrepo.Paper, 0, len(att.Papers))
+		for _, paper := range att.Papers {
+			papers = append(papers, regrepo.Paper{
+				PaperID: paper.PaperID,
+				Title:   paper.Title,
+			})
+		}
 		rows = append(rows, regrepo.Registration{
 			EmailNormalized:            att.Email,
 			Name:                       att.Name,
@@ -52,6 +59,7 @@ func (s *impl) SyncRegistrations(
 			Category:                   att.Category,
 			Status:                     att.Status,
 			RegistrationTransactionIDs: ids,
+			Papers:                     papers,
 		})
 	}
 	now := time.Now().UTC()

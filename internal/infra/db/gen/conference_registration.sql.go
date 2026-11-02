@@ -45,9 +45,10 @@ INSERT INTO conference_registration (
   category,
   status,
   registration_transaction_ids,
+  papers,
   synced_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7
+  $1, $2, $3, $4, $5, $6, $7, $8
 )
 `
 
@@ -58,6 +59,7 @@ type InsertConferenceRegistrationParams struct {
 	Category                   string           `db:"category" json:"category"`
 	Status                     string           `db:"status" json:"status"`
 	RegistrationTransactionIds []string         `db:"registration_transaction_ids" json:"registration_transaction_ids"`
+	Papers                     json.RawMessage  `db:"papers" json:"papers"`
 	SyncedAt                   pgtype.Timestamp `db:"synced_at" json:"synced_at"`
 }
 
@@ -69,6 +71,7 @@ func (q *Queries) InsertConferenceRegistration(ctx context.Context, db DBTX, arg
 		arg.Category,
 		arg.Status,
 		arg.RegistrationTransactionIds,
+		arg.Papers,
 		arg.SyncedAt,
 	)
 	return err
@@ -82,6 +85,7 @@ SELECT
   category,
   status,
   registration_transaction_ids,
+  papers,
   synced_at
 FROM conference_registration
 WHERE (
@@ -95,6 +99,15 @@ WHERE (
     OR strpos(lower(category), lower($2::text)) > 0
     OR strpos(lower(coalesce(phone, '')), lower($2::text)) > 0
     OR strpos(lower(array_to_string(registration_transaction_ids, ' ')), lower($2::text)) > 0
+    OR (
+      $3::boolean
+      AND EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements(papers) AS paper
+        WHERE strpos(lower(paper->>'paper_id'), lower($2::text)) > 0
+          OR strpos(lower(coalesce(paper->>'title', '')), lower($2::text)) > 0
+      )
+    )
   )
 ORDER BY
   lower(name),
@@ -102,12 +115,13 @@ ORDER BY
 `
 
 type ListConferenceRegistrationsParams struct {
-	Status pgtype.Text `db:"status" json:"status"`
-	Q      pgtype.Text `db:"q" json:"q"`
+	Status      pgtype.Text `db:"status" json:"status"`
+	Q           pgtype.Text `db:"q" json:"q"`
+	MatchPapers bool        `db:"match_papers" json:"match_papers"`
 }
 
 func (q *Queries) ListConferenceRegistrations(ctx context.Context, db DBTX, arg *ListConferenceRegistrationsParams) ([]*ConferenceRegistration, error) {
-	rows, err := db.Query(ctx, listConferenceRegistrations, arg.Status, arg.Q)
+	rows, err := db.Query(ctx, listConferenceRegistrations, arg.Status, arg.Q, arg.MatchPapers)
 	if err != nil {
 		return nil, err
 	}
@@ -122,6 +136,7 @@ func (q *Queries) ListConferenceRegistrations(ctx context.Context, db DBTX, arg 
 			&i.Category,
 			&i.Status,
 			&i.RegistrationTransactionIds,
+			&i.Papers,
 			&i.SyncedAt,
 		); err != nil {
 			return nil, err
