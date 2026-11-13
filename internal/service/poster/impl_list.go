@@ -73,7 +73,11 @@ func (s *impl) List(
 	sortHeadsByUpdatedAt(rows)
 	out.Posters = make([]models.PosterDTO, 0, len(rows))
 	for i := range rows {
-		out.Posters = append(out.Posters, mapSummary(&rows[i]))
+		dto, err := s.enrichListItem(ctx, &rows[i])
+		if err != nil {
+			return out, err
+		}
+		out.Posters = append(out.Posters, dto)
 	}
 	return out, nil
 }

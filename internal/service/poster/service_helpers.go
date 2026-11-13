@@ -340,6 +340,34 @@ func (s *impl) enrichDetail(ctx context.Context, head *repo.Poster) (models.Post
 	return dto, nil
 }
 
+func (s *impl) enrichListItem(ctx context.Context, row *repo.Poster) (models.PosterDTO, error) {
+	dto := mapSummary(row)
+	atts, err := s.store.GetPosterRepo().ListAttachments(ctx, row.ID)
+	if err != nil {
+		return dto, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
+			SetCustAppError(custerr.SetErr(err))
+	}
+	pick := pickListAttachment(atts)
+	if len(pick) == 0 {
+		dto.Attachments = []models.AttachmentDTO{}
+		return dto, nil
+	}
+	dto.Attachments = s.mapAttachmentsWithURL(ctx, pick)
+	return dto, nil
+}
+
+func pickListAttachment(atts []repo.Attachment) []repo.Attachment {
+	if len(atts) == 0 {
+		return nil
+	}
+	for i := len(atts) - 1; i >= 0; i-- {
+		if atts[i].Kind == models.AttachmentImage {
+			return []repo.Attachment{atts[i]}
+		}
+	}
+	return []repo.Attachment{atts[len(atts)-1]}
+}
+
 func mapSummary(row *repo.Poster) models.PosterDTO {
 	return models.PosterDTO{
 		ID:                row.LineageID,
