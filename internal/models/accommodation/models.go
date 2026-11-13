@@ -368,6 +368,22 @@ type ListPoolsResponse struct {
 	Pools []PoolDTO `json:"pools"`
 }
 
+type ComplimentaryStayDTO struct {
+	CheckInAt  time.Time `json:"check_in_at"`
+	CheckOutAt time.Time `json:"check_out_at"`
+}
+
+type AssignCandidateDTO struct {
+	Email             string                `json:"email"`
+	Name              string                `json:"name"`
+	Category          string                `json:"category"`
+	ComplimentaryStay *ComplimentaryStayDTO `json:"complimentary_stay,omitempty"`
+}
+
+type AssignCandidatesResponse struct {
+	Candidates []AssignCandidateDTO `json:"candidates"`
+}
+
 type SelfStatusDTO struct {
 	State       string     `json:"state"`
 	PoolName    *string    `json:"pool_name,omitempty"`

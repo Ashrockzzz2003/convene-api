@@ -26,6 +26,8 @@ type Service interface {
 	MoveRoom(ctx context.Context, principal authmodels.AuthenticatedPrincipal, poolID, roomID uuid.UUID, req *models.MoveRoomRequest) (models.RoomDTO, error)
 	DeleteRoom(ctx context.Context, principal authmodels.AuthenticatedPrincipal, poolID, roomID uuid.UUID) error
 
+	ListAssignCandidates(ctx context.Context, principal authmodels.AuthenticatedPrincipal) (models.AssignCandidatesResponse, error)
+
 	CreateBedAllotment(ctx context.Context, principal authmodels.AuthenticatedPrincipal, poolID, roomID uuid.UUID, req *models.CreateBedAllotmentRequest) (models.BedAllotmentDTO, error)
 	UpdateBedAllotment(ctx context.Context, principal authmodels.AuthenticatedPrincipal, poolID, roomID, allotID uuid.UUID, req *models.UpdateBedAllotmentRequest) (models.BedAllotmentDTO, error)
 	DeleteBedAllotment(ctx context.Context, principal authmodels.AuthenticatedPrincipal, poolID, roomID, allotID uuid.UUID) error
