@@ -3,8 +3,10 @@ package acmcompute
 import (
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/textutils"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const (
@@ -15,16 +17,19 @@ const (
 // attendeeRow is one Neon join row. A user with two registrations or two
 // payment attempts produces multiple rows that GroupAttendees collapses by email.
 type attendeeRow struct {
-	UserID                string  `db:"user_id"`
-	Name                  string  `db:"name"`
-	Email                 string  `db:"email"`
-	PhoneNumber           *string `db:"phone_number"`
-	Category              string  `db:"category"`
-	Status                string  `db:"status"`
-	RegistrationTxnID     *string `db:"registration_txn_id"`
-	RegistrationTxnStatus *string `db:"registration_txn_status"`
-	PaperPublicID         *string `db:"paper_public_id"`
-	PaperTitle            *string `db:"paper_title"`
+	UserID                string      `db:"user_id"`
+	Name                  string      `db:"name"`
+	Email                 string      `db:"email"`
+	PhoneNumber           *string     `db:"phone_number"`
+	Category              string      `db:"category"`
+	Status                string      `db:"status"`
+	RegistrationTxnID     *string     `db:"registration_txn_id"`
+	RegistrationTxnStatus *string     `db:"registration_txn_status"`
+	PaperPublicID         *string     `db:"paper_public_id"`
+	PaperTitle            *string     `db:"paper_title"`
+	ArrivalDate           pgtype.Date `db:"arrival_date"`
+	DepartureDate         pgtype.Date `db:"departure_date"`
+	NeedsAccommodation    bool        `db:"needs_accommodation"`
 }
 
 // Paper is one conference paper a registration points at. PaperID is the
@@ -42,6 +47,9 @@ type Attendee struct {
 	Status             string
 	RegistrationTxnIDs []string
 	Papers             []Paper
+	ArrivalDate        *time.Time
+	DepartureDate      *time.Time
+	NeedsAccommodation bool
 }
 
 func MapStatus(acm string) string {
@@ -126,6 +134,7 @@ func GroupAttendees(rows []attendeeRow) []Attendee {
 				Status:             rowStatus,
 				RegistrationTxnIDs: nil,
 			}
+			copyStayDates(att, row)
 			byEmail[email] = att
 			categoryStatus[email] = rowStatus
 			order = append(order, email)
@@ -135,6 +144,10 @@ func GroupAttendees(rows []attendeeRow) []Attendee {
 			if nextCat != att.Category {
 				att.Category = nextCat
 				categoryStatus[email] = rowStatus
+				copyStayDates(att, row)
+			} else if rowCategory == att.Category && statusRank(rowStatus) >= statusRank(categoryStatus[email]) {
+				categoryStatus[email] = rowStatus
+				copyStayDates(att, row)
 			}
 		}
 		if txnID := trimPtr(row.RegistrationTxnID); txnID != nil && succeededTxn(row.RegistrationTxnStatus) {
@@ -232,5 +245,19 @@ func trimPtr(s *string) *string {
 	if t == "" {
 		return nil
 	}
+	return &t
+}
+
+func copyStayDates(att *Attendee, row attendeeRow) {
+	att.ArrivalDate = fromPgDate(row.ArrivalDate)
+	att.DepartureDate = fromPgDate(row.DepartureDate)
+	att.NeedsAccommodation = row.NeedsAccommodation
+}
+
+func fromPgDate(d pgtype.Date) *time.Time {
+	if !d.Valid {
+		return nil
+	}
+	t := time.Date(d.Time.Year(), d.Time.Month(), d.Time.Day(), 0, 0, 0, 0, time.UTC)
 	return &t
 }

@@ -18,6 +18,9 @@ type Registration struct {
 	Status                     string
 	RegistrationTransactionIDs []string
 	Papers                     []Paper
+	ArrivalDate                *time.Time
+	DepartureDate              *time.Time
+	NeedsAccommodation         bool
 	SyncedAt                   time.Time
 }
 

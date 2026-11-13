@@ -47,20 +47,26 @@ type RegistrationStayDTO struct {
 	CheckOutAt  time.Time `json:"check_out_at"`
 }
 
+type RegistrationComplimentaryStayDTO struct {
+	CheckInAt  time.Time `json:"check_in_at"`
+	CheckOutAt time.Time `json:"check_out_at"`
+}
+
 type RegistrationPaperDTO struct {
 	PaperID string `json:"paper_id"`
 	Title   string `json:"title"`
 }
 
 type RegistrationDTO struct {
-	Email                      string                 `json:"email"`
-	Name                       string                 `json:"name"`
-	Phone                      *string                `json:"phone,omitempty"`
-	Category                   string                 `json:"category"`
-	Status                     string                 `json:"status"`
-	Papers                     []RegistrationPaperDTO `json:"papers"`
-	RegistrationTransactionIDs []string               `json:"registration_transaction_ids"`
-	Stay                       *RegistrationStayDTO   `json:"stay,omitempty"`
+	Email                      string                            `json:"email"`
+	Name                       string                            `json:"name"`
+	Phone                      *string                           `json:"phone,omitempty"`
+	Category                   string                            `json:"category"`
+	Status                     string                            `json:"status"`
+	Papers                     []RegistrationPaperDTO            `json:"papers"`
+	RegistrationTransactionIDs []string                          `json:"registration_transaction_ids"`
+	Stay                       *RegistrationStayDTO              `json:"stay,omitempty"`
+	ComplimentaryStay          *RegistrationComplimentaryStayDTO `json:"complimentary_stay,omitempty"`
 	// includeDetail is the only switch that emits stay and transaction ids.
 	includeDetail bool
 }
@@ -88,14 +94,15 @@ func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 			ids = []string{}
 		}
 		return json.Marshal(struct {
-			Email                      string                 `json:"email"`
-			Name                       string                 `json:"name"`
-			Phone                      *string                `json:"phone,omitempty"`
-			Category                   string                 `json:"category"`
-			Status                     string                 `json:"status"`
-			Papers                     []RegistrationPaperDTO `json:"papers"`
-			RegistrationTransactionIDs []string               `json:"registration_transaction_ids"`
-			Stay                       *RegistrationStayDTO   `json:"stay,omitempty"`
+			Email                      string                            `json:"email"`
+			Name                       string                            `json:"name"`
+			Phone                      *string                           `json:"phone,omitempty"`
+			Category                   string                            `json:"category"`
+			Status                     string                            `json:"status"`
+			Papers                     []RegistrationPaperDTO            `json:"papers"`
+			RegistrationTransactionIDs []string                          `json:"registration_transaction_ids"`
+			Stay                       *RegistrationStayDTO              `json:"stay,omitempty"`
+			ComplimentaryStay          *RegistrationComplimentaryStayDTO `json:"complimentary_stay,omitempty"`
 		}{
 			Email:                      d.Email,
 			Name:                       d.Name,
@@ -105,6 +112,7 @@ func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 			Papers:                     papers,
 			RegistrationTransactionIDs: ids,
 			Stay:                       d.Stay,
+			ComplimentaryStay:          d.ComplimentaryStay,
 		})
 	}
 	return json.Marshal(struct {

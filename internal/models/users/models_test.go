@@ -51,7 +51,7 @@ func TestRegistrationJSONOmitsDetailUnlessMarked(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := string(member)
-	if strings.Contains(body, "stay") || strings.Contains(body, "registration_transaction_ids") || strings.Contains(body, "txn-1") || strings.Contains(body, "allotment_id") || strings.Contains(body, "papers") || strings.Contains(body, "paper_id") {
+	if strings.Contains(body, "stay") || strings.Contains(body, "registration_transaction_ids") || strings.Contains(body, "txn-1") || strings.Contains(body, "allotment_id") || strings.Contains(body, "papers") || strings.Contains(body, "paper_id") || strings.Contains(body, "complimentary") {
 		t.Fatalf("member json leaked detail: %s", body)
 	}
 	admin, err := json.Marshal(dto.AsDetail())

@@ -1,6 +1,11 @@
 package acmcompute
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+)
 
 func TestMapStatus(t *testing.T) {
 	if got := MapStatus("paid"); got != StatusDone {
@@ -201,5 +206,42 @@ func TestGroupAttendees_KeepsMultiplePapersAndDropsCancelled(t *testing.T) {
 	}
 	if papers[1].PaperID != "W1" || papers[1].Title != "Workshop" {
 		t.Fatalf("second: %+v", papers[1])
+	}
+}
+
+func TestGroupAttendees_KeepsWinningCategoryStayDates(t *testing.T) {
+	got := GroupAttendees([]attendeeRow{
+		{
+			Name:     "Ada",
+			Email:    "ada@example.com",
+			Category: "Attendee – Students (Non-ACM)",
+			Status:   "cancelled",
+		},
+		{
+			Name:               "Ada",
+			Email:              "ada@example.com",
+			Category:           "Organizer",
+			Status:             "paid",
+			ArrivalDate:        pgDate(2026, 12, 16),
+			DepartureDate:      pgDate(2026, 12, 20),
+			NeedsAccommodation: false,
+		},
+	})
+	if len(got) != 1 || got[0].Category != "Organizer" {
+		t.Fatalf("got %+v", got)
+	}
+	if got[0].ArrivalDate == nil || !got[0].ArrivalDate.Equal(time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("arrival: %v", got[0].ArrivalDate)
+	}
+	if got[0].DepartureDate == nil || !got[0].DepartureDate.Equal(time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("departure: %v", got[0].DepartureDate)
+	}
+}
+
+func pgDate(year, month, day int) pgtype.Date {
+	return pgtype.Date{
+		Time:             time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC),
+		Valid:            true,
+		InfinityModifier: pgtype.Finite,
 	}
 }

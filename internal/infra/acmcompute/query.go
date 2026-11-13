@@ -11,7 +11,10 @@ SELECT
   p.txn_id AS registration_txn_id,
   p.txn_status AS registration_txn_status,
   pap.paper_id AS paper_public_id,
-  pap.title AS paper_title
+  pap.title AS paper_title,
+  r.arrival_date,
+  r.departure_date,
+  COALESCE(r.needs_accommodation, false) AS needs_accommodation
 FROM registration r
 JOIN "user" u
   ON u.id = r.user_id

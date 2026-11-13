@@ -54,6 +54,10 @@ Stay stays on `/stay`. There is no Stay sync.
         "source": "PARTNER",
         "check_in_at": "2026-12-01T00:00:00Z",
         "check_out_at": "2026-12-05T00:00:00Z"
+      },
+      "complimentary_stay": {
+        "check_in_at": "2026-12-16T00:00:00Z",
+        "check_out_at": "2026-12-20T00:00:00Z"
       }
     }
   ]
@@ -66,6 +70,7 @@ Stay stays on `/stay`. There is no Stay sync.
 - `phone` omitted when empty.
 - `stay` omitted when that email has no live Convene allotment (`PENDING` hold or `CONFIRMED`). Partner allocate/verify is what creates it.
 - `stay.room_id` is a room UUID. Join against `GET /accommodation/pool` if the viewer has Stay access, to show pool + room number.
+- `complimentary_stay` is ACM Compute arrival/departure on the winning registration category. It is not a Stay allotment and does not create a bed. Omitted when either date is missing.
 
 | HTTP | When |
 | --- | --- |

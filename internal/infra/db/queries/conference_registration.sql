@@ -7,6 +7,9 @@ SELECT
   status,
   registration_transaction_ids,
   papers,
+  arrival_date,
+  departure_date,
+  needs_accommodation,
   synced_at
 FROM conference_registration
 WHERE (
@@ -46,9 +49,12 @@ INSERT INTO conference_registration (
   status,
   registration_transaction_ids,
   papers,
+  arrival_date,
+  departure_date,
+  needs_accommodation,
   synced_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
 );
 
 -- name: GetConferenceRevenue :one

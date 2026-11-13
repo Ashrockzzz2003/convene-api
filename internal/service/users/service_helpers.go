@@ -137,7 +137,18 @@ func registrationDTO(row regrepo.Registration, stay *accrepo.Allotment, detail b
 			CheckOutAt:  stay.CheckOutAt,
 		}
 	}
+	dto.ComplimentaryStay = complimentaryStay(row.ArrivalDate, row.DepartureDate)
 	return dto.AsDetail()
+}
+
+func complimentaryStay(arrival, departure *time.Time) *models.RegistrationComplimentaryStayDTO {
+	if arrival == nil || departure == nil || arrival.IsZero() || departure.IsZero() {
+		return nil
+	}
+	return &models.RegistrationComplimentaryStayDTO{
+		CheckInAt:  arrival.UTC(),
+		CheckOutAt: departure.UTC(),
+	}
 }
 
 func (s *impl) loadRegistrations(

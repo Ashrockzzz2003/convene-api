@@ -8,6 +8,9 @@ CREATE TABLE "conference_registration" (
   "status" TEXT NOT NULL,
   "registration_transaction_ids" TEXT[] NOT NULL DEFAULT '{}',
   "papers" JSONB NOT NULL DEFAULT '[]',
+  "arrival_date" DATE,
+  "departure_date" DATE,
+  "needs_accommodation" BOOLEAN NOT NULL DEFAULT FALSE,
   "synced_at" TIMESTAMP NOT NULL
 );
 

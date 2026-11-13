@@ -46,9 +46,12 @@ INSERT INTO conference_registration (
   status,
   registration_transaction_ids,
   papers,
+  arrival_date,
+  departure_date,
+  needs_accommodation,
   synced_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
 )
 `
 
@@ -60,6 +63,9 @@ type InsertConferenceRegistrationParams struct {
 	Status                     string           `db:"status" json:"status"`
 	RegistrationTransactionIds []string         `db:"registration_transaction_ids" json:"registration_transaction_ids"`
 	Papers                     json.RawMessage  `db:"papers" json:"papers"`
+	ArrivalDate                pgtype.Date      `db:"arrival_date" json:"arrival_date"`
+	DepartureDate              pgtype.Date      `db:"departure_date" json:"departure_date"`
+	NeedsAccommodation         bool             `db:"needs_accommodation" json:"needs_accommodation"`
 	SyncedAt                   pgtype.Timestamp `db:"synced_at" json:"synced_at"`
 }
 
@@ -72,6 +78,9 @@ func (q *Queries) InsertConferenceRegistration(ctx context.Context, db DBTX, arg
 		arg.Status,
 		arg.RegistrationTransactionIds,
 		arg.Papers,
+		arg.ArrivalDate,
+		arg.DepartureDate,
+		arg.NeedsAccommodation,
 		arg.SyncedAt,
 	)
 	return err
@@ -86,6 +95,9 @@ SELECT
   status,
   registration_transaction_ids,
   papers,
+  arrival_date,
+  departure_date,
+  needs_accommodation,
   synced_at
 FROM conference_registration
 WHERE (
@@ -137,6 +149,9 @@ func (q *Queries) ListConferenceRegistrations(ctx context.Context, db DBTX, arg 
 			&i.Status,
 			&i.RegistrationTransactionIds,
 			&i.Papers,
+			&i.ArrivalDate,
+			&i.DepartureDate,
+			&i.NeedsAccommodation,
 			&i.SyncedAt,
 		); err != nil {
 			return nil, err

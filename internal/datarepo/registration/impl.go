@@ -53,6 +53,9 @@ func (r *repoImpl) List(ctx context.Context, q, status string, matchPapers bool)
 			Status:                     row.Status,
 			RegistrationTransactionIDs: ids,
 			Papers:                     papers,
+			ArrivalDate:                fromPgDate(row.ArrivalDate),
+			DepartureDate:              fromPgDate(row.DepartureDate),
+			NeedsAccommodation:         row.NeedsAccommodation,
 			SyncedAt:                   fromPgTime(row.SyncedAt),
 		})
 	}
@@ -99,6 +102,9 @@ func (r *repoImpl) ReplaceSnapshot(ctx context.Context, rows []Registration, pay
 			Status:                     row.Status,
 			RegistrationTransactionIds: ids,
 			Papers:                     papers,
+			ArrivalDate:                toPgDate(row.ArrivalDate),
+			DepartureDate:              toPgDate(row.DepartureDate),
+			NeedsAccommodation:         row.NeedsAccommodation,
 			SyncedAt:                   synced,
 		}); err != nil {
 			return err
@@ -158,4 +164,23 @@ func fromPgTime(t pgtype.Timestamp) time.Time {
 		return time.Time{}
 	}
 	return t.Time
+}
+
+func fromPgDate(d pgtype.Date) *time.Time {
+	if !d.Valid {
+		return nil
+	}
+	t := time.Date(d.Time.Year(), d.Time.Month(), d.Time.Day(), 0, 0, 0, 0, time.UTC)
+	return &t
+}
+
+func toPgDate(t *time.Time) pgtype.Date {
+	if t == nil || t.IsZero() {
+		return pgtype.Date{}
+	}
+	return pgtype.Date{
+		Time:             time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC),
+		Valid:            true,
+		InfinityModifier: pgtype.Finite,
+	}
 }

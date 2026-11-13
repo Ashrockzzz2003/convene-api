@@ -60,6 +60,9 @@ func (s *impl) SyncRegistrations(
 			Status:                     att.Status,
 			RegistrationTransactionIDs: ids,
 			Papers:                     papers,
+			ArrivalDate:                att.ArrivalDate,
+			DepartureDate:              att.DepartureDate,
+			NeedsAccommodation:         att.NeedsAccommodation,
 		})
 	}
 	now := time.Now().UTC()
