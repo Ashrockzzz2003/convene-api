@@ -157,6 +157,7 @@ type ConferenceRegistration struct {
 	EmailNormalized            string           `db:"email_normalized" json:"email_normalized"`
 	Name                       string           `db:"name" json:"name"`
 	Phone                      pgtype.Text      `db:"phone" json:"phone"`
+	Affiliation                string           `db:"affiliation" json:"affiliation"`
 	Category                   string           `db:"category" json:"category"`
 	Status                     string           `db:"status" json:"status"`
 	RegistrationTransactionIds []string         `db:"registration_transaction_ids" json:"registration_transaction_ids"`

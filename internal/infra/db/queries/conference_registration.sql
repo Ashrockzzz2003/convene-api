@@ -3,6 +3,7 @@ SELECT
   email_normalized,
   name,
   phone,
+  affiliation,
   category,
   status,
   registration_transaction_ids,
@@ -20,6 +21,7 @@ WHERE (
     sqlc.narg('q')::text IS NULL
     OR strpos(lower(name), lower(sqlc.narg('q')::text)) > 0
     OR strpos(lower(email_normalized), lower(sqlc.narg('q')::text)) > 0
+    OR strpos(lower(affiliation), lower(sqlc.narg('q')::text)) > 0
     OR strpos(lower(category), lower(sqlc.narg('q')::text)) > 0
     OR strpos(lower(coalesce(phone, '')), lower(sqlc.narg('q')::text)) > 0
     OR strpos(lower(array_to_string(registration_transaction_ids, ' ')), lower(sqlc.narg('q')::text)) > 0
@@ -45,6 +47,7 @@ INSERT INTO conference_registration (
   email_normalized,
   name,
   phone,
+  affiliation,
   category,
   status,
   registration_transaction_ids,
@@ -54,7 +57,7 @@ INSERT INTO conference_registration (
   needs_accommodation,
   synced_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
 );
 
 -- name: GetConferenceRevenue :one

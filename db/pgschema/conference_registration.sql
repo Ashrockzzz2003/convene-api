@@ -4,6 +4,7 @@ CREATE TABLE "conference_registration" (
   "email_normalized" TEXT PRIMARY KEY NOT NULL,
   "name" TEXT NOT NULL,
   "phone" TEXT,
+  "affiliation" TEXT NOT NULL DEFAULT '',
   "category" TEXT NOT NULL,
   "status" TEXT NOT NULL,
   "registration_transaction_ids" TEXT[] NOT NULL DEFAULT '{}',

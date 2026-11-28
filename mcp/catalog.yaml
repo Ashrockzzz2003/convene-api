@@ -10,7 +10,7 @@ tools:
     method: GET
     path: /users/registrations
     query: [q, status]
-    description: Cached conference registrants from the last sync. Query q matches name, email, phone, or category. status is pending or done. papers, stay, and registration_transaction_ids are included only for registration admins, general admins, and platform admins. Admins can also search q by paper id, paper title, or transaction id. Amounts are not on this list.
+    description: Cached conference registrants from the last sync. Query q matches name, email, phone, affiliation, or category. status is pending or done. papers, stay, and registration_transaction_ids are included only for registration admins, general admins, and platform admins. Admins can also search q by paper id, paper title, or transaction id. Amounts are not on this list.
 
   - name: get_revenue
     method: GET

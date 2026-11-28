@@ -42,6 +42,7 @@ INSERT INTO conference_registration (
   email_normalized,
   name,
   phone,
+  affiliation,
   category,
   status,
   registration_transaction_ids,
@@ -51,7 +52,7 @@ INSERT INTO conference_registration (
   needs_accommodation,
   synced_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
 )
 `
 
@@ -59,6 +60,7 @@ type InsertConferenceRegistrationParams struct {
 	EmailNormalized            string           `db:"email_normalized" json:"email_normalized"`
 	Name                       string           `db:"name" json:"name"`
 	Phone                      pgtype.Text      `db:"phone" json:"phone"`
+	Affiliation                string           `db:"affiliation" json:"affiliation"`
 	Category                   string           `db:"category" json:"category"`
 	Status                     string           `db:"status" json:"status"`
 	RegistrationTransactionIds []string         `db:"registration_transaction_ids" json:"registration_transaction_ids"`
@@ -74,6 +76,7 @@ func (q *Queries) InsertConferenceRegistration(ctx context.Context, db DBTX, arg
 		arg.EmailNormalized,
 		arg.Name,
 		arg.Phone,
+		arg.Affiliation,
 		arg.Category,
 		arg.Status,
 		arg.RegistrationTransactionIds,
@@ -91,6 +94,7 @@ SELECT
   email_normalized,
   name,
   phone,
+  affiliation,
   category,
   status,
   registration_transaction_ids,
@@ -108,6 +112,7 @@ WHERE (
     $2::text IS NULL
     OR strpos(lower(name), lower($2::text)) > 0
     OR strpos(lower(email_normalized), lower($2::text)) > 0
+    OR strpos(lower(affiliation), lower($2::text)) > 0
     OR strpos(lower(category), lower($2::text)) > 0
     OR strpos(lower(coalesce(phone, '')), lower($2::text)) > 0
     OR strpos(lower(array_to_string(registration_transaction_ids, ' ')), lower($2::text)) > 0
@@ -145,6 +150,7 @@ func (q *Queries) ListConferenceRegistrations(ctx context.Context, db DBTX, arg 
 			&i.EmailNormalized,
 			&i.Name,
 			&i.Phone,
+			&i.Affiliation,
 			&i.Category,
 			&i.Status,
 			&i.RegistrationTransactionIds,

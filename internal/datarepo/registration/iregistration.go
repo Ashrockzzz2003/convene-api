@@ -14,6 +14,7 @@ type Registration struct {
 	EmailNormalized            string
 	Name                       string
 	Phone                      *string
+	Affiliation                string
 	Category                   string
 	Status                     string
 	RegistrationTransactionIDs []string

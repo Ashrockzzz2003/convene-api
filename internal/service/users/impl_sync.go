@@ -56,6 +56,7 @@ func (s *impl) SyncRegistrations(
 			EmailNormalized:            att.Email,
 			Name:                       att.Name,
 			Phone:                      att.Phone,
+			Affiliation:                att.Affiliation,
 			Category:                   att.Category,
 			Status:                     att.Status,
 			RegistrationTransactionIDs: ids,

@@ -238,6 +238,74 @@ func TestGroupAttendees_KeepsWinningCategoryStayDates(t *testing.T) {
 	}
 }
 
+func TestGroupAttendees_MergesAffiliation(t *testing.T) {
+	strPtr := func(s string) *string { return &s }
+
+	got := GroupAttendees([]attendeeRow{
+		{
+			Name:           "Uni Only",
+			Email:          "uni@example.com",
+			UniversityName: strPtr("  Amrita Vishwa Vidyapeetham  "),
+			Status:         "paid",
+		},
+		{
+			Name:        "Comp Only",
+			Email:       "comp@example.com",
+			CompanyName: strPtr("  Raspberry Pi Foundation "),
+			Status:      "paid",
+		},
+		{
+			Name:           "Both Distinct",
+			Email:          "both@example.com",
+			UniversityName: strPtr("UNSW"),
+			CompanyName:    strPtr("Acme Labs"),
+			Status:         "paid",
+		},
+		{
+			Name:           "Both Identical",
+			Email:          "same@example.com",
+			UniversityName: strPtr("SRM University"),
+			CompanyName:    strPtr("srm university"),
+			Status:         "paid",
+		},
+		{
+			Name:           "Neither",
+			Email:          "none@example.com",
+			UniversityName: strPtr("   "),
+			CompanyName:    nil,
+			Status:         "pending",
+		},
+		{
+			Name:   "Later Filled",
+			Email:  "later@example.com",
+			Status: "pending",
+		},
+		{
+			Name:        "Later Filled",
+			Email:       "later@example.com",
+			CompanyName: strPtr("Interview Kickstart"),
+			Status:      "paid",
+		},
+	})
+
+	want := map[string]string{
+		"uni@example.com":   "Amrita Vishwa Vidyapeetham",
+		"comp@example.com":  "Raspberry Pi Foundation",
+		"both@example.com":  "UNSW | Acme Labs",
+		"same@example.com":  "SRM University",
+		"none@example.com":  "",
+		"later@example.com": "Interview Kickstart",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("attendees: got %d want %d", len(got), len(want))
+	}
+	for _, att := range got {
+		if att.Affiliation != want[att.Email] {
+			t.Fatalf("%s: got affiliation %q want %q", att.Email, att.Affiliation, want[att.Email])
+		}
+	}
+}
+
 func pgDate(year, month, day int) pgtype.Date {
 	return pgtype.Date{
 		Time:             time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC),

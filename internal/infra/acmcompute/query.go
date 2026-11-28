@@ -6,6 +6,8 @@ SELECT
   u.name,
   u.email,
   u.phone_number,
+  u.university_name,
+  u.company_name,
   r.category,
   r.status,
   p.txn_id AS registration_txn_id,

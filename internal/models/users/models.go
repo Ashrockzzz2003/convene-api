@@ -61,6 +61,7 @@ type RegistrationDTO struct {
 	Email                      string                            `json:"email"`
 	Name                       string                            `json:"name"`
 	Phone                      *string                           `json:"phone,omitempty"`
+	Affiliation                string                            `json:"affiliation"`
 	Category                   string                            `json:"category"`
 	Status                     string                            `json:"status"`
 	Papers                     []RegistrationPaperDTO            `json:"papers"`
@@ -97,6 +98,7 @@ func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 			Email                      string                            `json:"email"`
 			Name                       string                            `json:"name"`
 			Phone                      *string                           `json:"phone,omitempty"`
+			Affiliation                string                            `json:"affiliation"`
 			Category                   string                            `json:"category"`
 			Status                     string                            `json:"status"`
 			Papers                     []RegistrationPaperDTO            `json:"papers"`
@@ -107,6 +109,7 @@ func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 			Email:                      d.Email,
 			Name:                       d.Name,
 			Phone:                      phone,
+			Affiliation:                d.Affiliation,
 			Category:                   d.Category,
 			Status:                     d.Status,
 			Papers:                     papers,
@@ -116,17 +119,19 @@ func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 		})
 	}
 	return json.Marshal(struct {
-		Email    string  `json:"email"`
-		Name     string  `json:"name"`
-		Phone    *string `json:"phone,omitempty"`
-		Category string  `json:"category"`
-		Status   string  `json:"status"`
+		Email       string  `json:"email"`
+		Name        string  `json:"name"`
+		Phone       *string `json:"phone,omitempty"`
+		Affiliation string  `json:"affiliation"`
+		Category    string  `json:"category"`
+		Status      string  `json:"status"`
 	}{
-		Email:    d.Email,
-		Name:     d.Name,
-		Phone:    phone,
-		Category: d.Category,
-		Status:   d.Status,
+		Email:       d.Email,
+		Name:        d.Name,
+		Phone:       phone,
+		Affiliation: d.Affiliation,
+		Category:    d.Category,
+		Status:      d.Status,
 	})
 }
 

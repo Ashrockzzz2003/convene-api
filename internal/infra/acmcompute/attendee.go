@@ -21,6 +21,8 @@ type attendeeRow struct {
 	Name                  string      `db:"name"`
 	Email                 string      `db:"email"`
 	PhoneNumber           *string     `db:"phone_number"`
+	UniversityName        *string     `db:"university_name"`
+	CompanyName           *string     `db:"company_name"`
 	Category              string      `db:"category"`
 	Status                string      `db:"status"`
 	RegistrationTxnID     *string     `db:"registration_txn_id"`
@@ -43,6 +45,7 @@ type Attendee struct {
 	Email              string
 	Name               string
 	Phone              *string
+	Affiliation        string
 	Category           string
 	Status             string
 	RegistrationTxnIDs []string
@@ -123,6 +126,7 @@ func GroupAttendees(rows []attendeeRow) []Attendee {
 		}
 		rowStatus := MapStatus(row.Status)
 		rowCategory := strings.TrimSpace(row.Category)
+		rowAffiliation := mergeAffiliation(row.UniversityName, row.CompanyName)
 		att, ok := byEmail[email]
 		if !ok {
 			phone := trimPtr(row.PhoneNumber)
@@ -130,6 +134,7 @@ func GroupAttendees(rows []attendeeRow) []Attendee {
 				Email:              email,
 				Name:               strings.TrimSpace(row.Name),
 				Phone:              phone,
+				Affiliation:        rowAffiliation,
 				Category:           rowCategory,
 				Status:             rowStatus,
 				RegistrationTxnIDs: nil,
@@ -139,6 +144,9 @@ func GroupAttendees(rows []attendeeRow) []Attendee {
 			categoryStatus[email] = rowStatus
 			order = append(order, email)
 		} else {
+			if att.Affiliation == "" && rowAffiliation != "" {
+				att.Affiliation = rowAffiliation
+			}
 			att.Status = preferStatus(att.Status, rowStatus)
 			nextCat := preferCategory(att.Category, categoryStatus[email], rowCategory, rowStatus)
 			if nextCat != att.Category {
@@ -246,6 +254,31 @@ func trimPtr(s *string) *string {
 		return nil
 	}
 	return &t
+}
+
+func trimString(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return strings.TrimSpace(*s)
+}
+
+func mergeAffiliation(uni, comp *string) string {
+	u := trimString(uni)
+	c := trimString(comp)
+	switch {
+	case u != "" && c != "":
+		if strings.EqualFold(u, c) {
+			return u
+		}
+		return u + " | " + c
+	case u != "":
+		return u
+	case c != "":
+		return c
+	default:
+		return ""
+	}
 }
 
 func copyStayDates(att *Attendee, row attendeeRow) {

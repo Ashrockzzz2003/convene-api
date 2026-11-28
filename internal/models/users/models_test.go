@@ -35,6 +35,7 @@ func TestRegistrationJSONOmitsDetailUnlessMarked(t *testing.T) {
 		Email:                      "a@b.c",
 		Name:                       "Ada",
 		Phone:                      &phone,
+		Affiliation:                "Amrita | Acme",
 		Category:                   "Students",
 		Status:                     StatusDone,
 		Papers:                     []RegistrationPaperDTO{{PaperID: "24", Title: "A paper"}},
@@ -51,6 +52,9 @@ func TestRegistrationJSONOmitsDetailUnlessMarked(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := string(member)
+	if !strings.Contains(body, `"affiliation":"Amrita | Acme"`) {
+		t.Fatalf("member json missing affiliation: %s", body)
+	}
 	if strings.Contains(body, "stay") || strings.Contains(body, "registration_transaction_ids") || strings.Contains(body, "txn-1") || strings.Contains(body, "allotment_id") || strings.Contains(body, "papers") || strings.Contains(body, "paper_id") || strings.Contains(body, "complimentary") {
 		t.Fatalf("member json leaked detail: %s", body)
 	}
@@ -59,7 +63,14 @@ func TestRegistrationJSONOmitsDetailUnlessMarked(t *testing.T) {
 		t.Fatal(err)
 	}
 	adminBody := string(admin)
-	if !strings.Contains(adminBody, "registration_transaction_ids") || !strings.Contains(adminBody, "stay") || !strings.Contains(adminBody, `"paper_id":"24"`) {
+	if !strings.Contains(adminBody, `"affiliation":"Amrita | Acme"`) || !strings.Contains(adminBody, "registration_transaction_ids") || !strings.Contains(adminBody, "stay") || !strings.Contains(adminBody, `"paper_id":"24"`) {
 		t.Fatalf("detail json: %s", adminBody)
+	}
+	empty, err := json.Marshal(RegistrationDTO{Email: "x@y.z", Name: "Empty", Category: "Guest", Status: StatusPending})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(empty), `"affiliation":""`) {
+		t.Fatalf("empty affiliation should serialize as empty string: %s", string(empty))
 	}
 }

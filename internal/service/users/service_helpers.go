@@ -112,11 +112,12 @@ func registrationDTO(row regrepo.Registration, stay *accrepo.Allotment, detail b
 		})
 	}
 	dto := models.RegistrationDTO{
-		Email:    row.EmailNormalized,
-		Name:     row.Name,
-		Phone:    row.Phone,
-		Category: row.Category,
-		Status:   row.Status,
+		Email:       row.EmailNormalized,
+		Name:        row.Name,
+		Phone:       row.Phone,
+		Affiliation: row.Affiliation,
+		Category:    row.Category,
+		Status:      row.Status,
 	}
 	if !detail {
 		return dto
