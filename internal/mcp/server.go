@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 )
 
 const protocolVersion = "2024-11-05"
@@ -103,7 +104,7 @@ func (s *Server) handle(ctx context.Context, req rpcRequest, client *Client) (rp
 			},
 			"serverInfo": map[string]any{
 				"name":    "convene",
-				"version": "0.1.0",
+				"version": "0.2.0",
 			},
 		}
 	case "tools/list":
@@ -121,13 +122,35 @@ func (s *Server) handle(ctx context.Context, req rpcRequest, client *Client) (rp
 func (s *Server) toolList() []map[string]any {
 	list := make([]map[string]any, 0, len(s.tools))
 	for _, tool := range s.tools {
+		desc := tool.Description
+		if tool.IsWrite() {
+			desc += " Proposes a pending action requiring out-of-band human approval in Convene Studio before execution."
+		}
 		list = append(list, map[string]any{
 			"name":        tool.Name,
-			"description": tool.Description,
+			"description": desc,
 			"inputSchema": inputSchema(tool),
+			"annotations": toolAnnotations(tool),
 		})
 	}
 	return list
+}
+
+func toolAnnotations(tool Tool) map[string]any {
+	if !tool.IsWrite() {
+		return map[string]any{
+			"readOnlyHint":    true,
+			"destructiveHint": false,
+			"idempotentHint":  true,
+			"openWorldHint":   false,
+		}
+	}
+	return map[string]any{
+		"readOnlyHint":    false,
+		"destructiveHint": tool.IsDestructive(),
+		"idempotentHint":  tool.Method == "PUT",
+		"openWorldHint":   false,
+	}
 }
 
 func inputSchema(tool Tool) map[string]any {
@@ -142,7 +165,16 @@ func inputSchema(tool Tool) map[string]any {
 	}
 	queryProps := map[string]any{}
 	for _, key := range tool.Query {
-		queryProps[key] = map[string]any{"type": "string"}
+		prop := map[string]any{"type": "string"}
+		if vals := tool.QueryEnums[key]; len(vals) > 0 {
+			enum := make([]any, len(vals))
+			for i, val := range vals {
+				enum[i] = val
+			}
+			prop["enum"] = enum
+			prop["description"] = "One of: " + strings.Join(vals, ", ")
+		}
+		queryProps[key] = prop
 	}
 	querySchema := map[string]any{
 		"type":                 "object",
@@ -152,7 +184,23 @@ func inputSchema(tool Tool) map[string]any {
 	if len(queryProps) > 0 {
 		querySchema["properties"] = queryProps
 	}
-	props["query"] = querySchema
+	if !tool.IsWrite() || len(tool.Query) > 0 {
+		props["query"] = querySchema
+	}
+	if tool.IsWrite() {
+		props["summary"] = map[string]any{
+			"type":        "string",
+			"description": "Concise human-readable summary of what this write will change and why (shown on the HITL approval screen).",
+		}
+		required = append(required, "summary")
+		props["context_link"] = map[string]any{
+			"type":        "string",
+			"description": "Optional HTTP(S) link to the AI conversation initiating this write (stored in the permanent audit log).",
+		}
+		if tool.AcceptsBody() {
+			props["body"] = bodyInputSchema(tool)
+		}
+	}
 	schema := map[string]any{
 		"type":                 "object",
 		"properties":           props,
@@ -162,6 +210,28 @@ func inputSchema(tool Tool) map[string]any {
 		schema["required"] = required
 	}
 	return schema
+}
+
+func bodyInputSchema(tool Tool) map[string]any {
+	if len(tool.BodySchema) == 0 {
+		bodyDesc := "JSON request body object."
+		if tool.BodyHint != "" {
+			bodyDesc = "JSON request body object. " + tool.BodyHint
+		}
+		return map[string]any{
+			"type":                 "object",
+			"additionalProperties": true,
+			"description":          bodyDesc,
+		}
+	}
+	out := make(map[string]any, len(tool.BodySchema)+1)
+	for key, value := range tool.BodySchema {
+		out[key] = value
+	}
+	if _, ok := out["description"]; !ok && tool.BodyHint != "" {
+		out["description"] = tool.BodyHint
+	}
+	return out
 }
 
 func (s *Server) callTool(ctx context.Context, client *Client, params json.RawMessage) toolResult {

@@ -20,5 +20,6 @@ func (s *impl) ListRegistrations(
 		return models.ListRegistrationsResponse{}, err
 	}
 	detail := s.allowRegistration(principal, models.PermRegistrationDetail, orgID) == nil
-	return s.loadRegistrations(ctx, q, detail)
+	desk := s.allowRegistration(principal, models.PermRegistrationDesk, orgID) == nil
+	return s.loadRegistrations(ctx, q, detail, desk)
 }

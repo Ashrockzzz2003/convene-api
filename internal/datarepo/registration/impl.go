@@ -10,6 +10,7 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/literals"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/textutils"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -23,11 +24,13 @@ func NewRepo(dbtx dbqueries.DBTX, log *logger.Logger) DataRepo {
 	return &repoImpl{dbtx: dbtx, log: log.Named(literals.RepoRegistration)}
 }
 
-func (r *repoImpl) List(ctx context.Context, q, status string, matchPapers bool) ([]Registration, error) {
+func (r *repoImpl) List(ctx context.Context, p ListParams) ([]Registration, error) {
 	rows, err := dbqueries.New().ListConferenceRegistrations(ctx, r.dbtx, &dbqueries.ListConferenceRegistrationsParams{
-		Status:      optionalText(status),
-		Q:           optionalText(q),
-		MatchPapers: matchPapers,
+		Status:      optionalText(p.Status),
+		Q:           optionalText(p.Q),
+		MatchPapers: p.MatchPapers,
+		Present:     optionalBool(p.Present),
+		KitIssued:   optionalBool(p.KitIssued),
 	})
 	if err != nil {
 		return nil, err
@@ -37,30 +40,62 @@ func (r *repoImpl) List(ctx context.Context, q, status string, matchPapers bool)
 		if row == nil {
 			continue
 		}
-		ids := row.RegistrationTransactionIds
-		if ids == nil {
-			ids = []string{}
-		}
-		papers, err := decodePapers(row.Papers)
+		mapped, err := mapRow(row)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Registration{
-			EmailNormalized:            row.EmailNormalized,
-			Name:                       row.Name,
-			Phone:                      fromPgText(row.Phone),
-			Affiliation:                row.Affiliation,
-			Category:                   row.Category,
-			Status:                     row.Status,
-			RegistrationTransactionIDs: ids,
-			Papers:                     papers,
-			ArrivalDate:                fromPgDate(row.ArrivalDate),
-			DepartureDate:              fromPgDate(row.DepartureDate),
-			NeedsAccommodation:         row.NeedsAccommodation,
-			SyncedAt:                   fromPgTime(row.SyncedAt),
-		})
+		out = append(out, mapped)
 	}
 	return out, nil
+}
+
+func (r *repoImpl) GetByEmail(ctx context.Context, emailNormalized string) (*Registration, error) {
+	row, err := dbqueries.New().GetConferenceRegistrationByEmail(ctx, r.dbtx, emailNormalized)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if row == nil {
+		return nil, nil
+	}
+	mapped, err := mapRow(row)
+	if err != nil {
+		return nil, err
+	}
+	return &mapped, nil
+}
+
+func (r *repoImpl) UpdateDesk(
+	ctx context.Context,
+	emailNormalized string,
+	presentAt *time.Time,
+	presentBy *uuid.UUID,
+	kitIssuedAt *time.Time,
+	kitIssuedBy *uuid.UUID,
+) (*Registration, error) {
+	row, err := dbqueries.New().UpdateConferenceRegistrationDesk(ctx, r.dbtx, &dbqueries.UpdateConferenceRegistrationDeskParams{
+		EmailNormalized:   emailNormalized,
+		PresentAt:         toPgTimePtr(presentAt),
+		PresentByUserID:   optionalUUIDPtr(presentBy),
+		KitIssuedAt:       toPgTimePtr(kitIssuedAt),
+		KitIssuedByUserID: optionalUUIDPtr(kitIssuedBy),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if row == nil {
+		return nil, nil
+	}
+	mapped, err := mapRow(row)
+	if err != nil {
+		return nil, err
+	}
+	return &mapped, nil
 }
 
 func (r *repoImpl) GetRevenue(ctx context.Context) (*RevenueSnapshot, error) {
@@ -82,10 +117,8 @@ func (r *repoImpl) GetRevenue(ctx context.Context) (*RevenueSnapshot, error) {
 
 func (r *repoImpl) ReplaceSnapshot(ctx context.Context, rows []Registration, payload []byte, syncedAt time.Time) error {
 	q := dbqueries.New()
-	if err := q.DeleteConferenceRegistrations(ctx, r.dbtx); err != nil {
-		return err
-	}
 	synced := textutils.ToPgtime(syncedAt)
+	emails := make([]string, 0, len(rows))
 	for _, row := range rows {
 		ids := row.RegistrationTransactionIDs
 		if ids == nil {
@@ -95,7 +128,15 @@ func (r *repoImpl) ReplaceSnapshot(ctx context.Context, rows []Registration, pay
 		if err != nil {
 			return err
 		}
-		if err := q.InsertConferenceRegistration(ctx, r.dbtx, &dbqueries.InsertConferenceRegistrationParams{
+		var groupID pgtype.Text
+		var groupInstitution, groupCoordinatorName, groupCoordinatorEmail string
+		if row.Group != nil && row.Group.ID != "" {
+			groupID = optionalText(row.Group.ID)
+			groupInstitution = row.Group.Institution
+			groupCoordinatorName = row.Group.CoordinatorName
+			groupCoordinatorEmail = row.Group.CoordinatorEmail
+		}
+		if err := q.UpsertConferenceRegistration(ctx, r.dbtx, &dbqueries.UpsertConferenceRegistrationParams{
 			EmailNormalized:            row.EmailNormalized,
 			Name:                       row.Name,
 			Phone:                      optionalTextPtr(row.Phone),
@@ -107,15 +148,56 @@ func (r *repoImpl) ReplaceSnapshot(ctx context.Context, rows []Registration, pay
 			ArrivalDate:                toPgDate(row.ArrivalDate),
 			DepartureDate:              toPgDate(row.DepartureDate),
 			NeedsAccommodation:         row.NeedsAccommodation,
+			GroupID:                    groupID,
+			GroupInstitution:           groupInstitution,
+			GroupCoordinatorName:       groupCoordinatorName,
+			GroupCoordinatorEmail:      groupCoordinatorEmail,
 			SyncedAt:                   synced,
 		}); err != nil {
 			return err
 		}
+		emails = append(emails, row.EmailNormalized)
+	}
+	if emails == nil {
+		emails = []string{}
+	}
+	if err := q.DeleteConferenceRegistrationsMissingEmails(ctx, r.dbtx, emails); err != nil {
+		return err
 	}
 	return q.UpsertConferenceRevenue(ctx, r.dbtx, &dbqueries.UpsertConferenceRevenueParams{
 		Payload:  payload,
 		SyncedAt: synced,
 	})
+}
+
+func mapRow(row *dbqueries.ConferenceRegistration) (Registration, error) {
+	ids := row.RegistrationTransactionIds
+	if ids == nil {
+		ids = []string{}
+	}
+	papers, err := decodePapers(row.Papers)
+	if err != nil {
+		return Registration{}, err
+	}
+	return Registration{
+		EmailNormalized:            row.EmailNormalized,
+		Name:                       row.Name,
+		Phone:                      fromPgText(row.Phone),
+		Affiliation:                row.Affiliation,
+		Category:                   row.Category,
+		Status:                     row.Status,
+		RegistrationTransactionIDs: ids,
+		Papers:                     papers,
+		ArrivalDate:                fromPgDate(row.ArrivalDate),
+		DepartureDate:              fromPgDate(row.DepartureDate),
+		NeedsAccommodation:         row.NeedsAccommodation,
+		Group:                      groupFromRow(row.GroupID, row.GroupInstitution, row.GroupCoordinatorName, row.GroupCoordinatorEmail),
+		PresentAt:                  fromPgTimePtr(row.PresentAt),
+		PresentByUserID:            fromPgUUID(row.PresentByUserID),
+		KitIssuedAt:                fromPgTimePtr(row.KitIssuedAt),
+		KitIssuedByUserID:          fromPgUUID(row.KitIssuedByUserID),
+		SyncedAt:                   fromPgTime(row.SyncedAt),
+	}, nil
 }
 
 func encodePapers(papers []Paper) (json.RawMessage, error) {
@@ -139,6 +221,18 @@ func decodePapers(raw json.RawMessage) ([]Paper, error) {
 	return papers, nil
 }
 
+func groupFromRow(id pgtype.Text, institution, coordinatorName, coordinatorEmail string) *Group {
+	if !id.Valid || id.String == "" {
+		return nil
+	}
+	return &Group{
+		ID:               id.String,
+		Institution:      institution,
+		CoordinatorName:  coordinatorName,
+		CoordinatorEmail: coordinatorEmail,
+	}
+}
+
 func optionalText(s string) pgtype.Text {
 	if s == "" {
 		return pgtype.Text{}
@@ -151,6 +245,28 @@ func optionalTextPtr(s *string) pgtype.Text {
 		return pgtype.Text{}
 	}
 	return pgtype.Text{String: *s, Valid: true}
+}
+
+func optionalBool(v *bool) pgtype.Bool {
+	if v == nil {
+		return pgtype.Bool{}
+	}
+	return pgtype.Bool{Bool: *v, Valid: true}
+}
+
+func optionalUUIDPtr(id *uuid.UUID) pgtype.UUID {
+	if id == nil {
+		return pgtype.UUID{}
+	}
+	return pgtype.UUID{Bytes: *id, Valid: true}
+}
+
+func fromPgUUID(v pgtype.UUID) *uuid.UUID {
+	if !v.Valid {
+		return nil
+	}
+	id := uuid.UUID(v.Bytes)
+	return &id
 }
 
 func fromPgText(t pgtype.Text) *string {
@@ -166,6 +282,21 @@ func fromPgTime(t pgtype.Timestamp) time.Time {
 		return time.Time{}
 	}
 	return t.Time
+}
+
+func fromPgTimePtr(t pgtype.Timestamp) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	x := t.Time
+	return &x
+}
+
+func toPgTimePtr(t *time.Time) pgtype.Timestamp {
+	if t == nil || t.IsZero() {
+		return pgtype.Timestamp{}
+	}
+	return textutils.ToPgtime(*t)
 }
 
 func fromPgDate(d pgtype.Date) *time.Time {

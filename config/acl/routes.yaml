@@ -67,6 +67,7 @@ routes:
   - { method: GET, path: /staff, permission: staff.read, scope: org }
   - { method: POST, path: /staff, permission: staff.write, scope: org }
   - { method: GET, path: /users/registrations, permission: registration.read, scope: org }
+  - { method: PATCH, path: /users/registrations/desk, permission: registration.desk, scope: org }
   - { method: GET, path: /users/revenue, permission: registration.detail, scope: org }
   - { method: POST, path: /users/sync, permission: registration.sync, scope: org }
   - { method: PATCH, path: /staff/:id, permission: staff.write, scope: org }
@@ -171,3 +172,14 @@ routes:
   # App release (mobile update channel)
   - { method: GET, path: /apprelease/check, access: public }
   - { method: PUT, path: /apprelease, access: authenticated }
+
+  # AI-proposed writes (strict HITL approval + audit log)
+  - { method: GET, path: /aiaction, access: authenticated }
+  - { method: POST, path: /aiaction/propose, access: authenticated }
+  - { method: POST, path: /aiaction/uploads, access: authenticated }
+  - { method: GET, path: /aiaction/uploads, access: authenticated }
+  - { method: GET, path: /aiaction/uploads/:id, access: authenticated }
+  - { method: GET, path: /aiaction/:id, access: authenticated }
+  - { method: POST, path: /aiaction/:id/approve, access: authenticated }
+  - { method: POST, path: /aiaction/:id/reject, access: authenticated }
+  - { method: POST, path: /aiaction/:id/cancel, access: authenticated }

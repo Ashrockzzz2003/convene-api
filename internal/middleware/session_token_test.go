@@ -35,3 +35,19 @@ func TestSessionToken(t *testing.T) {
 		t.Fatal("expected bearer with spaces to be rejected")
 	}
 }
+
+func TestCookieSessionTokenRejectsBearerOnly(t *testing.T) {
+	t.Parallel()
+
+	bearerOnly := httptest.NewRequest(http.MethodPost, "/", nil)
+	bearerOnly.Header.Set("Authorization", "Bearer agent-token")
+	if _, ok := CookieSessionToken(bearerOnly); ok {
+		t.Fatal("CookieSessionToken must ignore Authorization Bearer tokens")
+	}
+
+	withCookie := httptest.NewRequest(http.MethodPost, "/", nil)
+	withCookie.AddCookie(&http.Cookie{Name: cookieutils.SessionCookieName, Value: "browser-cookie"})
+	if got, ok := CookieSessionToken(withCookie); !ok || got != "browser-cookie" {
+		t.Fatalf("cookie token = %q ok=%v", got, ok)
+	}
+}

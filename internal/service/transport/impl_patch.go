@@ -54,6 +54,10 @@ func (s *impl) Patch(
 			leg.CancellationReason = req.CancellationReason
 		}
 
+		if req.HasNotes() {
+			existing.Notes = models.MergeTransportNotes(existing.Notes, *req.Notes)
+		}
+
 		row, err := txs.saveLegs(ctx, existing, pickup, drop)
 		if err != nil {
 			return err

@@ -722,10 +722,11 @@ SET
   drop_change_proposed_maps_url = $35,
   drop_change_proposed_expected_at = $36,
   drop_change_requested_at = $37,
-  updated_at = $38
+  notes = $38,
+  updated_at = $39
 WHERE id = $1
-  AND pickup_status IS NOT DISTINCT FROM $39
-  AND drop_status IS NOT DISTINCT FROM $40
+  AND pickup_status IS NOT DISTINCT FROM $40
+  AND drop_status IS NOT DISTINCT FROM $41
 RETURNING
   id,
   org_id,
@@ -811,6 +812,7 @@ type UpdateTransportRequestParams struct {
 	DropChangeProposedMapsUrl      pgtype.Text      `db:"drop_change_proposed_maps_url" json:"drop_change_proposed_maps_url"`
 	DropChangeProposedExpectedAt   pgtype.Timestamp `db:"drop_change_proposed_expected_at" json:"drop_change_proposed_expected_at"`
 	DropChangeRequestedAt          pgtype.Timestamp `db:"drop_change_requested_at" json:"drop_change_requested_at"`
+	Notes                          pgtype.Text      `db:"notes" json:"notes"`
 	UpdatedAt                      pgtype.Timestamp `db:"updated_at" json:"updated_at"`
 	FromPickupStatus               pgtype.Text      `db:"from_pickup_status" json:"from_pickup_status"`
 	FromDropStatus                 pgtype.Text      `db:"from_drop_status" json:"from_drop_status"`
@@ -855,6 +857,7 @@ func (q *Queries) UpdateTransportRequest(ctx context.Context, db DBTX, arg *Upda
 		arg.DropChangeProposedMapsUrl,
 		arg.DropChangeProposedExpectedAt,
 		arg.DropChangeRequestedAt,
+		arg.Notes,
 		arg.UpdatedAt,
 		arg.FromPickupStatus,
 		arg.FromDropStatus,

@@ -5,6 +5,7 @@ package datarepo
 
 import (
 	accommodation "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/accommodation"
+	aiactionrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/aiaction"
 	apprelease "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/apprelease"
 	approvalrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/approval"
 	auth "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/auth"
@@ -84,4 +85,8 @@ func (s *DataStore) GetAppReleaseRepo() apprelease.DataRepo {
 
 func (s *DataStore) GetRegistrationRepo() registrationrepo.DataRepo {
 	return registrationrepo.NewRepo(s.dbtx(), s.log)
+}
+
+func (s *DataStore) GetAIActionRepo() aiactionrepo.DataRepo {
+	return aiactionrepo.NewRepo(s.dbtx(), s.rustfs, s.log)
 }

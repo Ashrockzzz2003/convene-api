@@ -29,6 +29,9 @@ func (s *impl) PatchSelf(
 	if req.DistanceKm != nil {
 		return out, invalidReq("guests cannot set distance_km")
 	}
+	if req.Notes != nil {
+		return out, invalidReq("guests cannot set notes")
+	}
 	if req.Status == nil && req.Schedule == nil {
 		return out, invalidReq("provide schedule to add/reschedule a leg, or status CANCELLED to cancel")
 	}

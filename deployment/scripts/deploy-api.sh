@@ -99,6 +99,9 @@ for optional in (
     "SMTP_USERNAME",
     "SMTP_PASSWORD",
     "SMTP_FROM",
+    "STUDIO_BASE_URL",
+    "MCP_ACTION_TTL_MINUTES",
+    "MCP_REQUIRE_CONTEXT_LINK",
 ):
     v = os.environ.get(optional)
     if v:

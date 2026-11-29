@@ -1,22 +1,316 @@
-# Read-only staff tools. One row per session GET. Writes and partner routes
-# are intentionally absent.
+# Convene MCP catalog.
+# GET tools read Convene directly as the logged-in user.
+# Write tools (POST/PATCH/PUT) NEVER execute directly; they create a
+# PENDING human-in-the-loop (HITL) action in Postgres for out-of-band approval
+# in Convene Studio. DELETE operations (UI-only), other registrations
+# (/users/* except present/kit desk), accommodations (/accommodation/*), auth,
+# partner, and binary upload routes are excluded from writes.
+# Closed tokens. body_schema and query_enums reference these.
+# A value not listed here is rejected by the desk.
+x-location: &location
+  type: string
+  enum:
+    - AIRPORT
+    - RAILWAY_STATION
+    - GOOGLE_MAPS_URL
+    - AB3_FRONT_DESK
+    - AB2_FRONT_DESK
+  description: Place token. A railway station is RAILWAY_STATION. COLLEGE is a campus_location, not a location.
+
+x-campus-location: &campus_location
+  type: string
+  enum:
+    - COLLEGE
+    - AB3_FRONT_DESK
+    - AB2_FRONT_DESK
+  description: Campus token. Optional. Omitted means COLLEGE.
+
+x-leg: &leg
+  type: string
+  enum:
+    - pickup
+    - drop
+  description: pickup or drop. Never ARRIVAL or DEPARTURE.
+
+x-cab-type: &cab_type
+  type: string
+  enum:
+    - COLLEGE
+    - PRIVATE
+  description: Who supplies the cab. COLLEGE or PRIVATE. A vehicle name such as Innova goes in car_model, never here.
+
+x-desk-leg-status: &desk_leg_status
+  type: string
+  enum:
+    - SCHEDULED
+    - DONE
+    - CANCELLED
+  description: Desk leg status. Do not send ALLOTTED; use allot_transport.
+
+x-guest-leg-status: &guest_leg_status
+  type: string
+  enum:
+    - CANCELLED
+  description: Guests may only set status to CANCELLED, and only on a SCHEDULED leg.
+
+x-change-intent: &change_intent
+  type: string
+  enum:
+    - CANCEL
+    - RESCHEDULE
+  description: CANCEL or RESCHEDULE.
+
+x-notify-audience: &notify_audience
+  type: string
+  enum:
+    - END_USER
+    - INVOLVED
+  description: END_USER is the guest. INVOLVED is the people on the request. Not GUEST or ALL.
+
+x-person-type: &person_type
+  type: string
+  enum:
+    - STUDENT
+    - FACULTY
+    - INDUSTRY
+    - OTHER
+  description: STUDENT, FACULTY, INDUSTRY, or OTHER. Do not send COLLEGE.
+
+x-org-role: &org_role
+  type: string
+  enum:
+    - admin
+    - member
+  description: Exact lowercase admin or member. One role applies to every org_ids entry.
+
+x-conference-role: &conference_role
+  type: string
+  enum:
+    - PAPER_AUTHOR
+    - WORKING_GROUP
+    - KEYNOTE_SPEAKER
+    - CONFERENCE_CHAIR
+    - PROGRAM_CHAIR
+    - LOCAL_ORGANIZING_CHAIR
+    - PUBLICATION_CHAIR
+    - SPONSORSHIP_INDUSTRY_CHAIR
+    - WORKSHOP_CHAIR
+    - WORKING_GROUP_CHAIR
+    - POSTERS_CHAIR
+    - WEBSITE_CHAIR
+    - OUTREACH_SOCIAL_MEDIA_CHAIR
+    - LOCAL_ORGANIZING_COMMITTEE
+    - STEERING_COMMITTEE
+  description: Conference role token with underscores. Never a label with spaces.
+
+x-conference-role-clear: &conference_role_clear
+  type: string
+  enum:
+    - ""
+    - PAPER_AUTHOR
+    - WORKING_GROUP
+    - KEYNOTE_SPEAKER
+    - CONFERENCE_CHAIR
+    - PROGRAM_CHAIR
+    - LOCAL_ORGANIZING_CHAIR
+    - PUBLICATION_CHAIR
+    - SPONSORSHIP_INDUSTRY_CHAIR
+    - WORKSHOP_CHAIR
+    - WORKING_GROUP_CHAIR
+    - POSTERS_CHAIR
+    - WEBSITE_CHAIR
+    - OUTREACH_SOCIAL_MEDIA_CHAIR
+    - LOCAL_ORGANIZING_COMMITTEE
+    - STEERING_COMMITTEE
+  description: Same tokens as conference_role. An empty string clears the role. Omit the field to leave it unchanged.
+
+x-poster-type: &poster_type
+  type: string
+  enum:
+    - BANNER
+    - FLEX
+    - STANDEE
+    - BACKDROP
+    - DIGITAL_DISPLAY
+    - SOCIAL
+    - BADGE
+    - SIGNAGE
+    - ID_CARD
+  description: Poster type token. No spaces.
+
+x-poster-audience: &poster_audience
+  type: string
+  enum:
+    - STUDENT
+    - FACULTY
+    - INDUSTRY
+    - OTHER
+    - PAPER_AUTHOR
+    - WORKING_GROUP
+    - KEYNOTE_SPEAKER
+    - CONFERENCE_CHAIR
+    - PROGRAM_CHAIR
+    - LOCAL_ORGANIZING_CHAIR
+    - PUBLICATION_CHAIR
+    - SPONSORSHIP_INDUSTRY_CHAIR
+    - WORKSHOP_CHAIR
+    - WORKING_GROUP_CHAIR
+    - POSTERS_CHAIR
+    - WEBSITE_CHAIR
+    - OUTREACH_SOCIAL_MEDIA_CHAIR
+    - LOCAL_ORGANIZING_COMMITTEE
+    - STEERING_COMMITTEE
+  description: Required only when poster_type is ID_CARD. Forbidden on every other type.
+
+x-entry-kind: &entry_kind
+  type: string
+  enum:
+    - REGISTERED
+    - AD_HOC
+  description: REGISTERED copies the attendee from registration_ids. AD_HOC requires attendee_name.
+
+x-target-type: &target_type
+  type: string
+  enum:
+    - venue
+    - event
+    - transport_request
+    - accommodation_pool
+    - accommodation_room
+    - poster
+  description: Exact lowercase. VENUE is rejected. A stay pool is accommodation_pool. A stay room is accommodation_room.
+
+x-duty-status: &duty_status
+  type: string
+  enum:
+    - upcoming
+    - active
+    - done
+    - cancelled
+  description: Exact lowercase duty status.
+
+x-status-category: &status_category
+  type: string
+  enum:
+    - INFO
+    - WARNING
+    - BLOCKER
+    - FINANCE
+    - ACCOMMODATION
+    - TRANSPORT
+  description: Stay is ACCOMMODATION, not STAY.
+
+x-severity: &severity
+  type: string
+  enum:
+    - LOW
+    - MEDIUM
+    - HIGH
+    - CRITICAL
+  description: LOW, MEDIUM, HIGH, or CRITICAL.
+
+x-expected-at: &expected_at
+  type: string
+  description: RFC3339 timestamp with a numeric offset.
+x-maps-url: &maps_url
+  type: string
+  description: Required when location is GOOGLE_MAPS_URL.
+x-guest-schedule: &guest_schedule
+  type: object
+  additionalProperties: false
+  required: [location, expected_at]
+  properties:
+    location: *location
+    expected_at: *expected_at
+    maps_url: *maps_url
+x-desk-schedule: &desk_schedule
+  type: object
+  additionalProperties: false
+  required: [location, expected_at]
+  properties:
+    location: *location
+    expected_at: *expected_at
+    campus_location: *campus_location
+    maps_url: *maps_url
+x-desk-leg: &desk_leg
+  type: object
+  additionalProperties: false
+  required: [location, expected_at]
+  properties:
+    location: *location
+    expected_at: *expected_at
+    campus_location: *campus_location
+    maps_url: *maps_url
+
 tools:
+  # --- Auth / Identity (read-only) ---
   - name: whoami
     method: GET
     path: /auth/me
     description: Who the logged-in session is, including email and org memberships.
 
+  # --- AI Actions (read-only status & audit inspection; no approve/reject tools) ---
+  - name: list_ai_actions
+    method: GET
+    path: /aiaction
+    query: [status, tool_name, mine, limit, offset]
+    query_enums:
+      status: [PENDING, EXECUTING, EXECUTED, FAILED, REJECTED, EXPIRED, CANCELLED]
+      mine: ["true", "false", "1", "0"]
+    description: List AI-proposed write actions and their HITL approval/execution audit trail. Regular staff see their own; platform and general admins see all.
+
+  - name: get_ai_action
+    method: GET
+    path: /aiaction/{id}
+    description: Inspect one AI-proposed write action, its HITL status (PENDING, EXECUTED, FAILED, REJECTED, EXPIRED, CANCELLED), context_link, and execution response.
+
+  - name: list_agent_uploads
+    method: GET
+    path: /aiaction/uploads
+    query: [thread_id]
+    description: List files dumped from this user's agent chat in one thread. Query thread_id is the agent conversation id. Returns original_name, content_type, and size. Does not upload a file.
+
+  - name: get_agent_upload
+    method: GET
+    path: /aiaction/uploads/{id}
+    description: Download details for one dumped agent chat file. The response may include a URL. This tool does not upload a file.
+
+  # --- Registrations (reads + present/kit HITL write) ---
   - name: list_registrations
     method: GET
     path: /users/registrations
-    query: [q, status]
-    description: Cached conference registrants from the last sync. Query q matches name, email, phone, affiliation, or category. status is pending or done. papers, stay, and registration_transaction_ids are included only for registration admins, general admins, and platform admins. Admins can also search q by paper id, paper title, or transaction id. Amounts are not on this list.
+    query: [q, status, present, kit_issued]
+    query_enums:
+      status: [pending, done]
+      present: ["true", "false"]
+      kit_issued: ["true", "false"]
+    description: Cached conference registrants from the last sync. Query q matches name, email, phone, affiliation, or category. status is pending or done. present and kit_issued are optional true/false filters for registration admins, general admins, and platform admins — those rows also include present, present_at, kit_issued, and kit_issued_at. papers, stay, and registration_transaction_ids are included only for those admins. Admins can also search q by paper id, paper title, or transaction id. Amounts are not on this list. Members see the roster without desk flags.
+
+  - name: update_registration_desk
+    method: PATCH
+    path: /users/registrations/desk
+    description: Mark a cached registrant physically present or kit issued, or clear those flags. Does not create a Convene user. Flags are independent.
+    body_hint: "JSON object. Required: email. Also send present and/or kit_issued as booleans. Missing key leaves that flag. true stamps the time. false clears it. Email must already be on the snapshot."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: string
+        present:
+          type: boolean
+          description: true marks physically present. false clears present. Omit to leave it.
+        kit_issued:
+          type: boolean
+          description: true marks kit issued. false clears kit issued. Omit to leave it.
 
   - name: get_revenue
     method: GET
     path: /users/revenue
     description: Cached registration revenue from the last sync, in whole rupees. earned.amount_with_gst is the conference total including GST. receipts is each succeeded payment with name, email, purpose, and amount_with_gst. registration_by_category is category totals only. Do not invent a person's fee from their category. Failed payments are in failed, not in income. Empty until POST /users/sync.
 
+  # --- Procurement (reads + HITL writes; binary presign/confirm excluded) ---
   - name: list_procurements
     method: GET
     path: /procurement
@@ -67,6 +361,225 @@ tools:
     path: /procurement/{id}/bills
     description: Bills attached to one spend.
 
+  - name: create_procurement
+    method: POST
+    path: /procurement
+    description: Create a draft procurement spend request.
+    body_hint: "JSON keys only: vertical_org_id (uuid, required), title (string, required), description (string, optional purpose), amount_cents (integer paise, optional; rupees times 100), venue_id (uuid, optional), event_id (uuid, optional). Do not send amount, purpose, or a nested object."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [vertical_org_id, title]
+      properties:
+        vertical_org_id:
+          type: string
+          description: uuid of the charged desk.
+        title:
+          type: string
+        description:
+          type: string
+          description: Purpose. Not a key named purpose.
+        amount_cents:
+          type: integer
+          description: Integer paise. Rupees times 100. Not a key named amount.
+        venue_id:
+          type: string
+          description: uuid
+        event_id:
+          type: string
+          description: uuid
+
+  - name: update_procurement
+    method: PATCH
+    path: /procurement/{id}
+    description: Update an existing procurement spend request.
+    body_hint: "Fields (any subset): title, description, amount_cents (integer paise), venue_id, event_id. vertical_org_id (uuid) changes the charged desk and is accepted only for a general or platform admin."
+    body_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        amount_cents:
+          type: integer
+          description: Integer paise. Rupees times 100.
+        venue_id:
+          type: string
+          description: uuid
+        event_id:
+          type: string
+          description: uuid
+        vertical_org_id:
+          type: string
+          description: uuid. Changes the charged desk. General or platform admin only.
+
+  - name: submit_procurement
+    method: POST
+    path: /procurement/{id}/submit
+    description: Submit a draft procurement spend for multi-stage approval.
+    body_hint: "Body is required. Send {} when there are no assignees. Optional: stage_assignees (array of {stage, user_id}; stage is 0-based, 0 is the first stage), optional_reviewer_ids (array of uuid). Do not omit body."
+    body_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        stage_assignees:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [stage, user_id]
+            properties:
+              stage:
+                type: integer
+                description: 0-based stage index. 0 is the first stage.
+              user_id:
+                type: string
+                description: uuid
+        optional_reviewer_ids:
+          type: array
+          items:
+            type: string
+            description: uuid
+
+  - name: approve_procurement
+    method: POST
+    path: /procurement/{id}/approve
+    has_body: false
+    description: Record an approval decision on a submitted procurement spend.
+
+  - name: reject_procurement
+    method: POST
+    path: /procurement/{id}/reject
+    destructive: true
+    description: Reject a submitted procurement spend with a reason.
+    body_hint: "JSON object with reason (string, required). Do not send message, note, or comment."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          description: Rejection reason. Not message, note, or comment.
+
+  - name: dispatch_procurement
+    method: POST
+    path: /procurement/{id}/dispatch
+    destructive: true
+    description: Record money dispatched for an approved procurement spend.
+    body_hint: "Fields: amount_cents (positive integer paise, required)."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [amount_cents]
+      properties:
+        amount_cents:
+          type: integer
+          description: Positive integer paise. Rupees times 100.
+
+  - name: undispatch_procurement
+    method: POST
+    path: /procurement/{id}/undispatch
+    destructive: true
+    description: Reverse previously dispatched amount on a procurement spend.
+    body_hint: "Fields: amount_cents (positive integer paise, required)."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [amount_cents]
+      properties:
+        amount_cents:
+          type: integer
+          description: Positive integer paise. Rupees times 100.
+
+  - name: cancel_procurement
+    method: POST
+    path: /procurement/{id}/cancel
+    has_body: false
+    destructive: true
+    description: Cancel a procurement spend request.
+
+  - name: add_procurement_comment
+    method: POST
+    path: /procurement/{id}/comment
+    description: Add a comment on a procurement spend.
+    body_hint: "JSON object with body (string, required). The note goes in body. Do not send comment, message, or text."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body:
+          type: string
+          description: The note. Not comment, message, or text.
+
+  - name: update_bill
+    method: PATCH
+    path: /procurement/bill/{billId}
+    description: Update the amount on a procurement bill.
+    body_hint: "JSON object with amount_cents (integer paise, required, zero or greater). This is the only field. Do not send vendor_name, invoice_number, or notes."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [amount_cents]
+      properties:
+        amount_cents:
+          type: integer
+          description: Integer paise, zero or greater. The only field.
+
+  - name: submit_bill
+    method: POST
+    path: /procurement/bill/{billId}/submit
+    description: Submit a procurement bill for approval.
+    body_hint: "Body is required. Send {} when there are no assignees. Optional: stage_assignees (array of {stage, user_id}; stage is 0-based, 0 is the first stage), optional_reviewer_ids (array of uuid). Do not omit body."
+    body_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        stage_assignees:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [stage, user_id]
+            properties:
+              stage:
+                type: integer
+                description: 0-based stage index. 0 is the first stage.
+              user_id:
+                type: string
+                description: uuid
+        optional_reviewer_ids:
+          type: array
+          items:
+            type: string
+            description: uuid
+
+  - name: approve_bill
+    method: POST
+    path: /procurement/bill/{billId}/approve
+    has_body: false
+    description: Approve a submitted procurement bill.
+
+  - name: reject_bill
+    method: POST
+    path: /procurement/bill/{billId}/reject
+    destructive: true
+    description: Reject a submitted procurement bill with a reason.
+    body_hint: "JSON object with reason (string, required). Do not send message, note, or comment."
+
+  # --- Accommodation (read-only; writes strictly excluded) ---
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          description: Rejection reason. Not message, note, or comment.
+
   - name: get_my_stay
     method: GET
     path: /accommodation/me
@@ -92,10 +605,19 @@ tools:
     path: /accommodation/pool/{id}/rooms/{roomId}
     description: One room, including its allotments.
 
+  - name: list_stay_assign_candidates
+    method: GET
+    path: /accommodation/assign-candidates
+    query: [q]
+    description: Cached conference registrants without a live accommodation allotment who can be assigned a stay bed. Read-only.
+
+  # --- Transport (reads + HITL writes) ---
   - name: list_transport
     method: GET
     path: /transport
     query: [org_id, status]
+    query_enums:
+      status: [OPEN, COMPLETED, CANCELLED, NEW, ALLOTTED, SCHEDULED, DONE]
     description: Transport requests on the desk. Query status is OPEN, COMPLETED, or CANCELLED. org_id filters by organisation.
 
   - name: get_my_transport
@@ -113,6 +635,177 @@ tools:
     path: /transport/{id}/notify
     description: Notification history for one transport request. This does not send a notification.
 
+  - name: create_transport
+    method: POST
+    path: /transport/new
+    description: Create a transport request from the transport desk.
+    body_hint: "JSON object. Required: guest_name, guest_email. Optional: notes. At least one of pickup or drop. Each leg is {location, expected_at, campus_location?, maps_url?}. location is AIRPORT|RAILWAY_STATION|GOOGLE_MAPS_URL|AB3_FRONT_DESK|AB2_FRONT_DESK. expected_at is RFC3339. maps_url is required when location is GOOGLE_MAPS_URL. campus_location is COLLEGE|AB3_FRONT_DESK|AB2_FRONT_DESK. Do not send guest_user_id, arrival, departure, schedule, or scheduled_at. Match the guest by email."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [guest_name, guest_email]
+      properties:
+        guest_name:
+          type: string
+        guest_email:
+          type: string
+          description: The desk matches the guest by this email.
+        notes:
+          type: string
+        pickup:
+          type: object
+          additionalProperties: false
+          required: [location, expected_at]
+          properties:
+            location: *location
+            expected_at: *expected_at
+            campus_location: *campus_location
+            maps_url: *maps_url
+        drop:
+          type: object
+          additionalProperties: false
+          required: [location, expected_at]
+          properties:
+            location: *location
+            expected_at: *expected_at
+            campus_location: *campus_location
+            maps_url: *maps_url
+
+  - name: create_my_transport
+    method: POST
+    path: /transport/self
+    description: Create the logged-in user's own transport request.
+    body_hint: "JSON object. Required: guest_name and at least one of pickup or drop. guest_email is optional when the session already has an email. Each leg is {location, expected_at, maps_url?}. location is AIRPORT|RAILWAY_STATION|GOOGLE_MAPS_URL|AB3_FRONT_DESK|AB2_FRONT_DESK. expected_at is RFC3339. maps_url is required for GOOGLE_MAPS_URL. Do not send campus_location, guest_user_id, arrival, or departure."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [guest_name]
+      properties:
+        guest_name:
+          type: string
+        guest_email:
+          type: string
+          description: Optional when the session already has an email.
+        notes:
+          type: string
+        pickup:
+          type: object
+          additionalProperties: false
+          required: [location, expected_at]
+          properties:
+            location: *location
+            expected_at: *expected_at
+            maps_url: *maps_url
+        drop:
+          type: object
+          additionalProperties: false
+          required: [location, expected_at]
+          properties:
+            location: *location
+            expected_at: *expected_at
+            maps_url: *maps_url
+
+  - name: update_my_transport
+    method: PATCH
+    path: /transport/self
+    description: Update the logged-in user's own transport request.
+    body_hint: "JSON object for one leg. Required: leg (pickup|drop, never ARRIVAL or DEPARTURE). Also send schedule {location, expected_at, maps_url?} to add or reschedule a SCHEDULED leg, or status CANCELLED plus cancellation_reason to cancel a SCHEDULED leg. location is AIRPORT|RAILWAY_STATION|GOOGLE_MAPS_URL|AB3_FRONT_DESK|AB2_FRONT_DESK. expected_at is RFC3339. Do not send campus_location, distance_km, arrival, departure, or both legs."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [leg]
+      properties:
+        leg: *leg
+        status: *guest_leg_status
+        cancellation_reason:
+          type: string
+          description: Required when status is CANCELLED.
+        schedule: *guest_schedule
+
+  - name: create_my_transport_change_request
+    method: POST
+    path: /transport/self/change-request
+    description: Submit a change request (CANCEL or RESCHEDULE) on the logged-in user's transport leg.
+    body_hint: "JSON object. Required: leg (pickup|drop, never ARRIVAL or DEPARTURE), intent (CANCEL|RESCHEDULE), message (string). RESCHEDULE also requires proposed_schedule {location, expected_at, maps_url?}. location is AIRPORT|RAILWAY_STATION|GOOGLE_MAPS_URL|AB3_FRONT_DESK|AB2_FRONT_DESK. expected_at is RFC3339. Do not send campus_location. Only for an ALLOTTED leg."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [leg, intent, message]
+      properties:
+        leg: *leg
+        intent: *change_intent
+        message:
+          type: string
+        proposed_schedule: *guest_schedule
+
+  - name: update_transport
+    method: PATCH
+    path: /transport/{id}
+    description: Update status, distance, cancellation reason, schedule, or notes for one transport leg. Notes merge onto the existing request (Ticket image/file and Ticket id lines are upserted).
+    body_hint: "JSON object for one leg. Required: leg (pickup|drop, never ARRIVAL or DEPARTURE), plus at least one of status (SCHEDULED|DONE|CANCELLED), cancellation_reason, distance_km, schedule {location, expected_at, campus_location?, maps_url?}, or notes. When filing from a ticket onto an existing OPEN request, send notes with Ticket image: or Ticket file: plus Ticket id: so the desk preview lands on this request. Notes merge; they do not replace the existing body. CANCELLED requires cancellation_reason. DONE requires distance_km greater than 0. location is AIRPORT|RAILWAY_STATION|GOOGLE_MAPS_URL|AB3_FRONT_DESK|AB2_FRONT_DESK. Do not set status ALLOTTED here; use allot_transport. Do not send arrival or departure."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [leg]
+      properties:
+        leg: *leg
+        status: *desk_leg_status
+        cancellation_reason:
+          type: string
+          description: Required when status is CANCELLED.
+        distance_km:
+          type: number
+          description: Required and greater than 0 when status is DONE.
+        schedule: *desk_schedule
+        notes:
+          type: string
+          description: "Optional. Merged onto the existing request notes. Put Ticket image: or Ticket file: and Ticket id: here when filing from a ticket."
+
+  - name: allot_transport
+    method: POST
+    path: /transport/{id}/allot
+    description: Allot a cab and driver to one leg of a transport request.
+    body_hint: "Flat JSON object. All required: leg (pickup|drop), cab_type (COLLEGE|PRIVATE, not a vehicle name), registration_number, driver_name, driver_contact (phone string), car_model (vehicle name). Do not nest under fleet. Do not send driver_phone or ARRIVAL."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [leg, cab_type, registration_number, driver_name, driver_contact, car_model]
+      properties:
+        leg: *leg
+        cab_type: *cab_type
+        registration_number:
+          type: string
+        driver_name:
+          type: string
+        driver_contact:
+          type: string
+          description: Driver phone. The key is driver_contact, not driver_phone.
+        car_model:
+          type: string
+          description: Vehicle name, such as Innova. Not a cab_type.
+
+  - name: notify_transport
+    method: POST
+    path: /transport/{id}/notify
+    description: Send a transport notification to END_USER or INVOLVED audience.
+    body_hint: "JSON object. Required: audience (END_USER|INVOLVED only; not GUEST or ALL), message (string). Optional: subject (string), extras (object)."
+
+  # --- Staff Directory & Allotments (reads + HITL writes) ---
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [audience, message]
+      properties:
+        audience: *notify_audience
+        message:
+          type: string
+        subject:
+          type: string
+        extras:
+          type: object
+          additionalProperties: true
+          description: Optional extra JSON.
+
   - name: list_staff
     method: GET
     path: /staff
@@ -124,16 +817,144 @@ tools:
     path: /staff/{id}
     description: One staff user.
 
+  - name: create_staff
+    method: POST
+    path: /staff
+    description: Create a staff user account and attach organisation memberships.
+    body_hint: "Flat JSON object. Required: name, email. Optional: phone, type (STUDENT|FACULTY|INDUSTRY|OTHER), conference_role (PAPER_AUTHOR|WORKING_GROUP|KEYNOTE_SPEAKER|CONFERENCE_CHAIR|PROGRAM_CHAIR|LOCAL_ORGANIZING_CHAIR|PUBLICATION_CHAIR|SPONSORSHIP_INDUSTRY_CHAIR|WORKSHOP_CHAIR|WORKING_GROUP_CHAIR|POSTERS_CHAIR|WEBSITE_CHAIR|OUTREACH_SOCIAL_MEDIA_CHAIR|LOCAL_ORGANIZING_COMMITTEE|STEERING_COMMITTEE; no spaces), affiliation, org_ids (uuid array), org_role (admin|member; one role for every org_ids entry), is_general_admin (bool; platform admin only), demo_password (bool). Do not send nested orgs or memberships."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [name, email]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        type: *person_type
+        conference_role: *conference_role
+        affiliation:
+          type: string
+        org_ids:
+          type: array
+          items:
+            type: string
+            description: uuid
+        org_role: *org_role
+        is_general_admin:
+          type: boolean
+          description: Platform admin only.
+        demo_password:
+          type: boolean
+
+  - name: update_staff
+    method: PATCH
+    path: /staff/{id}
+    description: Update a staff user profile or add/remove organisation memberships.
+    body_hint: "Any subset of name, phone, type (STUDENT|FACULTY|INDUSTRY|OTHER), conference_role (same tokens as create_staff; empty string clears it, null does not), affiliation, add_org_ids (uuid array; new desks are members), remove_org_ids (uuid array). At least one field. Cannot change email, org_role, is_general_admin, or demo_password. Do not send org_ids."
+    body_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        type: *person_type
+        conference_role: *conference_role_clear
+        affiliation:
+          type: string
+        add_org_ids:
+          type: array
+          items:
+            type: string
+            description: uuid. New desks are members.
+        remove_org_ids:
+          type: array
+          items:
+            type: string
+            description: uuid
+
   - name: list_staff_allotments
     method: GET
     path: /staffallotment
     query: [org_id, target_type, target_id, venue_id, mine]
+    query_enums:
+      target_type: [venue, event, transport_request, accommodation_pool, accommodation_room, poster]
     description: Staff duty allotments. mine=true limits the list to the caller. target_type and target_id filter a program target.
 
   - name: get_staff_allotment
     method: GET
     path: /staffallotment/{id}
     description: One staff duty allotment.
+
+  - name: create_staff_allotment
+    method: POST
+    path: /staffallotment
+    description: Create a staff duty allotment.
+    body_hint: "JSON object. Required: org_id (uuid), target_type (venue|event|poster|transport_request|accommodation_pool|accommodation_room, lowercase), target_id (uuid), user_id (staff user id from list_staff, not org_member_id), title. Optional: venue_id (must equal target_id when target_type is venue), description (not notes), status (upcoming|active|done|cancelled), start_at and end_at (RFC3339)."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [org_id, target_type, target_id, user_id, title]
+      properties:
+        org_id:
+          type: string
+          description: uuid
+        target_type: *target_type
+        target_id:
+          type: string
+          description: uuid
+        user_id:
+          type: string
+          description: Staff user id from list_staff, not org_member_id.
+        title:
+          type: string
+        venue_id:
+          type: string
+          description: uuid. Must equal target_id when target_type is venue.
+        description:
+          type: string
+          description: Notes. Not a key named notes.
+        status: *duty_status
+        start_at:
+          type: string
+          description: RFC3339.
+        end_at:
+          type: string
+          description: RFC3339.
+
+  - name: update_staff_allotment
+    method: PATCH
+    path: /staffallotment/{id}
+    description: Update an existing staff duty allotment.
+    body_hint: "Any subset of user_id (staff user id, not org_member_id), venue_id, title, description (not notes), status (upcoming|active|done|cancelled), start_at, end_at (RFC3339). At least one field. Cannot change org_id, target_type, or target_id."
+
+  # --- Venues (reads + HITL writes) ---
+    body_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        user_id:
+          type: string
+          description: Staff user id, not org_member_id.
+        venue_id:
+          type: string
+          description: uuid
+        title:
+          type: string
+        description:
+          type: string
+          description: Notes. Not a key named notes.
+        status: *duty_status
+        start_at:
+          type: string
+          description: RFC3339.
+        end_at:
+          type: string
+          description: RFC3339.
 
   - name: list_venues
     method: GET
@@ -146,6 +967,52 @@ tools:
     path: /venue/{id}
     description: One venue.
 
+  - name: create_venue
+    method: POST
+    path: /venue
+    description: Create a venue under an organisation.
+    body_hint: "Fields: org_id (uuid, required), name (string, required), description (string), meta (object), is_hidden (bool)."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [org_id, name]
+      properties:
+        org_id:
+          type: string
+          description: uuid of the owning desk.
+        name:
+          type: string
+        description:
+          type: string
+        meta:
+          type: object
+          additionalProperties: true
+          description: Free metadata. On a Food desk venue, each menu meal is exactly BREAKFAST, LUNCH, DINNER, or SNACKS.
+        is_hidden:
+          type: boolean
+
+  - name: update_venue
+    method: PATCH
+    path: /venue/{id}
+    description: Update a venue.
+    body_hint: "Fields (any subset): name, description, meta, is_hidden."
+
+  # --- Events (reads + HITL writes) ---
+    body_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        meta:
+          type: object
+          additionalProperties: true
+          description: Free metadata. On a Food desk venue, each menu meal is exactly BREAKFAST, LUNCH, DINNER, or SNACKS.
+        is_hidden:
+          type: boolean
+
   - name: list_events
     method: GET
     path: /event
@@ -157,25 +1024,177 @@ tools:
     path: /event/{id}
     description: One program event.
 
+  - name: create_event
+    method: POST
+    path: /event
+    description: Create a program event at a venue.
+    body_hint: "JSON object. Required: venue_id (uuid of a Hall venue), name, start_at (RFC3339), end_at (RFC3339, after start_at). Optional: description, poster_url. Do not send org_id."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [venue_id, name, start_at, end_at]
+      properties:
+        venue_id:
+          type: string
+          description: uuid of a Hall venue.
+        name:
+          type: string
+        start_at:
+          type: string
+          description: RFC3339. Must be before end_at.
+        end_at:
+          type: string
+          description: RFC3339. Must be after start_at.
+        description:
+          type: string
+        poster_url:
+          type: string
+
+  - name: update_event
+    method: PATCH
+    path: /event/{id}
+    description: Update a program event.
+    body_hint: "Fields (any subset): venue_id, name, description, start_at, end_at, poster_url."
+    body_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        venue_id:
+          type: string
+          description: uuid of a Hall venue.
+        name:
+          type: string
+        description:
+          type: string
+        start_at:
+          type: string
+          description: RFC3339.
+        end_at:
+          type: string
+          description: RFC3339.
+        poster_url:
+          type: string
+
   - name: list_event_speakers
     method: GET
     path: /event/{id}/speaker
     description: Speakers on one event.
+
+  - name: create_event_speaker
+    method: POST
+    path: /event/{id}/speaker
+    description: Add a speaker to an event.
+    body_hint: "Fields: name (required), email (required), title (optional)."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [name, email]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        title:
+          type: string
+
+  - name: update_event_speaker
+    method: PATCH
+    path: /event/{id}/speaker/{speakerId}
+    description: Update a speaker on an event.
+    body_hint: "Fields (any subset): name, email, title."
+    body_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        title:
+          type: string
 
   - name: list_event_registrations
     method: GET
     path: /event/{id}/registration
     description: Registrations on one event. These are event sign-ups, not ACM Compute conference registrants.
 
+  - name: create_event_registration
+    method: POST
+    path: /event/{id}/registration
+    description: Add an event sign-up registration to a program event (not ACM Compute conference registration).
+    body_hint: "Fields: name (required), email (required), organization (optional)."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [name, email]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        organization:
+          type: string
+
   - name: list_event_entries
     method: GET
     path: /event/{id}/entry
     description: Entries on one event.
 
+  - name: create_event_entries
+    method: POST
+    path: /event/{id}/entry
+    description: Record gate entries for an event (REGISTERED or AD_HOC).
+    body_hint: "JSON object. Required: kind (REGISTERED|AD_HOC). REGISTERED requires registration_ids (uuid array); attendee_name, email, and organization are ignored and copied from the registration. AD_HOC requires attendee_name; email, organization, and gate_note are optional; registration_ids are ignored."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: *entry_kind
+        registration_ids:
+          type: array
+          description: Required when kind is REGISTERED. Ignored when kind is AD_HOC.
+          items:
+            type: string
+            description: uuid
+        attendee_name:
+          type: string
+          description: Required when kind is AD_HOC. Ignored when kind is REGISTERED.
+        email:
+          type: string
+        organization:
+          type: string
+        gate_note:
+          type: string
+
+  - name: update_event_entry
+    method: PATCH
+    path: /event/{id}/entry/{entryId}
+    description: Update an event gate entry.
+    body_hint: "Fields (any subset): attendee_name, email, organization, gate_note."
+
+  # --- Posters (reads + HITL writes; binary presign/confirm excluded) ---
+    body_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        attendee_name:
+          type: string
+        email:
+          type: string
+        organization:
+          type: string
+        gate_note:
+          type: string
+
   - name: list_posters
     method: GET
     path: /poster
     query: [venue_id, event_id, status, poster_type, audience_type, q]
+    query_enums:
+      status: [DRAFT, IN_REVIEW, APPROVED, REJECTED, CANCELLED]
+      poster_type: [BANNER, FLEX, STANDEE, BACKDROP, DIGITAL_DISPLAY, SOCIAL, BADGE, SIGNAGE, ID_CARD]
+      audience_type: [STUDENT, FACULTY, INDUSTRY, OTHER, PAPER_AUTHOR, WORKING_GROUP, KEYNOTE_SPEAKER, CONFERENCE_CHAIR, PROGRAM_CHAIR, LOCAL_ORGANIZING_CHAIR, PUBLICATION_CHAIR, SPONSORSHIP_INDUSTRY_CHAIR, WORKSHOP_CHAIR, WORKING_GROUP_CHAIR, POSTERS_CHAIR, WEBSITE_CHAIR, OUTREACH_SOCIAL_MEDIA_CHAIR, LOCAL_ORGANIZING_COMMITTEE, STEERING_COMMITTEE]
     description: Posters the caller can see. Query keys filter venue, event, status, poster type, audience, and text.
 
   - name: search_poster_people
@@ -189,10 +1208,134 @@ tools:
     path: /poster/{id}
     description: One poster.
 
+  - name: create_poster
+    method: POST
+    path: /poster
+    description: Create a draft poster request.
+    body_hint: "JSON object. Required: title, poster_type (BANNER|FLEX|STANDEE|BACKDROP|DIGITAL_DISPLAY|SOCIAL|BADGE|SIGNAGE|ID_CARD; exact tokens, no spaces). audience_type is required only for ID_CARD and forbidden otherwise (STUDENT|FACULTY|INDUSTRY|OTHER or PAPER_AUTHOR|WORKING_GROUP|KEYNOTE_SPEAKER|CONFERENCE_CHAIR|PROGRAM_CHAIR|LOCAL_ORGANIZING_CHAIR|PUBLICATION_CHAIR|SPONSORSHIP_INDUSTRY_CHAIR|WORKSHOP_CHAIR|WORKING_GROUP_CHAIR|POSTERS_CHAIR|WEBSITE_CHAIR|OUTREACH_SOCIAL_MEDIA_CHAIR|LOCAL_ORGANIZING_COMMITTEE|STEERING_COMMITTEE). Optional: details, venue_id, event_id, assigned_designer (a name string, not a user id), due_at (RFC3339). Do not send org_id or designer_user_id."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [title, poster_type]
+      properties:
+        title:
+          type: string
+        poster_type: *poster_type
+        audience_type: *poster_audience
+        details:
+          type: string
+        venue_id:
+          type: string
+          description: uuid
+        event_id:
+          type: string
+          description: uuid
+        assigned_designer:
+          type: string
+          description: The designer's name, not a user id.
+        due_at:
+          type: string
+          description: RFC3339.
+
+  - name: update_poster
+    method: PATCH
+    path: /poster/{id}
+    description: Update a poster request.
+    body_hint: "Any subset of title, details, poster_type, audience_type, assigned_designer, due_at, using the same tokens as create_poster. venue_id and event_id are applied only when update_links is true; without it they are ignored. At least one field is required."
+    body_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+        details:
+          type: string
+        poster_type: *poster_type
+        audience_type: *poster_audience
+        assigned_designer:
+          type: string
+          description: The designer's name, not a user id.
+        due_at:
+          type: string
+          description: RFC3339.
+        update_links:
+          type: boolean
+          description: Must be true or venue_id and event_id are ignored.
+        venue_id:
+          type: string
+          description: uuid. Applied only when update_links is true.
+        event_id:
+          type: string
+          description: uuid. Applied only when update_links is true.
+
+  - name: submit_poster
+    method: POST
+    path: /poster/{id}/submit
+    has_body: false
+    description: Submit a poster for PR/Design review.
+
+  - name: approve_poster
+    method: POST
+    path: /poster/{id}/approve
+    has_body: false
+    description: Approve a submitted poster.
+
+  - name: reject_poster
+    method: POST
+    path: /poster/{id}/reject
+    destructive: true
+    description: Reject a submitted poster with a reason.
+    body_hint: "JSON object with reason (string, required). Do not send message, note, or comment."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          description: Rejection reason. Not message, note, or comment.
+
+  - name: cancel_poster
+    method: POST
+    path: /poster/{id}/cancel
+    has_body: false
+    destructive: true
+    description: Cancel a poster request.
+
   - name: list_poster_comments
     method: GET
     path: /poster/{id}/comment
     description: Comments on one poster.
+
+  - name: create_poster_comment
+    method: POST
+    path: /poster/{id}/comment
+    description: Add a comment to a poster.
+    body_hint: "JSON object with body (string, required). The note goes in body. Do not send comment, message, or text."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body:
+          type: string
+          description: The note. Not comment, message, or text.
+
+  - name: add_poster_reviewers
+    method: POST
+    path: /poster/{id}/reviewer
+    description: Add optional reviewers to a poster.
+    body_hint: "JSON object with user_ids (array of uuid, required). Do not send reviewer_ids, emails, or user_id."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [user_ids]
+      properties:
+        user_ids:
+          type: array
+          items:
+            type: string
+            description: uuid. Not reviewer_ids, emails, or user_id.
 
   - name: list_poster_timeline
     method: GET
@@ -214,10 +1357,13 @@ tools:
     path: /poster/{id}/attachment/{attachmentId}
     description: Download details for one poster attachment. The response may include a URL. This tool does not upload a file.
 
+  # --- Status Updates (reads + HITL writes) ---
   - name: list_status_updates
     method: GET
     path: /statusupdate
     query: [org_id, target_type, target_id]
+    query_enums:
+      target_type: [venue, event, transport_request, accommodation_pool, accommodation_room, poster]
     description: Status updates. Pass org_id, or pass target_type and target_id together.
 
   - name: get_status_update
@@ -225,8 +1371,58 @@ tools:
     path: /statusupdate/{id}
     description: One status update.
 
+  - name: create_status_update
+    method: POST
+    path: /statusupdate
+    description: Post a status update on a venue, event, transport request, stay pool, stay room, or poster.
+    body_hint: "JSON object. Required: org_id (uuid), target_type (venue|event|transport_request|accommodation_pool|accommodation_room|poster; exact lowercase tokens), target_id (uuid), message. Optional: title, category (INFO|WARNING|BLOCKER|FINANCE|ACCOMMODATION|TRANSPORT; Stay is ACCOMMODATION), severity (LOW|MEDIUM|HIGH|CRITICAL), meta. Do not send source or author_user_id."
+    body_schema:
+      type: object
+      additionalProperties: false
+      required: [org_id, target_type, target_id, message]
+      properties:
+        org_id:
+          type: string
+          description: uuid
+        target_type: *target_type
+        target_id:
+          type: string
+          description: uuid
+        message:
+          type: string
+        title:
+          type: string
+        category: *status_category
+        severity: *severity
+        meta:
+          type: object
+          additionalProperties: true
+
+  - name: update_status_update
+    method: PATCH
+    path: /statusupdate/{id}
+    description: Update an existing status update.
+    body_hint: "Any subset of title, message, category (INFO|WARNING|BLOCKER|FINANCE|ACCOMMODATION|TRANSPORT; Stay is ACCOMMODATION), severity (LOW|MEDIUM|HIGH|CRITICAL), meta. At least one field. Cannot change org_id, target_type, or target_id."
+
+  # --- App Release (read-only) ---
+    body_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+        message:
+          type: string
+        category: *status_category
+        severity: *severity
+        meta:
+          type: object
+          additionalProperties: true
+
   - name: check_app_release
     method: GET
     path: /apprelease/check
     query: [platform, version_code]
+    query_enums:
+      platform: [android, ios]
     description: Whether the installed app should update. platform is android or ios. version_code is the installed build number.

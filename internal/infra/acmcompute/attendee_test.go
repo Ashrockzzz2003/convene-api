@@ -306,6 +306,38 @@ func TestGroupAttendees_MergesAffiliation(t *testing.T) {
 	}
 }
 
+func TestGroupAttendees_KeepsGroupMetadataFromWinningRow(t *testing.T) {
+	strPtr := func(s string) *string { return &s }
+
+	got := GroupAttendees([]attendeeRow{
+		{
+			Name:                  "Dr. Member",
+			Email:                 "member@srmist.edu.in",
+			Category:              "Attendee – Group",
+			Status:                "paid",
+			GroupID:               strPtr("grp-1"),
+			GroupInstitution:      strPtr("  SRM Institute  "),
+			GroupCoordinatorName:  strPtr("  Dr. Lead  "),
+			GroupCoordinatorEmail: strPtr("  Lead@SRMIST.EDU.IN "),
+		},
+		{
+			Name:     "Dr. Member",
+			Email:    "member@srmist.edu.in",
+			Category: "Attendee – Students (Non-ACM)",
+			Status:   "cancelled",
+		},
+	})
+	if len(got) != 1 {
+		t.Fatalf("attendees: got %d want 1", len(got))
+	}
+	if got[0].Group == nil {
+		t.Fatal("expected group metadata")
+	}
+	if got[0].Group.ID != "grp-1" || got[0].Group.Institution != "SRM Institute" || got[0].Group.CoordinatorName != "Dr. Lead" || got[0].Group.CoordinatorEmail != "lead@srmist.edu.in" {
+		t.Fatalf("unexpected group: %+v", got[0].Group)
+	}
+}
+
 func pgDate(year, month, day int) pgtype.Date {
 	return pgtype.Date{
 		Time:             time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC),

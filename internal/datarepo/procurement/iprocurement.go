@@ -97,13 +97,14 @@ type ProcurementPool struct {
 }
 
 type UpdateProcurementParams struct {
-	ID          uuid.UUID
-	Title       string
-	Description string
-	AmountCents *int64
-	VenueID     *uuid.UUID
-	EventID     *uuid.UUID
-	UpdatedAt   time.Time
+	ID            uuid.UUID
+	Title         string
+	Description   string
+	AmountCents   *int64
+	VenueID       *uuid.UUID
+	EventID       *uuid.UUID
+	VerticalOrgID uuid.UUID
+	UpdatedAt     time.Time
 }
 
 type InsertBillParams struct {

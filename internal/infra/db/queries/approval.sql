@@ -158,6 +158,20 @@ RETURNING
   decided_at,
   created_at;
 
+-- name: DeleteApprovalAssigneesBySubject :exec
+DELETE FROM approval_assignee
+WHERE case_id IN (
+  SELECT id
+  FROM approval_case
+  WHERE subject_type = $1
+    AND subject_id = $2
+);
+
+-- name: DeleteApprovalCaseBySubject :exec
+DELETE FROM approval_case
+WHERE subject_type = $1
+  AND subject_id = $2;
+
 -- name: DeleteApprovalOptionalAssigneePending :execrows
 DELETE FROM approval_assignee
 WHERE case_id = $1

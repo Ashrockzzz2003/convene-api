@@ -66,6 +66,7 @@ permissions:
   - registration.read
   - registration.detail
   - registration.sync
+  - registration.desk
 
 roles:
   # Union of per-vertical admin grants. Org membership decides which org's
@@ -121,6 +122,7 @@ roles:
       - registration.read
       - registration.detail
       - registration.sync
+      - registration.desk
 
   member:
     scope: ORGANIZATION
@@ -157,7 +159,7 @@ roles:
       # --- pr ---
       - poster.read
       - poster.write
-      # --- registration (roster only; no stay, txn ids, revenue, or sync) ---
+      # --- registration (roster only; present/kit, stay, txn ids, revenue, and sync are admin) ---
       - registration.read
 
   general_admin:
@@ -206,3 +208,4 @@ roles:
       - registration.read
       - registration.detail
       - registration.sync
+      - registration.desk

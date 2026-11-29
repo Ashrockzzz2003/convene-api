@@ -289,7 +289,8 @@ SET
   drop_change_proposed_maps_url = $35,
   drop_change_proposed_expected_at = $36,
   drop_change_requested_at = $37,
-  updated_at = $38
+  notes = $38,
+  updated_at = $39
 WHERE id = $1
   AND pickup_status IS NOT DISTINCT FROM sqlc.arg(from_pickup_status)
   AND drop_status IS NOT DISTINCT FROM sqlc.arg(from_drop_status)

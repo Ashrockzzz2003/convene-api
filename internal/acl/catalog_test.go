@@ -84,6 +84,19 @@ func TestMatchAuthRoutes(t *testing.T) {
 	if !ok || rule.Permission != "venue.read" {
 		t.Fatalf("venue detail: %+v ok=%v", rule, ok)
 	}
+
+	rule, ok = c.Match("POST", "/aiaction/uploads")
+	if !ok || rule.Access != acl.AccessAuthenticated {
+		t.Fatalf("aiaction uploads post: %+v ok=%v", rule, ok)
+	}
+	rule, ok = c.Match("GET", "/aiaction/uploads")
+	if !ok || rule.Access != acl.AccessAuthenticated {
+		t.Fatalf("aiaction uploads list: %+v ok=%v", rule, ok)
+	}
+	rule, ok = c.Match("GET", "/aiaction/uploads/0198c2d1-0000-7000-8000-0000000000aa")
+	if !ok || rule.Access != acl.AccessAuthenticated {
+		t.Fatalf("aiaction upload get: %+v ok=%v", rule, ok)
+	}
 }
 
 func TestAuthorizeIdentities(t *testing.T) {
@@ -203,6 +216,9 @@ func TestAuthorizeIdentities(t *testing.T) {
 	if c.Authorize(registrationMember, "registration.sync", &registrationOrg) {
 		t.Fatal("registration member must not sync")
 	}
+	if c.Authorize(registrationMember, "registration.desk", &registrationOrg) {
+		t.Fatal("registration member must not mark present and kit")
+	}
 	registrationAdmin := acl.Principal{
 		UserID: uuid.New(),
 		Memberships: []acl.Membership{
@@ -215,8 +231,14 @@ func TestAuthorizeIdentities(t *testing.T) {
 	if !c.Authorize(registrationAdmin, "registration.sync", &registrationOrg) {
 		t.Fatal("registration admin should sync")
 	}
+	if !c.Authorize(registrationAdmin, "registration.desk", &registrationOrg) {
+		t.Fatal("registration admin should mark present and kit")
+	}
 	if c.Authorize(hallAdmin, "registration.read", &registrationOrg) {
 		t.Fatal("hall admin must not read registrations")
+	}
+	if c.Authorize(hallAdmin, "registration.desk", &registrationOrg) {
+		t.Fatal("hall admin must not mark present and kit")
 	}
 	if !c.Authorize(generalAdmin, "registration.detail", &registrationOrg) {
 		t.Fatal("general admin should see registration detail")
@@ -236,5 +258,9 @@ func TestAuthorizeIdentities(t *testing.T) {
 	rule, ok = c.Match("POST", "/users/sync")
 	if !ok || rule.Permission != "registration.sync" {
 		t.Fatalf("sync route: %+v ok=%v", rule, ok)
+	}
+	rule, ok = c.Match("PATCH", "/users/registrations/desk")
+	if !ok || rule.Permission != "registration.desk" {
+		t.Fatalf("desk route: %+v ok=%v", rule, ok)
 	}
 }

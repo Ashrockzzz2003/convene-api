@@ -52,6 +52,15 @@ func (s *impl) SyncRegistrations(
 				Title:   paper.Title,
 			})
 		}
+		var group *regrepo.Group
+		if att.Group != nil && att.Group.ID != "" {
+			group = &regrepo.Group{
+				ID:               att.Group.ID,
+				Institution:      att.Group.Institution,
+				CoordinatorName:  att.Group.CoordinatorName,
+				CoordinatorEmail: att.Group.CoordinatorEmail,
+			}
+		}
 		rows = append(rows, regrepo.Registration{
 			EmailNormalized:            att.Email,
 			Name:                       att.Name,
@@ -64,6 +73,7 @@ func (s *impl) SyncRegistrations(
 			ArrivalDate:                att.ArrivalDate,
 			DepartureDate:              att.DepartureDate,
 			NeedsAccommodation:         att.NeedsAccommodation,
+			Group:                      group,
 		})
 	}
 	now := time.Now().UTC()
@@ -81,7 +91,7 @@ func (s *impl) syncReport(ctx context.Context) (models.SyncReportDTO, error) {
 		Registrations: []models.RegistrationDTO{},
 		Revenue:       emptyRevenue(),
 	}
-	list, err := s.loadRegistrations(ctx, models.ListRegistrationsQuery{}, true)
+	list, err := s.loadRegistrations(ctx, models.ListRegistrationsQuery{}, true, true)
 	if err != nil {
 		return out, err
 	}

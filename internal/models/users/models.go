@@ -19,11 +19,14 @@ const (
 	PermRegistrationRead   = "registration.read"
 	PermRegistrationDetail = "registration.detail"
 	PermRegistrationSync   = "registration.sync"
+	PermRegistrationDesk   = "registration.desk"
 )
 
 type ListRegistrationsQuery struct {
-	Q      string
-	Status string
+	Q         string
+	Status    string
+	Present   *bool
+	KitIssued *bool
 }
 
 func ParseListRegistrationsQuery(values url.Values) (ListRegistrationsQuery, error) {
@@ -32,10 +35,51 @@ func ParseListRegistrationsQuery(values url.Values) (ListRegistrationsQuery, err
 	switch status {
 	case "", StatusPending, StatusDone:
 		q.Status = status
-		return q, nil
 	default:
 		return q, fmt.Errorf("status must be pending or done")
 	}
+	present, err := parseOptionalBool(values.Get("present"), "present")
+	if err != nil {
+		return q, err
+	}
+	kit, err := parseOptionalBool(values.Get("kit_issued"), "kit_issued")
+	if err != nil {
+		return q, err
+	}
+	q.Present = present
+	q.KitIssued = kit
+	return q, nil
+}
+
+func parseOptionalBool(raw, field string) (*bool, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "":
+		return nil, nil
+	case "true", "1":
+		v := true
+		return &v, nil
+	case "false", "0":
+		v := false
+		return &v, nil
+	default:
+		return nil, fmt.Errorf("%s must be true or false", field)
+	}
+}
+
+type PatchRegistrationDeskRequest struct {
+	Email     string `json:"email"`
+	Present   *bool  `json:"present"`
+	KitIssued *bool  `json:"kit_issued"`
+}
+
+func (r *PatchRegistrationDeskRequest) Validate() error {
+	if strings.TrimSpace(r.Email) == "" {
+		return fmt.Errorf("email is required")
+	}
+	if r.Present == nil && r.KitIssued == nil {
+		return fmt.Errorf("at least one of present or kit_issued is required")
+	}
+	return nil
 }
 
 type RegistrationStayDTO struct {
@@ -57,6 +101,14 @@ type RegistrationPaperDTO struct {
 	Title   string `json:"title"`
 }
 
+type RegistrationGroupDTO struct {
+	ID               string `json:"id"`
+	Institution      string `json:"institution"`
+	CoordinatorName  string `json:"coordinator_name"`
+	CoordinatorEmail string `json:"coordinator_email"`
+	IsCoordinator    bool   `json:"is_coordinator"`
+}
+
 type RegistrationDTO struct {
 	Email                      string                            `json:"email"`
 	Name                       string                            `json:"name"`
@@ -64,16 +116,21 @@ type RegistrationDTO struct {
 	Affiliation                string                            `json:"affiliation"`
 	Category                   string                            `json:"category"`
 	Status                     string                            `json:"status"`
+	Present                    bool                              `json:"present"`
+	PresentAt                  *time.Time                        `json:"present_at,omitempty"`
+	KitIssued                  bool                              `json:"kit_issued"`
+	KitIssuedAt                *time.Time                        `json:"kit_issued_at,omitempty"`
 	Papers                     []RegistrationPaperDTO            `json:"papers"`
 	RegistrationTransactionIDs []string                          `json:"registration_transaction_ids"`
 	Stay                       *RegistrationStayDTO              `json:"stay,omitempty"`
 	ComplimentaryStay          *RegistrationComplimentaryStayDTO `json:"complimentary_stay,omitempty"`
-	// includeDetail is the only switch that emits stay and transaction ids.
+	Group                      *RegistrationGroupDTO             `json:"group,omitempty"`
+	// includeDetail is the only switch that emits stay, group, transaction ids, and desk flags.
 	includeDetail bool
 }
 
 // AsDetail marks a roster row for the admin response. Member rows stay unmarked
-// so papers, stay, and transaction ids are left out of the JSON.
+// so papers, stay, transaction ids, and present/kit are left out of the JSON.
 func (d RegistrationDTO) AsDetail() RegistrationDTO {
 	d.includeDetail = true
 	return d
@@ -101,10 +158,15 @@ func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 			Affiliation                string                            `json:"affiliation"`
 			Category                   string                            `json:"category"`
 			Status                     string                            `json:"status"`
+			Present                    bool                              `json:"present"`
+			PresentAt                  *time.Time                        `json:"present_at,omitempty"`
+			KitIssued                  bool                              `json:"kit_issued"`
+			KitIssuedAt                *time.Time                        `json:"kit_issued_at,omitempty"`
 			Papers                     []RegistrationPaperDTO            `json:"papers"`
 			RegistrationTransactionIDs []string                          `json:"registration_transaction_ids"`
 			Stay                       *RegistrationStayDTO              `json:"stay,omitempty"`
 			ComplimentaryStay          *RegistrationComplimentaryStayDTO `json:"complimentary_stay,omitempty"`
+			Group                      *RegistrationGroupDTO             `json:"group,omitempty"`
 		}{
 			Email:                      d.Email,
 			Name:                       d.Name,
@@ -112,10 +174,15 @@ func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 			Affiliation:                d.Affiliation,
 			Category:                   d.Category,
 			Status:                     d.Status,
+			Present:                    d.Present,
+			PresentAt:                  d.PresentAt,
+			KitIssued:                  d.KitIssued,
+			KitIssuedAt:                d.KitIssuedAt,
 			Papers:                     papers,
 			RegistrationTransactionIDs: ids,
 			Stay:                       d.Stay,
 			ComplimentaryStay:          d.ComplimentaryStay,
+			Group:                      d.Group,
 		})
 	}
 	return json.Marshal(struct {

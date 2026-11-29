@@ -107,13 +107,14 @@ func (r *repoImpl) ListProcurements(ctx context.Context, limit, offset int32) ([
 func (r *repoImpl) UpdateProcurement(ctx context.Context, p UpdateProcurementParams) (*Procurement, error) {
 	q := dbqueries.New()
 	row, err := q.UpdateProcurement(ctx, r.dbtx, &dbqueries.UpdateProcurementParams{
-		ID:          p.ID,
-		Title:       p.Title,
-		Description: p.Description,
-		AmountCents: int8Ptr(p.AmountCents),
-		VenueID:     uuidPtr(p.VenueID),
-		EventID:     uuidPtr(p.EventID),
-		UpdatedAt:   timeVal(p.UpdatedAt),
+		ID:            p.ID,
+		Title:         p.Title,
+		Description:   p.Description,
+		AmountCents:   int8Ptr(p.AmountCents),
+		VenueID:       uuidPtr(p.VenueID),
+		EventID:       uuidPtr(p.EventID),
+		VerticalOrgID: p.VerticalOrgID,
+		UpdatedAt:     timeVal(p.UpdatedAt),
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

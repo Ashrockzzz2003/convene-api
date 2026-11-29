@@ -137,6 +137,22 @@ func (r *repoImpl) DeleteOptionalAssigneePending(ctx context.Context, caseID, us
 	})
 }
 
+func (r *repoImpl) DeleteAssigneesBySubject(ctx context.Context, subjectType string, subjectID uuid.UUID) error {
+	q := dbqueries.New()
+	return q.DeleteApprovalAssigneesBySubject(ctx, r.dbtx, &dbqueries.DeleteApprovalAssigneesBySubjectParams{
+		SubjectType: subjectType,
+		SubjectID:   subjectID,
+	})
+}
+
+func (r *repoImpl) DeleteCaseBySubject(ctx context.Context, subjectType string, subjectID uuid.UUID) error {
+	q := dbqueries.New()
+	return q.DeleteApprovalCaseBySubject(ctx, r.dbtx, &dbqueries.DeleteApprovalCaseBySubjectParams{
+		SubjectType: subjectType,
+		SubjectID:   subjectID,
+	})
+}
+
 func (r *repoImpl) ResetDecidedAssignees(ctx context.Context, caseID uuid.UUID) error {
 	q := dbqueries.New()
 	return q.ResetApprovalDecidedAssignees(ctx, r.dbtx, caseID)

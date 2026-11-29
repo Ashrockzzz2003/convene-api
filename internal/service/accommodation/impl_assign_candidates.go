@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/custerr"
+	registrationrepo "github.com/IAmRiteshKoushik/convene-platform/internal/datarepo/registration"
 	models "github.com/IAmRiteshKoushik/convene-platform/internal/models/accommodation"
 	authmodels "github.com/IAmRiteshKoushik/convene-platform/internal/models/auth"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/pkg/textutils"
@@ -32,7 +33,7 @@ func (s *impl) ListAssignCandidates(
 	if snap == nil {
 		return resp, nil
 	}
-	rows, err := s.store.GetRegistrationRepo().List(ctx, "", "", false)
+	rows, err := s.store.GetRegistrationRepo().List(ctx, registrationrepo.ListParams{})
 	if err != nil {
 		return resp, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))

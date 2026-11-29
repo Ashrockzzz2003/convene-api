@@ -69,7 +69,8 @@ INSERT INTO permission (id, resource, action, description, created_at) VALUES
   ('0198c2d2-0000-7000-8000-000000000023', 'poster', 'review', NULL, now()),
   ('0198c2d2-0000-7000-8000-000000000025', 'registration', 'read', NULL, now()),
   ('0198c2d2-0000-7000-8000-000000000026', 'registration', 'detail', NULL, now()),
-  ('0198c2d2-0000-7000-8000-000000000027', 'registration', 'sync', NULL, now())
+  ('0198c2d2-0000-7000-8000-000000000027', 'registration', 'sync', NULL, now()),
+  ('0198c2d2-0000-7000-8000-000000000028', 'registration', 'desk', NULL, now())
 ON CONFLICT (resource, action) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
@@ -143,7 +144,7 @@ WHERE r.name = 'admin'
       -- pr
       ('poster', 'read'), ('poster', 'write'), ('poster', 'review'),
       -- registration
-      ('registration', 'read'), ('registration', 'detail'), ('registration', 'sync')
+      ('registration', 'read'), ('registration', 'detail'), ('registration', 'sync'), ('registration', 'desk')
     )
   );
 
@@ -169,7 +170,7 @@ WHERE r.name = 'general_admin'
       ('procurement', 'read'), ('procurement', 'write'), ('procurement', 'approve'), ('procurement', 'comment'),
       ('bill', 'read'), ('bill', 'write'),
       ('poster', 'read'), ('poster', 'write'), ('poster', 'review'),
-      ('registration', 'read'), ('registration', 'detail'), ('registration', 'sync')
+      ('registration', 'read'), ('registration', 'detail'), ('registration', 'sync'), ('registration', 'desk')
     )
   );
 

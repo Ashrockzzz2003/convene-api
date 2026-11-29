@@ -104,6 +104,8 @@ type DataRepo interface {
 	ListAssigneesByCaseID(ctx context.Context, caseID uuid.UUID) ([]Assignee, error)
 	UpdateAssigneeDecision(ctx context.Context, id uuid.UUID, userID *uuid.UUID, status string, reason *string, decidedAt *time.Time, skipped bool) (*Assignee, error)
 	DeleteOptionalAssigneePending(ctx context.Context, caseID, userID uuid.UUID) (int64, error)
+	DeleteAssigneesBySubject(ctx context.Context, subjectType string, subjectID uuid.UUID) error
+	DeleteCaseBySubject(ctx context.Context, subjectType string, subjectID uuid.UUID) error
 	ResetDecidedAssignees(ctx context.Context, caseID uuid.UUID) error
 	ResetAssigneesByKind(ctx context.Context, caseID uuid.UUID, kind string) error
 

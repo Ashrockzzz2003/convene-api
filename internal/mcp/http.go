@@ -7,8 +7,9 @@ import (
 	"strings"
 )
 
-// HTTP serves the read-only catalog as a Streamable HTTP MCP endpoint.
-// Google AI Studio custom agents call this URL. They do not use stdio.
+// HTTP serves the MCP catalog as a Streamable HTTP endpoint.
+// GET tools read Convene directly; write tools only propose pending HITL
+// actions for out-of-band human approval in Convene Studio.
 type HTTP struct {
 	base     string
 	fallback string
@@ -47,7 +48,7 @@ func (h *HTTP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodOptions:
 		w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, MCP-Protocol-Version")
+		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, MCP-Protocol-Version, X-Convene-Context-Link")
 		w.WriteHeader(http.StatusNoContent)
 	case http.MethodPost:
 		h.post(w, r)
@@ -97,6 +98,9 @@ func (h *HTTP) clientFor(r *http.Request) *Client {
 	client, err := NewClient(h.base, token)
 	if err != nil {
 		return nil
+	}
+	if link := strings.TrimSpace(r.Header.Get("X-Convene-Context-Link")); link != "" {
+		client = client.WithContextLink(link)
 	}
 	return client
 }

@@ -1,4 +1,6 @@
--- Cached ACM Compute roster and revenue. POST /users/sync is the only writer.
+-- Cached ACM Compute roster and revenue.
+-- POST /users/sync upserts ACM columns and must not overwrite desk flags.
+-- PATCH /users/registrations/desk writes present/kit columns.
 
 CREATE TABLE "conference_registration" (
   "email_normalized" TEXT PRIMARY KEY NOT NULL,
@@ -12,7 +14,17 @@ CREATE TABLE "conference_registration" (
   "arrival_date" DATE,
   "departure_date" DATE,
   "needs_accommodation" BOOLEAN NOT NULL DEFAULT FALSE,
-  "synced_at" TIMESTAMP NOT NULL
+  "group_id" TEXT,
+  "group_institution" TEXT NOT NULL DEFAULT '',
+  "group_coordinator_name" TEXT NOT NULL DEFAULT '',
+  "group_coordinator_email" TEXT NOT NULL DEFAULT '',
+  "present_at" TIMESTAMP,
+  "present_by_user_id" UUID,
+  "kit_issued_at" TIMESTAMP,
+  "kit_issued_by_user_id" UUID,
+  "synced_at" TIMESTAMP NOT NULL,
+  FOREIGN KEY ("present_by_user_id") REFERENCES "user"("id") ON DELETE SET NULL,
+  FOREIGN KEY ("kit_issued_by_user_id") REFERENCES "user"("id") ON DELETE SET NULL
 );
 
 CREATE INDEX "conference_registration__status__idx"

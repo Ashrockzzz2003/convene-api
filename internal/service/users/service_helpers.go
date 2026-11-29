@@ -3,6 +3,7 @@ package users
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/IAmRiteshKoushik/convene-platform/internal/acl"
@@ -118,6 +119,10 @@ func registrationDTO(row regrepo.Registration, stay *accrepo.Allotment, detail b
 		Affiliation: row.Affiliation,
 		Category:    row.Category,
 		Status:      row.Status,
+		Present:     row.PresentAt != nil,
+		PresentAt:   row.PresentAt,
+		KitIssued:   row.KitIssuedAt != nil,
+		KitIssuedAt: row.KitIssuedAt,
 	}
 	if !detail {
 		return dto
@@ -139,7 +144,21 @@ func registrationDTO(row regrepo.Registration, stay *accrepo.Allotment, detail b
 		}
 	}
 	dto.ComplimentaryStay = complimentaryStay(row.ArrivalDate, row.DepartureDate)
+	dto.Group = registrationGroupDTO(row.EmailNormalized, row.Group)
 	return dto.AsDetail()
+}
+
+func registrationGroupDTO(email string, group *regrepo.Group) *models.RegistrationGroupDTO {
+	if group == nil || group.ID == "" {
+		return nil
+	}
+	return &models.RegistrationGroupDTO{
+		ID:               group.ID,
+		Institution:      group.Institution,
+		CoordinatorName:  group.CoordinatorName,
+		CoordinatorEmail: group.CoordinatorEmail,
+		IsCoordinator:    strings.EqualFold(strings.TrimSpace(email), strings.TrimSpace(group.CoordinatorEmail)),
+	}
 }
 
 func complimentaryStay(arrival, departure *time.Time) *models.RegistrationComplimentaryStayDTO {
@@ -156,6 +175,7 @@ func (s *impl) loadRegistrations(
 	ctx context.Context,
 	q models.ListRegistrationsQuery,
 	detail bool,
+	desk bool,
 ) (models.ListRegistrationsResponse, error) {
 	out := models.ListRegistrationsResponse{Registrations: []models.RegistrationDTO{}}
 	repo := s.store.GetRegistrationRepo()
@@ -166,7 +186,19 @@ func (s *impl) loadRegistrations(
 	if snap == nil {
 		return out, snapshotMissing()
 	}
-	rows, err := repo.List(ctx, q.Q, q.Status, detail)
+	present := q.Present
+	kit := q.KitIssued
+	if !desk {
+		present = nil
+		kit = nil
+	}
+	rows, err := repo.List(ctx, regrepo.ListParams{
+		Q:           q.Q,
+		Status:      q.Status,
+		MatchPapers: detail,
+		Present:     present,
+		KitIssued:   kit,
+	})
 	if err != nil {
 		return out, internalErr(err)
 	}

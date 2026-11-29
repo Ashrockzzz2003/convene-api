@@ -12,6 +12,7 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/mcp"
 	mw "github.com/IAmRiteshKoushik/convene-platform/internal/middleware"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/aiaction"
 	convenemcp "github.com/IAmRiteshKoushik/convene-platform/mcp"
 )
 
@@ -32,6 +33,8 @@ func BootstrapApi(rc *RouteConfig, cors mw.CORSConfig, i *infra.Infra, log *logg
 		default:
 		}
 	}
+
+	aiaction.SetRouter(root, rc.Prefix)
 
 	if mcpHandler := newMCPHandler(rc.Prefix, log); mcpHandler != nil {
 		root.Handle("/mcp", mcpHandler)

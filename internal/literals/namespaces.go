@@ -27,6 +27,7 @@ const (
 	RouterUsers          Namespace = "router.users"
 	RouterPoster         Namespace = "router.poster"
 	RouterAppRelease     Namespace = "router.apprelease"
+	RouterAIAction       Namespace = "router.aiaction"
 )
 
 const (
@@ -45,6 +46,7 @@ const (
 	ServiceUsers          Namespace = "service.users"
 	ServicePoster         Namespace = "service.poster"
 	ServiceAppRelease     Namespace = "service.apprelease"
+	ServiceAIAction       Namespace = "service.aiaction"
 )
 
 const (
@@ -64,6 +66,7 @@ const (
 	RepoApproval       Namespace = "datarepo.approval"
 	RepoAppRelease     Namespace = "datarepo.apprelease"
 	RepoRegistration   Namespace = "datarepo.registration"
+	RepoAIAction       Namespace = "datarepo.aiaction"
 )
 
 const (

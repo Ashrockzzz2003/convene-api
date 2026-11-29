@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	v "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/google/uuid"
@@ -21,9 +22,9 @@ const (
 	LegStatusDone      = "DONE"
 	LegStatusCancelled = "CANCELLED"
 
-	DerivedOpen       = "OPEN"
-	DerivedCompleted  = "COMPLETED"
-	DerivedCancelled  = "CANCELLED"
+	DerivedOpen      = "OPEN"
+	DerivedCompleted = "COMPLETED"
+	DerivedCancelled = "CANCELLED"
 
 	LocationAirport        = "AIRPORT"
 	LocationRailwayStation = "RAILWAY_STATION"
@@ -42,6 +43,8 @@ const (
 	ChangeIntentReschedule = "RESCHEDULE"
 
 	OrgSlugTransport = "transport"
+
+	MaxTransportNotesRunes = 4000
 )
 
 type FleetDTO struct {
@@ -59,16 +62,16 @@ type ChangeRequestDTO struct {
 }
 
 type LegDTO struct {
-	Status             string             `json:"status"`
-	Location           string             `json:"location"`
-	CampusLocation     string             `json:"campus_location"`
-	MapsURL            *string            `json:"maps_url,omitempty"`
-	ExpectedAt         time.Time          `json:"expected_at"`
-	CabType            *string            `json:"cab_type,omitempty"`
-	Fleet              *FleetDTO          `json:"fleet,omitempty"`
-	DistanceKm         *float64           `json:"distance_km,omitempty"`
-	CancellationReason *string            `json:"cancellation_reason,omitempty"`
-	ChangeRequest      *ChangeRequestDTO  `json:"change_request,omitempty"`
+	Status             string            `json:"status"`
+	Location           string            `json:"location"`
+	CampusLocation     string            `json:"campus_location"`
+	MapsURL            *string           `json:"maps_url,omitempty"`
+	ExpectedAt         time.Time         `json:"expected_at"`
+	CabType            *string           `json:"cab_type,omitempty"`
+	Fleet              *FleetDTO         `json:"fleet,omitempty"`
+	DistanceKm         *float64          `json:"distance_km,omitempty"`
+	CancellationReason *string           `json:"cancellation_reason,omitempty"`
+	ChangeRequest      *ChangeRequestDTO `json:"change_request,omitempty"`
 }
 
 type AllotmentSummaryDTO struct {
@@ -87,12 +90,12 @@ type StatusSummaryDTO struct {
 }
 
 type TransportRequestDTO struct {
-	ID                  uuid.UUID             `json:"id"`
-	OrgID               uuid.UUID             `json:"org_id"`
-	DerivedStatus       string                `json:"derived_status"`
-	RequesterUserID     *uuid.UUID            `json:"requester_user_id,omitempty"`
-	GuestName       string `json:"guest_name"`
-	GuestEmail      string `json:"guest_email"`
+	ID              uuid.UUID  `json:"id"`
+	OrgID           uuid.UUID  `json:"org_id"`
+	DerivedStatus   string     `json:"derived_status"`
+	RequesterUserID *uuid.UUID `json:"requester_user_id,omitempty"`
+	GuestName       string     `json:"guest_name"`
+	GuestEmail      string     `json:"guest_email"`
 	// Type / ConferenceRole come from the staff user row matched by guest_email
 	// (omitted when no user exists for that email).
 	Type                string                `json:"type,omitempty"`
@@ -302,14 +305,24 @@ type PatchTransportRequest struct {
 	CancellationReason *string          `json:"cancellation_reason"`
 	DistanceKm         *float64         `json:"distance_km"`
 	Schedule           *ScheduleLegBody `json:"schedule"`
+	Notes              *string          `json:"notes"`
+}
+
+func (r *PatchTransportRequest) HasNotes() bool {
+	return r != nil && r.Notes != nil && strings.TrimSpace(*r.Notes) != ""
 }
 
 func (r *PatchTransportRequest) Validate() error {
 	if err := validateLeg(r.Leg); err != nil {
 		return err
 	}
-	if r.Status == nil && r.CancellationReason == nil && r.DistanceKm == nil && r.Schedule == nil {
-		return fmt.Errorf("at least one of status, cancellation_reason, distance_km, or schedule is required")
+	if r.Status == nil && r.CancellationReason == nil && r.DistanceKm == nil && r.Schedule == nil && !r.HasNotes() {
+		return fmt.Errorf("at least one of status, cancellation_reason, distance_km, schedule, or notes is required")
+	}
+	if r.Notes != nil {
+		if n := strings.TrimSpace(*r.Notes); utf8.RuneCountInString(n) > MaxTransportNotesRunes {
+			return fmt.Errorf("notes is too long")
+		}
 	}
 	if r.Status != nil {
 		if err := validateLegStatus(strings.ToUpper(strings.TrimSpace(*r.Status))); err != nil {

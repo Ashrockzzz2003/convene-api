@@ -1386,7 +1386,8 @@ SET
   amount_cents = $4,
   venue_id = $5,
   event_id = $6,
-  updated_at = $7
+  vertical_org_id = $7,
+  updated_at = $8
 WHERE id = $1
 RETURNING
   id,
@@ -1407,13 +1408,14 @@ RETURNING
 `
 
 type UpdateProcurementParams struct {
-	ID          uuid.UUID        `db:"id" json:"id"`
-	Title       string           `db:"title" json:"title"`
-	Description string           `db:"description" json:"description"`
-	AmountCents pgtype.Int8      `db:"amount_cents" json:"amount_cents"`
-	VenueID     pgtype.UUID      `db:"venue_id" json:"venue_id"`
-	EventID     pgtype.UUID      `db:"event_id" json:"event_id"`
-	UpdatedAt   pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	ID            uuid.UUID        `db:"id" json:"id"`
+	Title         string           `db:"title" json:"title"`
+	Description   string           `db:"description" json:"description"`
+	AmountCents   pgtype.Int8      `db:"amount_cents" json:"amount_cents"`
+	VenueID       pgtype.UUID      `db:"venue_id" json:"venue_id"`
+	EventID       pgtype.UUID      `db:"event_id" json:"event_id"`
+	VerticalOrgID uuid.UUID        `db:"vertical_org_id" json:"vertical_org_id"`
+	UpdatedAt     pgtype.Timestamp `db:"updated_at" json:"updated_at"`
 }
 
 func (q *Queries) UpdateProcurement(ctx context.Context, db DBTX, arg *UpdateProcurementParams) (*Procurement, error) {
@@ -1424,6 +1426,7 @@ func (q *Queries) UpdateProcurement(ctx context.Context, db DBTX, arg *UpdatePro
 		arg.AmountCents,
 		arg.VenueID,
 		arg.EventID,
+		arg.VerticalOrgID,
 		arg.UpdatedAt,
 	)
 	var i Procurement

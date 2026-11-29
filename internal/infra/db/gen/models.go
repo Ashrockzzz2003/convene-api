@@ -70,6 +70,40 @@ type AccommodationRoom struct {
 	UpdatedAt        pgtype.Timestamp `db:"updated_at" json:"updated_at"`
 }
 
+type AgentUpload struct {
+	ID           uuid.UUID        `db:"id" json:"id"`
+	UploadedBy   uuid.UUID        `db:"uploaded_by" json:"uploaded_by"`
+	ThreadID     string           `db:"thread_id" json:"thread_id"`
+	OriginalName string           `db:"original_name" json:"original_name"`
+	ContentType  string           `db:"content_type" json:"content_type"`
+	StorageKey   string           `db:"storage_key" json:"storage_key"`
+	SizeBytes    int64            `db:"size_bytes" json:"size_bytes"`
+	CreatedAt    pgtype.Timestamp `db:"created_at" json:"created_at"`
+}
+
+type AiAction struct {
+	ID                   uuid.UUID        `db:"id" json:"id"`
+	ToolName             string           `db:"tool_name" json:"tool_name"`
+	HttpMethod           string           `db:"http_method" json:"http_method"`
+	RequestPath          string           `db:"request_path" json:"request_path"`
+	RequestQuery         json.RawMessage  `db:"request_query" json:"request_query"`
+	RequestBody          []byte           `db:"request_body" json:"request_body"`
+	BodySha256           string           `db:"body_sha256" json:"body_sha256"`
+	Destructive          bool             `db:"destructive" json:"destructive"`
+	Summary              string           `db:"summary" json:"summary"`
+	ContextLink          string           `db:"context_link" json:"context_link"`
+	Status               string           `db:"status" json:"status"`
+	ProposerUserID       uuid.UUID        `db:"proposer_user_id" json:"proposer_user_id"`
+	DecidedByUserID      pgtype.UUID      `db:"decided_by_user_id" json:"decided_by_user_id"`
+	DecisionNote         pgtype.Text      `db:"decision_note" json:"decision_note"`
+	DecidedAt            pgtype.Timestamp `db:"decided_at" json:"decided_at"`
+	ExpiresAt            pgtype.Timestamp `db:"expires_at" json:"expires_at"`
+	ExecutedStatusCode   pgtype.Int4      `db:"executed_status_code" json:"executed_status_code"`
+	ExecutedResponseBody pgtype.Text      `db:"executed_response_body" json:"executed_response_body"`
+	ExecutedAt           pgtype.Timestamp `db:"executed_at" json:"executed_at"`
+	CreatedAt            pgtype.Timestamp `db:"created_at" json:"created_at"`
+}
+
 type AppRelease struct {
 	Platform                string           `db:"platform" json:"platform"`
 	LatestVersionCode       int32            `db:"latest_version_code" json:"latest_version_code"`
@@ -165,6 +199,14 @@ type ConferenceRegistration struct {
 	ArrivalDate                pgtype.Date      `db:"arrival_date" json:"arrival_date"`
 	DepartureDate              pgtype.Date      `db:"departure_date" json:"departure_date"`
 	NeedsAccommodation         bool             `db:"needs_accommodation" json:"needs_accommodation"`
+	GroupID                    pgtype.Text      `db:"group_id" json:"group_id"`
+	GroupInstitution           string           `db:"group_institution" json:"group_institution"`
+	GroupCoordinatorName       string           `db:"group_coordinator_name" json:"group_coordinator_name"`
+	GroupCoordinatorEmail      string           `db:"group_coordinator_email" json:"group_coordinator_email"`
+	PresentAt                  pgtype.Timestamp `db:"present_at" json:"present_at"`
+	PresentByUserID            pgtype.UUID      `db:"present_by_user_id" json:"present_by_user_id"`
+	KitIssuedAt                pgtype.Timestamp `db:"kit_issued_at" json:"kit_issued_at"`
+	KitIssuedByUserID          pgtype.UUID      `db:"kit_issued_by_user_id" json:"kit_issued_by_user_id"`
 	SyncedAt                   pgtype.Timestamp `db:"synced_at" json:"synced_at"`
 }
 

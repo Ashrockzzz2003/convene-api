@@ -84,11 +84,12 @@ func (r CreateProcurementRequest) Validate() error {
 }
 
 type UpdateProcurementRequest struct {
-	Title       *string    `json:"title,omitempty"`
-	Description *string    `json:"description,omitempty"`
-	AmountCents *int64     `json:"amount_cents,omitempty"`
-	VenueID     *uuid.UUID `json:"venue_id,omitempty"`
-	EventID     *uuid.UUID `json:"event_id,omitempty"`
+	Title         *string    `json:"title,omitempty"`
+	Description   *string    `json:"description,omitempty"`
+	AmountCents   *int64     `json:"amount_cents,omitempty"`
+	VenueID       *uuid.UUID `json:"venue_id,omitempty"`
+	EventID       *uuid.UUID `json:"event_id,omitempty"`
+	VerticalOrgID *uuid.UUID `json:"vertical_org_id,omitempty"`
 }
 
 func (r UpdateProcurementRequest) Validate() error {

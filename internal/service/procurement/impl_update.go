@@ -33,6 +33,7 @@ func (s *impl) Update(
 	title, desc := row.Title, row.Description
 	amount := row.AmountCents
 	venue, event := row.VenueID, row.EventID
+	vertical := row.VerticalOrgID
 	if req.Title != nil {
 		title = *req.Title
 	}
@@ -47,6 +48,18 @@ func (s *impl) Update(
 	}
 	if req.EventID != nil {
 		event = req.EventID
+	}
+	verticalChanged := req.VerticalOrgID != nil && *req.VerticalOrgID != row.VerticalOrgID
+	if verticalChanged {
+		if !mayChangeChargedDesk(principal) {
+			return out, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_FORBIDDEN).
+				SetCustAppError(custerr.SetMessage("only a general or platform admin can change the charged desk"))
+		}
+		if _, err := s.store.GetProcurementRepo().GetOrganizationByID(ctx, *req.VerticalOrgID); err != nil {
+			return out, custerr.NewBasicAppError(custerr.ERR_CODE_RESOURCE_NOT_FOUND, custerr.ERR_KIND_NOT_EXIST).
+				SetCustAppError(custerr.SetMessage("vertical org not found"))
+		}
+		vertical = *req.VerticalOrgID
 	}
 
 	heads, err := s.store.GetProcurementRepo().ListBillHeadsByProcurementID(ctx, id)
@@ -69,7 +82,8 @@ func (s *impl) Update(
 	now := nowUTC()
 	err = s.inTx(ctx, func(txs *impl) error {
 		updated, err := txs.store.GetProcurementRepo().UpdateProcurement(ctx, repo.UpdateProcurementParams{
-			ID: id, Title: title, Description: desc, AmountCents: amount, VenueID: venue, EventID: event, UpdatedAt: now,
+			ID: id, Title: title, Description: desc, AmountCents: amount, VenueID: venue, EventID: event,
+			VerticalOrgID: vertical, UpdatedAt: now,
 		})
 		if err != nil {
 			return internalErr(err)
@@ -101,7 +115,7 @@ func (s *impl) Update(
 		// Any edit invalidates in-flight / prior approval; withdraw the case and
 		// return the spend to DRAFT so the requester must submit again.
 		if fromStatus != models.StatusDraft {
-			if err := txs.approvalEngine().WithdrawCaseForEdit(ctx, approvalrepo.SubjectProcurement, id); err != nil {
+			if err := txs.clearProcurementCase(ctx, id, verticalChanged); err != nil {
 				return err
 			}
 			flipped, err := txs.store.GetProcurementRepo().UpdateProcurementStatus(ctx, id, models.StatusDraft, fromStatus, nil, now)
@@ -116,7 +130,7 @@ func (s *impl) Update(
 			if err := txs.appendTimeline(ctx, id, models.TimelineStatusChanged, "Status changed", &detail, principal.UserID, now); err != nil {
 				return err
 			}
-		} else if err := txs.approvalEngine().WithdrawCaseForEdit(ctx, approvalrepo.SubjectProcurement, id); err != nil {
+		} else if err := txs.clearProcurementCase(ctx, id, verticalChanged); err != nil {
 			return err
 		}
 
@@ -172,6 +186,9 @@ func editedFieldNames(row *repo.Procurement, req *models.UpdateProcurementReques
 	if req.EventID != nil && !sameUUID(req.EventID, row.EventID) {
 		names = append(names, "event")
 	}
+	if req.VerticalOrgID != nil && *req.VerticalOrgID != row.VerticalOrgID {
+		names = append(names, "desk")
+	}
 	if len(names) == 0 {
 		return "the spend"
 	}
@@ -180,6 +197,17 @@ func editedFieldNames(row *repo.Procurement, req *models.UpdateProcurementReques
 		out += ", " + names[i]
 	}
 	return out
+}
+
+func mayChangeChargedDesk(principal authmodels.AuthenticatedPrincipal) bool {
+	return principal.IsPlatformAdministrator || principal.IsGeneralAdmin
+}
+
+func (s *impl) clearProcurementCase(ctx context.Context, id uuid.UUID, drop bool) error {
+	if drop {
+		return s.approvalEngine().DropCase(ctx, approvalrepo.SubjectProcurement, id)
+	}
+	return s.approvalEngine().WithdrawCaseForEdit(ctx, approvalrepo.SubjectProcurement, id)
 }
 
 func sameUUID(a, b *uuid.UUID) bool {

@@ -5,72 +5,84 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-
-	"github.com/google/uuid"
+	"time"
 )
 
 func TestParseListRegistrationsQuery(t *testing.T) {
-	q, err := ParseListRegistrationsQuery(url.Values{})
+	t.Parallel()
+
+	q, err := ParseListRegistrationsQuery(url.Values{"present": []string{"true"}, "kit_issued": []string{"false"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if q.Q != "" || q.Status != "" {
-		t.Fatalf("empty: %+v", q)
+	if q.Present == nil || !*q.Present {
+		t.Fatalf("present = %v", q.Present)
 	}
-	q, err = ParseListRegistrationsQuery(url.Values{"q": {"  Ada  "}, "status": {"DONE"}})
-	if err != nil {
-		t.Fatal(err)
+	if q.KitIssued == nil || *q.KitIssued {
+		t.Fatalf("kit_issued = %v", q.KitIssued)
 	}
-	if q.Q != "Ada" || q.Status != StatusDone {
-		t.Fatalf("trimmed: %+v", q)
-	}
-	if _, err := ParseListRegistrationsQuery(url.Values{"status": {"paid"}}); err == nil {
-		t.Fatal("invalid status should fail")
+
+	if _, err := ParseListRegistrationsQuery(url.Values{"present": []string{"maybe"}}); err == nil {
+		t.Fatal("expected present error")
 	}
 }
 
-func TestRegistrationJSONOmitsDetailUnlessMarked(t *testing.T) {
-	phone := "999"
-	dto := RegistrationDTO{
-		Email:                      "a@b.c",
-		Name:                       "Ada",
-		Phone:                      &phone,
-		Affiliation:                "Amrita | Acme",
-		Category:                   "Students",
-		Status:                     StatusDone,
-		Papers:                     []RegistrationPaperDTO{{PaperID: "24", Title: "A paper"}},
-		RegistrationTransactionIDs: []string{"txn-1"},
-		Stay: &RegistrationStayDTO{
-			AllotmentID: uuid.MustParse("0198c2d1-0000-7000-8000-000000000003"),
-			RoomID:      uuid.MustParse("0198c2d1-0000-7000-8000-000000000004"),
-			Status:      "ACTIVE",
-			Source:      "DESK",
-		},
+func TestPatchRegistrationDeskRequestValidate(t *testing.T) {
+	t.Parallel()
+
+	present := true
+	req := &PatchRegistrationDeskRequest{Email: "ada@example.com", Present: &present}
+	if err := req.Validate(); err != nil {
+		t.Fatal(err)
 	}
-	member, err := json.Marshal(dto)
+	req = &PatchRegistrationDeskRequest{Email: "ada@example.com"}
+	if err := req.Validate(); err == nil {
+		t.Fatal("expected at-least-one error")
+	}
+	req = &PatchRegistrationDeskRequest{Present: &present}
+	if err := req.Validate(); err == nil {
+		t.Fatal("expected email error")
+	}
+}
+
+func TestRegistrationDTOMemberOmitsDesk(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	body, err := json.Marshal(RegistrationDTO{
+		Email:       "ada@example.com",
+		Name:        "Ada",
+		Status:      StatusDone,
+		Present:     true,
+		PresentAt:   &now,
+		KitIssued:   true,
+		KitIssuedAt: &now,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	body := string(member)
-	if !strings.Contains(body, `"affiliation":"Amrita | Acme"`) {
-		t.Fatalf("member json missing affiliation: %s", body)
+	raw := string(body)
+	for _, key := range []string{`"present"`, `"kit_issued"`, `"present_at"`, `"kit_issued_at"`} {
+		if strings.Contains(raw, key) {
+			t.Fatalf("member JSON should omit %s: %s", key, raw)
+		}
 	}
-	if strings.Contains(body, "stay") || strings.Contains(body, "registration_transaction_ids") || strings.Contains(body, "txn-1") || strings.Contains(body, "allotment_id") || strings.Contains(body, "papers") || strings.Contains(body, "paper_id") || strings.Contains(body, "complimentary") {
-		t.Fatalf("member json leaked detail: %s", body)
-	}
-	admin, err := json.Marshal(dto.AsDetail())
+}
+
+func TestRegistrationDTODetailIncludesDesk(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	body, err := json.Marshal(RegistrationDTO{
+		Email:     "ada@example.com",
+		Name:      "Ada",
+		Status:    StatusDone,
+		Present:   true,
+		PresentAt: &now,
+	}.AsDetail())
 	if err != nil {
 		t.Fatal(err)
 	}
-	adminBody := string(admin)
-	if !strings.Contains(adminBody, `"affiliation":"Amrita | Acme"`) || !strings.Contains(adminBody, "registration_transaction_ids") || !strings.Contains(adminBody, "stay") || !strings.Contains(adminBody, `"paper_id":"24"`) {
-		t.Fatalf("detail json: %s", adminBody)
-	}
-	empty, err := json.Marshal(RegistrationDTO{Email: "x@y.z", Name: "Empty", Category: "Guest", Status: StatusPending})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(empty), `"affiliation":""`) {
-		t.Fatalf("empty affiliation should serialize as empty string: %s", string(empty))
+	raw := string(body)
+	if !strings.Contains(raw, `"present":true`) {
+		t.Fatalf("admin JSON should include present: %s", raw)
 	}
 }

@@ -96,6 +96,7 @@ func (s *impl) saveLegs(
 ) (*repo.TransportRequest, error) {
 	row, err := s.store.GetTransportRepo().UpdateRequest(ctx, repo.UpdateRequestParams{
 		ID:               existing.ID,
+		Notes:            existing.Notes,
 		Pickup:           pickup,
 		Drop:             drop,
 		FromPickupStatus: existing.Pickup.Status,
@@ -314,24 +315,24 @@ func resolveCampusLocation(raw *string) string {
 
 func cloneLeg(leg repo.LegFields) repo.LegFields {
 	return repo.LegFields{
-		Status:                       cloneStr(leg.Status),
-		Location:                     cloneStr(leg.Location),
-		CampusLocation:               cloneStr(leg.CampusLocation),
-		MapsURL:                      cloneStr(leg.MapsURL),
-		ExpectedAt:                   cloneTime(leg.ExpectedAt),
-		FleetRegistration:            cloneStr(leg.FleetRegistration),
-		FleetDriverName:              cloneStr(leg.FleetDriverName),
-		FleetDriverContact:           cloneStr(leg.FleetDriverContact),
-		FleetCarModel:                cloneStr(leg.FleetCarModel),
-		CabType:                      cloneStr(leg.CabType),
-		DistanceKm:                   cloneFloat(leg.DistanceKm),
-		CancellationReason:           cloneStr(leg.CancellationReason),
-		ChangeIntent:                 cloneStr(leg.ChangeIntent),
-		ChangeMessage:                cloneStr(leg.ChangeMessage),
-		ChangeProposedLocation:       cloneStr(leg.ChangeProposedLocation),
-		ChangeProposedMapsURL:        cloneStr(leg.ChangeProposedMapsURL),
-		ChangeProposedExpectedAt:     cloneTime(leg.ChangeProposedExpectedAt),
-		ChangeRequestedAt:            cloneTime(leg.ChangeRequestedAt),
+		Status:                   cloneStr(leg.Status),
+		Location:                 cloneStr(leg.Location),
+		CampusLocation:           cloneStr(leg.CampusLocation),
+		MapsURL:                  cloneStr(leg.MapsURL),
+		ExpectedAt:               cloneTime(leg.ExpectedAt),
+		FleetRegistration:        cloneStr(leg.FleetRegistration),
+		FleetDriverName:          cloneStr(leg.FleetDriverName),
+		FleetDriverContact:       cloneStr(leg.FleetDriverContact),
+		FleetCarModel:            cloneStr(leg.FleetCarModel),
+		CabType:                  cloneStr(leg.CabType),
+		DistanceKm:               cloneFloat(leg.DistanceKm),
+		CancellationReason:       cloneStr(leg.CancellationReason),
+		ChangeIntent:             cloneStr(leg.ChangeIntent),
+		ChangeMessage:            cloneStr(leg.ChangeMessage),
+		ChangeProposedLocation:   cloneStr(leg.ChangeProposedLocation),
+		ChangeProposedMapsURL:    cloneStr(leg.ChangeProposedMapsURL),
+		ChangeProposedExpectedAt: cloneTime(leg.ChangeProposedExpectedAt),
+		ChangeRequestedAt:        cloneTime(leg.ChangeRequestedAt),
 	}
 }
 

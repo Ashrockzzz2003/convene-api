@@ -11,7 +11,7 @@ shutdown_timeout_seconds = 10
 [cors]
 allowed_origins = []
 allowed_methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
-allowed_headers = ["Authorization", "Content-Type"]
+allowed_headers = ["Authorization", "Content-Type", "Accept", "MCP-Protocol-Version", "X-Convene-Context-Link"]
 expose_headers = ["Content-Length"]
 max_age_seconds = 3600
 allow_credentials = true
@@ -73,3 +73,4 @@ users = "ENABLED"
 poster = "ENABLED"
 # Enabled after app_release migration is applied on Neon.
 apprelease = "DISABLED"
+aiaction = "ENABLED"

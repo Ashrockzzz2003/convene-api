@@ -16,7 +16,11 @@ SELECT
   pap.title AS paper_title,
   r.arrival_date,
   r.departure_date,
-  COALESCE(r.needs_accommodation, false) AS needs_accommodation
+  COALESCE(r.needs_accommodation, false) AS needs_accommodation,
+  rg.id AS group_id,
+  rg.institution AS group_institution,
+  cu.name AS group_coordinator_name,
+  cu.email AS group_coordinator_email
 FROM registration r
 JOIN "user" u
   ON u.id = r.user_id
@@ -25,6 +29,10 @@ LEFT JOIN payment p
  AND p.purpose = 'registration'
 LEFT JOIN paper pap
   ON pap.id = r.paper_id
+LEFT JOIN registration_group rg
+  ON rg.id = r.group_id
+LEFT JOIN "user" cu
+  ON cu.id = rg.coordinator_user_id
 ORDER BY u.email ASC, p.txn_id ASC
 `
 

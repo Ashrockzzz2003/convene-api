@@ -32,6 +32,10 @@ type attendeeRow struct {
 	ArrivalDate           pgtype.Date `db:"arrival_date"`
 	DepartureDate         pgtype.Date `db:"departure_date"`
 	NeedsAccommodation    bool        `db:"needs_accommodation"`
+	GroupID               *string     `db:"group_id"`
+	GroupInstitution      *string     `db:"group_institution"`
+	GroupCoordinatorName  *string     `db:"group_coordinator_name"`
+	GroupCoordinatorEmail *string     `db:"group_coordinator_email"`
 }
 
 // Paper is one conference paper a registration points at. PaperID is the
@@ -39,6 +43,13 @@ type attendeeRow struct {
 type Paper struct {
 	PaperID string
 	Title   string
+}
+
+type RegistrationGroup struct {
+	ID               string
+	Institution      string
+	CoordinatorName  string
+	CoordinatorEmail string
 }
 
 type Attendee struct {
@@ -53,6 +64,7 @@ type Attendee struct {
 	ArrivalDate        *time.Time
 	DepartureDate      *time.Time
 	NeedsAccommodation bool
+	Group              *RegistrationGroup
 }
 
 func MapStatus(acm string) string {
@@ -140,6 +152,7 @@ func GroupAttendees(rows []attendeeRow) []Attendee {
 				RegistrationTxnIDs: nil,
 			}
 			copyStayDates(att, row)
+			copyGroup(att, row)
 			byEmail[email] = att
 			categoryStatus[email] = rowStatus
 			order = append(order, email)
@@ -153,9 +166,13 @@ func GroupAttendees(rows []attendeeRow) []Attendee {
 				att.Category = nextCat
 				categoryStatus[email] = rowStatus
 				copyStayDates(att, row)
+				copyGroup(att, row)
 			} else if rowCategory == att.Category && statusRank(rowStatus) >= statusRank(categoryStatus[email]) {
 				categoryStatus[email] = rowStatus
 				copyStayDates(att, row)
+				if group := groupFromRow(row); group != nil {
+					att.Group = group
+				}
 			}
 		}
 		if txnID := trimPtr(row.RegistrationTxnID); txnID != nil && succeededTxn(row.RegistrationTxnStatus) {
@@ -285,6 +302,23 @@ func copyStayDates(att *Attendee, row attendeeRow) {
 	att.ArrivalDate = fromPgDate(row.ArrivalDate)
 	att.DepartureDate = fromPgDate(row.DepartureDate)
 	att.NeedsAccommodation = row.NeedsAccommodation
+}
+
+func copyGroup(att *Attendee, row attendeeRow) {
+	att.Group = groupFromRow(row)
+}
+
+func groupFromRow(row attendeeRow) *RegistrationGroup {
+	id := trimString(row.GroupID)
+	if id == "" {
+		return nil
+	}
+	return &RegistrationGroup{
+		ID:               id,
+		Institution:      trimString(row.GroupInstitution),
+		CoordinatorName:  trimString(row.GroupCoordinatorName),
+		CoordinatorEmail: textutils.NormalizeEmail(trimString(row.GroupCoordinatorEmail)),
+	}
 }
 
 func fromPgDate(d pgtype.Date) *time.Time {

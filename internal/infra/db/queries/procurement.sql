@@ -81,7 +81,8 @@ SET
   amount_cents = $4,
   venue_id = $5,
   event_id = $6,
-  updated_at = $7
+  vertical_org_id = $7,
+  updated_at = $8
 WHERE id = $1
 RETURNING
   id,

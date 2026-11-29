@@ -20,6 +20,7 @@ TRUNCATE TABLE
   status_update,
   transport_notification,
   transport_request,
+  agent_upload,
   accommodation_allotment,
   accommodation_request,
   accommodation_room,

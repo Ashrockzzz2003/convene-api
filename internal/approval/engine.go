@@ -450,6 +450,15 @@ func (e *Engine) ReopenCase(ctx context.Context, subjectType string, subjectID u
 	return e.repo.ResetDecidedAssignees(ctx, caseRow.ID)
 }
 
+// DropCase removes the approval case and its assignees so the next submit
+// builds stages from the subject's current fields. No-op when there is no case.
+func (e *Engine) DropCase(ctx context.Context, subjectType string, subjectID uuid.UUID) error {
+	if err := e.repo.DeleteAssigneesBySubject(ctx, subjectType, subjectID); err != nil {
+		return err
+	}
+	return e.repo.DeleteCaseBySubject(ctx, subjectType, subjectID)
+}
+
 // WithdrawCaseForEdit clears review progress after the subject is edited so it
 // must go through approval again. OPEN cases only reset decisions; terminal
 // cases (APPROVED / REJECTED / CANCELLED) move back to OPEN then reset.

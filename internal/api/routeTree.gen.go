@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	accommodationctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/accommodation"
+	aiactionctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/aiaction"
 	appreleasectrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/apprelease"
 	authctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/auth"
 	devutilctrl "github.com/IAmRiteshKoushik/convene-platform/internal/controller/devutil"
@@ -22,6 +23,7 @@ import (
 	"github.com/IAmRiteshKoushik/convene-platform/internal/datarepo"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/logger"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/accommodation"
+	"github.com/IAmRiteshKoushik/convene-platform/internal/service/aiaction"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/apprelease"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/auth"
 	"github.com/IAmRiteshKoushik/convene-platform/internal/service/devutil"
@@ -45,6 +47,18 @@ func createRouteTree(ds *datarepo.DataStore, log *logger.Logger) []RouteEntry {
 			Register: func() http.Handler {
 				srv := accommodation.NewService(ds, log)
 				ctrl := accommodationctrl.NewController(log, srv)
+				ctrl.ConfigRouter()
+
+				return ctrl.Router.Handler(log)
+			},
+			Status: RouteState("ENABLED"),
+		},
+		{
+			Name: "aiaction",
+			Path: "/aiaction",
+			Register: func() http.Handler {
+				srv := aiaction.NewService(ds, log)
+				ctrl := aiactionctrl.NewController(log, srv)
 				ctrl.ConfigRouter()
 
 				return ctrl.Router.Handler(log)

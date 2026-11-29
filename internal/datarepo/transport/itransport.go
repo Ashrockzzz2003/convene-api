@@ -22,12 +22,12 @@ type LegFields struct {
 	DistanceKm         *float64
 	CancellationReason *string
 
-	ChangeIntent                 *string
-	ChangeMessage                *string
-	ChangeProposedLocation       *string
-	ChangeProposedMapsURL        *string
-	ChangeProposedExpectedAt     *time.Time
-	ChangeRequestedAt            *time.Time
+	ChangeIntent             *string
+	ChangeMessage            *string
+	ChangeProposedLocation   *string
+	ChangeProposedMapsURL    *string
+	ChangeProposedExpectedAt *time.Time
+	ChangeRequestedAt        *time.Time
 }
 
 type TransportRequest struct {
@@ -57,6 +57,7 @@ type InsertRequestParams struct {
 
 type UpdateRequestParams struct {
 	ID               uuid.UUID
+	Notes            *string
 	Pickup           LegFields
 	Drop             LegFields
 	FromPickupStatus *string

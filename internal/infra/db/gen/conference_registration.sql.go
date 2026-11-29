@@ -12,13 +12,68 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const deleteConferenceRegistrations = `-- name: DeleteConferenceRegistrations :exec
+const deleteConferenceRegistrationsMissingEmails = `-- name: DeleteConferenceRegistrationsMissingEmails :exec
 DELETE FROM conference_registration
+WHERE NOT (email_normalized = ANY($1::text[]))
 `
 
-func (q *Queries) DeleteConferenceRegistrations(ctx context.Context, db DBTX) error {
-	_, err := db.Exec(ctx, deleteConferenceRegistrations)
+func (q *Queries) DeleteConferenceRegistrationsMissingEmails(ctx context.Context, db DBTX, emails []string) error {
+	_, err := db.Exec(ctx, deleteConferenceRegistrationsMissingEmails, emails)
 	return err
+}
+
+const getConferenceRegistrationByEmail = `-- name: GetConferenceRegistrationByEmail :one
+SELECT
+  email_normalized,
+  name,
+  phone,
+  affiliation,
+  category,
+  status,
+  registration_transaction_ids,
+  papers,
+  arrival_date,
+  departure_date,
+  needs_accommodation,
+  group_id,
+  group_institution,
+  group_coordinator_name,
+  group_coordinator_email,
+  present_at,
+  present_by_user_id,
+  kit_issued_at,
+  kit_issued_by_user_id,
+  synced_at
+FROM conference_registration
+WHERE email_normalized = $1
+`
+
+func (q *Queries) GetConferenceRegistrationByEmail(ctx context.Context, db DBTX, emailNormalized string) (*ConferenceRegistration, error) {
+	row := db.QueryRow(ctx, getConferenceRegistrationByEmail, emailNormalized)
+	var i ConferenceRegistration
+	err := row.Scan(
+		&i.EmailNormalized,
+		&i.Name,
+		&i.Phone,
+		&i.Affiliation,
+		&i.Category,
+		&i.Status,
+		&i.RegistrationTransactionIds,
+		&i.Papers,
+		&i.ArrivalDate,
+		&i.DepartureDate,
+		&i.NeedsAccommodation,
+		&i.GroupID,
+		&i.GroupInstitution,
+		&i.GroupCoordinatorName,
+		&i.GroupCoordinatorEmail,
+		&i.PresentAt,
+		&i.PresentByUserID,
+		&i.KitIssuedAt,
+		&i.KitIssuedByUserID,
+		&i.SyncedAt,
+	)
+	return &i, err
 }
 
 const getConferenceRevenue = `-- name: GetConferenceRevenue :one
@@ -37,58 +92,6 @@ func (q *Queries) GetConferenceRevenue(ctx context.Context, db DBTX) (*Conferenc
 	return &i, err
 }
 
-const insertConferenceRegistration = `-- name: InsertConferenceRegistration :exec
-INSERT INTO conference_registration (
-  email_normalized,
-  name,
-  phone,
-  affiliation,
-  category,
-  status,
-  registration_transaction_ids,
-  papers,
-  arrival_date,
-  departure_date,
-  needs_accommodation,
-  synced_at
-) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
-)
-`
-
-type InsertConferenceRegistrationParams struct {
-	EmailNormalized            string           `db:"email_normalized" json:"email_normalized"`
-	Name                       string           `db:"name" json:"name"`
-	Phone                      pgtype.Text      `db:"phone" json:"phone"`
-	Affiliation                string           `db:"affiliation" json:"affiliation"`
-	Category                   string           `db:"category" json:"category"`
-	Status                     string           `db:"status" json:"status"`
-	RegistrationTransactionIds []string         `db:"registration_transaction_ids" json:"registration_transaction_ids"`
-	Papers                     json.RawMessage  `db:"papers" json:"papers"`
-	ArrivalDate                pgtype.Date      `db:"arrival_date" json:"arrival_date"`
-	DepartureDate              pgtype.Date      `db:"departure_date" json:"departure_date"`
-	NeedsAccommodation         bool             `db:"needs_accommodation" json:"needs_accommodation"`
-	SyncedAt                   pgtype.Timestamp `db:"synced_at" json:"synced_at"`
-}
-
-func (q *Queries) InsertConferenceRegistration(ctx context.Context, db DBTX, arg *InsertConferenceRegistrationParams) error {
-	_, err := db.Exec(ctx, insertConferenceRegistration,
-		arg.EmailNormalized,
-		arg.Name,
-		arg.Phone,
-		arg.Affiliation,
-		arg.Category,
-		arg.Status,
-		arg.RegistrationTransactionIds,
-		arg.Papers,
-		arg.ArrivalDate,
-		arg.DepartureDate,
-		arg.NeedsAccommodation,
-		arg.SyncedAt,
-	)
-	return err
-}
-
 const listConferenceRegistrations = `-- name: ListConferenceRegistrations :many
 SELECT
   email_normalized,
@@ -102,6 +105,14 @@ SELECT
   arrival_date,
   departure_date,
   needs_accommodation,
+  group_id,
+  group_institution,
+  group_coordinator_name,
+  group_coordinator_email,
+  present_at,
+  present_by_user_id,
+  kit_issued_at,
+  kit_issued_by_user_id,
   synced_at
 FROM conference_registration
 WHERE (
@@ -126,6 +137,14 @@ WHERE (
       )
     )
   )
+  AND (
+    $4::boolean IS NULL
+    OR (present_at IS NOT NULL) = $4::boolean
+  )
+  AND (
+    $5::boolean IS NULL
+    OR (kit_issued_at IS NOT NULL) = $5::boolean
+  )
 ORDER BY
   lower(name),
   email_normalized
@@ -135,10 +154,18 @@ type ListConferenceRegistrationsParams struct {
 	Status      pgtype.Text `db:"status" json:"status"`
 	Q           pgtype.Text `db:"q" json:"q"`
 	MatchPapers bool        `db:"match_papers" json:"match_papers"`
+	Present     pgtype.Bool `db:"present" json:"present"`
+	KitIssued   pgtype.Bool `db:"kit_issued" json:"kit_issued"`
 }
 
 func (q *Queries) ListConferenceRegistrations(ctx context.Context, db DBTX, arg *ListConferenceRegistrationsParams) ([]*ConferenceRegistration, error) {
-	rows, err := db.Query(ctx, listConferenceRegistrations, arg.Status, arg.Q, arg.MatchPapers)
+	rows, err := db.Query(ctx, listConferenceRegistrations,
+		arg.Status,
+		arg.Q,
+		arg.MatchPapers,
+		arg.Present,
+		arg.KitIssued,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -158,6 +185,14 @@ func (q *Queries) ListConferenceRegistrations(ctx context.Context, db DBTX, arg 
 			&i.ArrivalDate,
 			&i.DepartureDate,
 			&i.NeedsAccommodation,
+			&i.GroupID,
+			&i.GroupInstitution,
+			&i.GroupCoordinatorName,
+			&i.GroupCoordinatorEmail,
+			&i.PresentAt,
+			&i.PresentByUserID,
+			&i.KitIssuedAt,
+			&i.KitIssuedByUserID,
 			&i.SyncedAt,
 		); err != nil {
 			return nil, err
@@ -168,6 +203,160 @@ func (q *Queries) ListConferenceRegistrations(ctx context.Context, db DBTX, arg 
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateConferenceRegistrationDesk = `-- name: UpdateConferenceRegistrationDesk :one
+UPDATE conference_registration
+SET
+  present_at = $2,
+  present_by_user_id = $3,
+  kit_issued_at = $4,
+  kit_issued_by_user_id = $5
+WHERE email_normalized = $1
+RETURNING
+  email_normalized,
+  name,
+  phone,
+  affiliation,
+  category,
+  status,
+  registration_transaction_ids,
+  papers,
+  arrival_date,
+  departure_date,
+  needs_accommodation,
+  group_id,
+  group_institution,
+  group_coordinator_name,
+  group_coordinator_email,
+  present_at,
+  present_by_user_id,
+  kit_issued_at,
+  kit_issued_by_user_id,
+  synced_at
+`
+
+type UpdateConferenceRegistrationDeskParams struct {
+	EmailNormalized   string           `db:"email_normalized" json:"email_normalized"`
+	PresentAt         pgtype.Timestamp `db:"present_at" json:"present_at"`
+	PresentByUserID   pgtype.UUID      `db:"present_by_user_id" json:"present_by_user_id"`
+	KitIssuedAt       pgtype.Timestamp `db:"kit_issued_at" json:"kit_issued_at"`
+	KitIssuedByUserID pgtype.UUID      `db:"kit_issued_by_user_id" json:"kit_issued_by_user_id"`
+}
+
+func (q *Queries) UpdateConferenceRegistrationDesk(ctx context.Context, db DBTX, arg *UpdateConferenceRegistrationDeskParams) (*ConferenceRegistration, error) {
+	row := db.QueryRow(ctx, updateConferenceRegistrationDesk,
+		arg.EmailNormalized,
+		arg.PresentAt,
+		arg.PresentByUserID,
+		arg.KitIssuedAt,
+		arg.KitIssuedByUserID,
+	)
+	var i ConferenceRegistration
+	err := row.Scan(
+		&i.EmailNormalized,
+		&i.Name,
+		&i.Phone,
+		&i.Affiliation,
+		&i.Category,
+		&i.Status,
+		&i.RegistrationTransactionIds,
+		&i.Papers,
+		&i.ArrivalDate,
+		&i.DepartureDate,
+		&i.NeedsAccommodation,
+		&i.GroupID,
+		&i.GroupInstitution,
+		&i.GroupCoordinatorName,
+		&i.GroupCoordinatorEmail,
+		&i.PresentAt,
+		&i.PresentByUserID,
+		&i.KitIssuedAt,
+		&i.KitIssuedByUserID,
+		&i.SyncedAt,
+	)
+	return &i, err
+}
+
+const upsertConferenceRegistration = `-- name: UpsertConferenceRegistration :exec
+INSERT INTO conference_registration (
+  email_normalized,
+  name,
+  phone,
+  affiliation,
+  category,
+  status,
+  registration_transaction_ids,
+  papers,
+  arrival_date,
+  departure_date,
+  needs_accommodation,
+  group_id,
+  group_institution,
+  group_coordinator_name,
+  group_coordinator_email,
+  synced_at
+) VALUES (
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+)
+ON CONFLICT (email_normalized) DO UPDATE
+SET
+  name = EXCLUDED.name,
+  phone = EXCLUDED.phone,
+  affiliation = EXCLUDED.affiliation,
+  category = EXCLUDED.category,
+  status = EXCLUDED.status,
+  registration_transaction_ids = EXCLUDED.registration_transaction_ids,
+  papers = EXCLUDED.papers,
+  arrival_date = EXCLUDED.arrival_date,
+  departure_date = EXCLUDED.departure_date,
+  needs_accommodation = EXCLUDED.needs_accommodation,
+  group_id = EXCLUDED.group_id,
+  group_institution = EXCLUDED.group_institution,
+  group_coordinator_name = EXCLUDED.group_coordinator_name,
+  group_coordinator_email = EXCLUDED.group_coordinator_email,
+  synced_at = EXCLUDED.synced_at
+`
+
+type UpsertConferenceRegistrationParams struct {
+	EmailNormalized            string           `db:"email_normalized" json:"email_normalized"`
+	Name                       string           `db:"name" json:"name"`
+	Phone                      pgtype.Text      `db:"phone" json:"phone"`
+	Affiliation                string           `db:"affiliation" json:"affiliation"`
+	Category                   string           `db:"category" json:"category"`
+	Status                     string           `db:"status" json:"status"`
+	RegistrationTransactionIds []string         `db:"registration_transaction_ids" json:"registration_transaction_ids"`
+	Papers                     json.RawMessage  `db:"papers" json:"papers"`
+	ArrivalDate                pgtype.Date      `db:"arrival_date" json:"arrival_date"`
+	DepartureDate              pgtype.Date      `db:"departure_date" json:"departure_date"`
+	NeedsAccommodation         bool             `db:"needs_accommodation" json:"needs_accommodation"`
+	GroupID                    pgtype.Text      `db:"group_id" json:"group_id"`
+	GroupInstitution           string           `db:"group_institution" json:"group_institution"`
+	GroupCoordinatorName       string           `db:"group_coordinator_name" json:"group_coordinator_name"`
+	GroupCoordinatorEmail      string           `db:"group_coordinator_email" json:"group_coordinator_email"`
+	SyncedAt                   pgtype.Timestamp `db:"synced_at" json:"synced_at"`
+}
+
+func (q *Queries) UpsertConferenceRegistration(ctx context.Context, db DBTX, arg *UpsertConferenceRegistrationParams) error {
+	_, err := db.Exec(ctx, upsertConferenceRegistration,
+		arg.EmailNormalized,
+		arg.Name,
+		arg.Phone,
+		arg.Affiliation,
+		arg.Category,
+		arg.Status,
+		arg.RegistrationTransactionIds,
+		arg.Papers,
+		arg.ArrivalDate,
+		arg.DepartureDate,
+		arg.NeedsAccommodation,
+		arg.GroupID,
+		arg.GroupInstitution,
+		arg.GroupCoordinatorName,
+		arg.GroupCoordinatorEmail,
+		arg.SyncedAt,
+	)
+	return err
 }
 
 const upsertConferenceRevenue = `-- name: UpsertConferenceRevenue :exec

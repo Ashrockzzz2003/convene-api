@@ -12,6 +12,42 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deleteApprovalAssigneesBySubject = `-- name: DeleteApprovalAssigneesBySubject :exec
+DELETE FROM approval_assignee
+WHERE case_id IN (
+  SELECT id
+  FROM approval_case
+  WHERE subject_type = $1
+    AND subject_id = $2
+)
+`
+
+type DeleteApprovalAssigneesBySubjectParams struct {
+	SubjectType string    `db:"subject_type" json:"subject_type"`
+	SubjectID   uuid.UUID `db:"subject_id" json:"subject_id"`
+}
+
+func (q *Queries) DeleteApprovalAssigneesBySubject(ctx context.Context, db DBTX, arg *DeleteApprovalAssigneesBySubjectParams) error {
+	_, err := db.Exec(ctx, deleteApprovalAssigneesBySubject, arg.SubjectType, arg.SubjectID)
+	return err
+}
+
+const deleteApprovalCaseBySubject = `-- name: DeleteApprovalCaseBySubject :exec
+DELETE FROM approval_case
+WHERE subject_type = $1
+  AND subject_id = $2
+`
+
+type DeleteApprovalCaseBySubjectParams struct {
+	SubjectType string    `db:"subject_type" json:"subject_type"`
+	SubjectID   uuid.UUID `db:"subject_id" json:"subject_id"`
+}
+
+func (q *Queries) DeleteApprovalCaseBySubject(ctx context.Context, db DBTX, arg *DeleteApprovalCaseBySubjectParams) error {
+	_, err := db.Exec(ctx, deleteApprovalCaseBySubject, arg.SubjectType, arg.SubjectID)
+	return err
+}
+
 const deleteApprovalOptionalAssigneePending = `-- name: DeleteApprovalOptionalAssigneePending :execrows
 DELETE FROM approval_assignee
 WHERE case_id = $1
