@@ -40,7 +40,7 @@ func (r *repoImpl) List(ctx context.Context, p ListParams) ([]Registration, erro
 		if row == nil {
 			continue
 		}
-		mapped, err := mapRow(row)
+		mapped, err := mapListRow(row)
 		if err != nil {
 			return nil, err
 		}
@@ -60,7 +60,7 @@ func (r *repoImpl) GetByEmail(ctx context.Context, emailNormalized string) (*Reg
 	if row == nil {
 		return nil, nil
 	}
-	mapped, err := mapRow(row)
+	mapped, err := mapGetRow(row)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +75,7 @@ func (r *repoImpl) UpdateDesk(
 	kitIssuedAt *time.Time,
 	kitIssuedBy *uuid.UUID,
 ) (*Registration, error) {
-	row, err := dbqueries.New().UpdateConferenceRegistrationDesk(ctx, r.dbtx, &dbqueries.UpdateConferenceRegistrationDeskParams{
+	_, err := dbqueries.New().UpdateConferenceRegistrationDesk(ctx, r.dbtx, &dbqueries.UpdateConferenceRegistrationDeskParams{
 		EmailNormalized:   emailNormalized,
 		PresentAt:         toPgTimePtr(presentAt),
 		PresentByUserID:   optionalUUIDPtr(presentBy),
@@ -88,14 +88,7 @@ func (r *repoImpl) UpdateDesk(
 		}
 		return nil, err
 	}
-	if row == nil {
-		return nil, nil
-	}
-	mapped, err := mapRow(row)
-	if err != nil {
-		return nil, err
-	}
-	return &mapped, nil
+	return r.GetByEmail(ctx, emailNormalized)
 }
 
 func (r *repoImpl) GetRevenue(ctx context.Context) (*RevenueSnapshot, error) {
@@ -170,34 +163,134 @@ func (r *repoImpl) ReplaceSnapshot(ctx context.Context, rows []Registration, pay
 	})
 }
 
-func mapRow(row *dbqueries.ConferenceRegistration) (Registration, error) {
-	ids := row.RegistrationTransactionIds
+func mapListRow(row *dbqueries.ListConferenceRegistrationsRow) (Registration, error) {
+	return mapDeskRow(
+		row.EmailNormalized,
+		row.Name,
+		row.Phone,
+		row.Affiliation,
+		row.Category,
+		row.Status,
+		row.RegistrationTransactionIds,
+		row.Papers,
+		row.ArrivalDate,
+		row.DepartureDate,
+		row.NeedsAccommodation,
+		row.GroupID,
+		row.GroupInstitution,
+		row.GroupCoordinatorName,
+		row.GroupCoordinatorEmail,
+		row.PresentAt,
+		row.PresentByUserID,
+		row.PresentByEmail,
+		row.PresentByName,
+		row.KitIssuedAt,
+		row.KitIssuedByUserID,
+		row.KitIssuedByEmail,
+		row.KitIssuedByName,
+		row.SyncedAt,
+	)
+}
+
+func mapGetRow(row *dbqueries.GetConferenceRegistrationByEmailRow) (Registration, error) {
+	return mapDeskRow(
+		row.EmailNormalized,
+		row.Name,
+		row.Phone,
+		row.Affiliation,
+		row.Category,
+		row.Status,
+		row.RegistrationTransactionIds,
+		row.Papers,
+		row.ArrivalDate,
+		row.DepartureDate,
+		row.NeedsAccommodation,
+		row.GroupID,
+		row.GroupInstitution,
+		row.GroupCoordinatorName,
+		row.GroupCoordinatorEmail,
+		row.PresentAt,
+		row.PresentByUserID,
+		row.PresentByEmail,
+		row.PresentByName,
+		row.KitIssuedAt,
+		row.KitIssuedByUserID,
+		row.KitIssuedByEmail,
+		row.KitIssuedByName,
+		row.SyncedAt,
+	)
+}
+
+func mapDeskRow(
+	emailNormalized string,
+	name string,
+	phone pgtype.Text,
+	affiliation string,
+	category string,
+	status string,
+	txnIDs []string,
+	papersRaw json.RawMessage,
+	arrivalDate pgtype.Date,
+	departureDate pgtype.Date,
+	needsAccommodation bool,
+	groupID pgtype.Text,
+	groupInstitution string,
+	groupCoordinatorName string,
+	groupCoordinatorEmail string,
+	presentAt pgtype.Timestamp,
+	presentByUserID pgtype.UUID,
+	presentByEmail pgtype.Text,
+	presentByName pgtype.Text,
+	kitIssuedAt pgtype.Timestamp,
+	kitIssuedByUserID pgtype.UUID,
+	kitIssuedByEmail pgtype.Text,
+	kitIssuedByName pgtype.Text,
+	syncedAt pgtype.Timestamp,
+) (Registration, error) {
+	ids := txnIDs
 	if ids == nil {
 		ids = []string{}
 	}
-	papers, err := decodePapers(row.Papers)
+	papers, err := decodePapers(papersRaw)
 	if err != nil {
 		return Registration{}, err
 	}
 	return Registration{
-		EmailNormalized:            row.EmailNormalized,
-		Name:                       row.Name,
-		Phone:                      fromPgText(row.Phone),
-		Affiliation:                row.Affiliation,
-		Category:                   row.Category,
-		Status:                     row.Status,
+		EmailNormalized:            emailNormalized,
+		Name:                       name,
+		Phone:                      fromPgText(phone),
+		Affiliation:                affiliation,
+		Category:                   category,
+		Status:                     status,
 		RegistrationTransactionIDs: ids,
 		Papers:                     papers,
-		ArrivalDate:                fromPgDate(row.ArrivalDate),
-		DepartureDate:              fromPgDate(row.DepartureDate),
-		NeedsAccommodation:         row.NeedsAccommodation,
-		Group:                      groupFromRow(row.GroupID, row.GroupInstitution, row.GroupCoordinatorName, row.GroupCoordinatorEmail),
-		PresentAt:                  fromPgTimePtr(row.PresentAt),
-		PresentByUserID:            fromPgUUID(row.PresentByUserID),
-		KitIssuedAt:                fromPgTimePtr(row.KitIssuedAt),
-		KitIssuedByUserID:          fromPgUUID(row.KitIssuedByUserID),
-		SyncedAt:                   fromPgTime(row.SyncedAt),
+		ArrivalDate:                fromPgDate(arrivalDate),
+		DepartureDate:              fromPgDate(departureDate),
+		NeedsAccommodation:         needsAccommodation,
+		Group:                      groupFromRow(groupID, groupInstitution, groupCoordinatorName, groupCoordinatorEmail),
+		PresentAt:                  fromPgTimePtr(presentAt),
+		PresentByUserID:            fromPgUUID(presentByUserID),
+		PresentBy:                  deskPerson(presentByEmail, presentByName),
+		KitIssuedAt:                fromPgTimePtr(kitIssuedAt),
+		KitIssuedByUserID:          fromPgUUID(kitIssuedByUserID),
+		KitIssuedBy:                deskPerson(kitIssuedByEmail, kitIssuedByName),
+		SyncedAt:                   fromPgTime(syncedAt),
 	}, nil
+}
+
+func deskPerson(email, name pgtype.Text) *DeskPerson {
+	e := ""
+	if email.Valid {
+		e = email.String
+	}
+	n := ""
+	if name.Valid {
+		n = name.String
+	}
+	if e == "" && n == "" {
+		return nil
+	}
+	return &DeskPerson{Email: e, Name: n}
 }
 
 func encodePapers(papers []Paper) (json.RawMessage, error) {

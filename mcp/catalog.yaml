@@ -284,7 +284,7 @@ tools:
       status: [pending, done]
       present: ["true", "false"]
       kit_issued: ["true", "false"]
-    description: Cached conference registrants from the last sync. Query q matches name, email, phone, affiliation, or category. status is pending or done. present and kit_issued are optional true/false filters for registration admins, general admins, and platform admins — those rows also include present, present_at, kit_issued, and kit_issued_at. papers, stay, and registration_transaction_ids are included only for those admins. Admins can also search q by paper id, paper title, or transaction id. Amounts are not on this list. Members see the roster without desk flags.
+    description: Cached conference registrants from the last sync. Query q matches name, email, phone, affiliation, or category. status is pending or done. present and kit_issued are optional true/false filters. Every row includes present, present_at, present_by, kit_issued, kit_issued_at, and kit_issued_by. present_by and kit_issued_by are {email, name} of the staff member who marked the flag, omitted when unmarked. papers, stay, and registration_transaction_ids are included only for registration admins, general admins, and platform admins. Admins can also search q by paper id, paper title, or transaction id. Amounts are not on this list.
 
   - name: update_registration_desk
     method: PATCH

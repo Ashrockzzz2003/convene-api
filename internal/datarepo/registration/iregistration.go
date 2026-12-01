@@ -19,6 +19,11 @@ type Group struct {
 	CoordinatorEmail string
 }
 
+type DeskPerson struct {
+	Email string
+	Name  string
+}
+
 type Registration struct {
 	EmailNormalized            string
 	Name                       string
@@ -34,8 +39,10 @@ type Registration struct {
 	Group                      *Group
 	PresentAt                  *time.Time
 	PresentByUserID            *uuid.UUID
+	PresentBy                  *DeskPerson
 	KitIssuedAt                *time.Time
 	KitIssuedByUserID          *uuid.UUID
+	KitIssuedBy                *DeskPerson
 	SyncedAt                   time.Time
 }
 

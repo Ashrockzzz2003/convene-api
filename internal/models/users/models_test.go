@@ -45,7 +45,7 @@ func TestPatchRegistrationDeskRequestValidate(t *testing.T) {
 	}
 }
 
-func TestRegistrationDTOMemberOmitsDesk(t *testing.T) {
+func TestRegistrationDTOMemberIncludesDesk(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
 	body, err := json.Marshal(RegistrationDTO{
@@ -54,6 +54,7 @@ func TestRegistrationDTOMemberOmitsDesk(t *testing.T) {
 		Status:      StatusDone,
 		Present:     true,
 		PresentAt:   &now,
+		PresentBy:   &DeskMarkerDTO{Email: "desk@example.com", Name: "Desk Staff"},
 		KitIssued:   true,
 		KitIssuedAt: &now,
 	})
@@ -61,10 +62,14 @@ func TestRegistrationDTOMemberOmitsDesk(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := string(body)
-	for _, key := range []string{`"present"`, `"kit_issued"`, `"present_at"`, `"kit_issued_at"`} {
-		if strings.Contains(raw, key) {
-			t.Fatalf("member JSON should omit %s: %s", key, raw)
-		}
+	if !strings.Contains(raw, `"present":true`) || !strings.Contains(raw, `"kit_issued":true`) {
+		t.Fatalf("member JSON should include desk flags: %s", raw)
+	}
+	if !strings.Contains(raw, `"present_by"`) || !strings.Contains(raw, `"desk@example.com"`) {
+		t.Fatalf("member JSON should include present_by: %s", raw)
+	}
+	if strings.Contains(raw, `"papers"`) {
+		t.Fatalf("member JSON should omit papers: %s", raw)
 	}
 }
 

@@ -109,6 +109,11 @@ type RegistrationGroupDTO struct {
 	IsCoordinator    bool   `json:"is_coordinator"`
 }
 
+type DeskMarkerDTO struct {
+	Email string `json:"email"`
+	Name  string `json:"name"`
+}
+
 type RegistrationDTO struct {
 	Email                      string                            `json:"email"`
 	Name                       string                            `json:"name"`
@@ -118,19 +123,21 @@ type RegistrationDTO struct {
 	Status                     string                            `json:"status"`
 	Present                    bool                              `json:"present"`
 	PresentAt                  *time.Time                        `json:"present_at,omitempty"`
+	PresentBy                  *DeskMarkerDTO                    `json:"present_by,omitempty"`
 	KitIssued                  bool                              `json:"kit_issued"`
 	KitIssuedAt                *time.Time                        `json:"kit_issued_at,omitempty"`
+	KitIssuedBy                *DeskMarkerDTO                    `json:"kit_issued_by,omitempty"`
 	Papers                     []RegistrationPaperDTO            `json:"papers"`
 	RegistrationTransactionIDs []string                          `json:"registration_transaction_ids"`
 	Stay                       *RegistrationStayDTO              `json:"stay,omitempty"`
 	ComplimentaryStay          *RegistrationComplimentaryStayDTO `json:"complimentary_stay,omitempty"`
 	Group                      *RegistrationGroupDTO             `json:"group,omitempty"`
-	// includeDetail is the only switch that emits stay, group, transaction ids, and desk flags.
+	// includeDetail is the only switch that emits stay, group, and transaction ids.
 	includeDetail bool
 }
 
 // AsDetail marks a roster row for the admin response. Member rows stay unmarked
-// so papers, stay, transaction ids, and present/kit are left out of the JSON.
+// so papers, stay, and transaction ids are left out of the JSON. Present/kit stay on every row.
 func (d RegistrationDTO) AsDetail() RegistrationDTO {
 	d.includeDetail = true
 	return d
@@ -160,8 +167,10 @@ func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 			Status                     string                            `json:"status"`
 			Present                    bool                              `json:"present"`
 			PresentAt                  *time.Time                        `json:"present_at,omitempty"`
+			PresentBy                  *DeskMarkerDTO                    `json:"present_by,omitempty"`
 			KitIssued                  bool                              `json:"kit_issued"`
 			KitIssuedAt                *time.Time                        `json:"kit_issued_at,omitempty"`
+			KitIssuedBy                *DeskMarkerDTO                    `json:"kit_issued_by,omitempty"`
 			Papers                     []RegistrationPaperDTO            `json:"papers"`
 			RegistrationTransactionIDs []string                          `json:"registration_transaction_ids"`
 			Stay                       *RegistrationStayDTO              `json:"stay,omitempty"`
@@ -176,8 +185,10 @@ func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 			Status:                     d.Status,
 			Present:                    d.Present,
 			PresentAt:                  d.PresentAt,
+			PresentBy:                  d.PresentBy,
 			KitIssued:                  d.KitIssued,
 			KitIssuedAt:                d.KitIssuedAt,
+			KitIssuedBy:                d.KitIssuedBy,
 			Papers:                     papers,
 			RegistrationTransactionIDs: ids,
 			Stay:                       d.Stay,
@@ -186,12 +197,18 @@ func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 		})
 	}
 	return json.Marshal(struct {
-		Email       string  `json:"email"`
-		Name        string  `json:"name"`
-		Phone       *string `json:"phone,omitempty"`
-		Affiliation string  `json:"affiliation"`
-		Category    string  `json:"category"`
-		Status      string  `json:"status"`
+		Email       string         `json:"email"`
+		Name        string         `json:"name"`
+		Phone       *string        `json:"phone,omitempty"`
+		Affiliation string         `json:"affiliation"`
+		Category    string         `json:"category"`
+		Status      string         `json:"status"`
+		Present     bool           `json:"present"`
+		PresentAt   *time.Time     `json:"present_at,omitempty"`
+		PresentBy   *DeskMarkerDTO `json:"present_by,omitempty"`
+		KitIssued   bool           `json:"kit_issued"`
+		KitIssuedAt *time.Time     `json:"kit_issued_at,omitempty"`
+		KitIssuedBy *DeskMarkerDTO `json:"kit_issued_by,omitempty"`
 	}{
 		Email:       d.Email,
 		Name:        d.Name,
@@ -199,6 +216,12 @@ func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 		Affiliation: d.Affiliation,
 		Category:    d.Category,
 		Status:      d.Status,
+		Present:     d.Present,
+		PresentAt:   d.PresentAt,
+		PresentBy:   d.PresentBy,
+		KitIssued:   d.KitIssued,
+		KitIssuedAt: d.KitIssuedAt,
+		KitIssuedBy: d.KitIssuedBy,
 	})
 }
 

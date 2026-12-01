@@ -121,8 +121,10 @@ func registrationDTO(row regrepo.Registration, stay *accrepo.Allotment, detail b
 		Status:      row.Status,
 		Present:     row.PresentAt != nil,
 		PresentAt:   row.PresentAt,
+		PresentBy:   deskMarkerDTO(row.PresentBy),
 		KitIssued:   row.KitIssuedAt != nil,
 		KitIssuedAt: row.KitIssuedAt,
+		KitIssuedBy: deskMarkerDTO(row.KitIssuedBy),
 	}
 	if !detail {
 		return dto
@@ -146,6 +148,16 @@ func registrationDTO(row regrepo.Registration, stay *accrepo.Allotment, detail b
 	dto.ComplimentaryStay = complimentaryStay(row.ArrivalDate, row.DepartureDate)
 	dto.Group = registrationGroupDTO(row.EmailNormalized, row.Group)
 	return dto.AsDetail()
+}
+
+func deskMarkerDTO(person *regrepo.DeskPerson) *models.DeskMarkerDTO {
+	if person == nil {
+		return nil
+	}
+	return &models.DeskMarkerDTO{
+		Email: person.Email,
+		Name:  person.Name,
+	}
 }
 
 func registrationGroupDTO(email string, group *regrepo.Group) *models.RegistrationGroupDTO {

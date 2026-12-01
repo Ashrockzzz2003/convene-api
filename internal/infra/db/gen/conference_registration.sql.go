@@ -24,33 +24,68 @@ func (q *Queries) DeleteConferenceRegistrationsMissingEmails(ctx context.Context
 
 const getConferenceRegistrationByEmail = `-- name: GetConferenceRegistrationByEmail :one
 SELECT
-  email_normalized,
-  name,
-  phone,
-  affiliation,
-  category,
-  status,
-  registration_transaction_ids,
-  papers,
-  arrival_date,
-  departure_date,
-  needs_accommodation,
-  group_id,
-  group_institution,
-  group_coordinator_name,
-  group_coordinator_email,
-  present_at,
-  present_by_user_id,
-  kit_issued_at,
-  kit_issued_by_user_id,
-  synced_at
-FROM conference_registration
-WHERE email_normalized = $1
+  r.email_normalized,
+  r.name,
+  r.phone,
+  r.affiliation,
+  r.category,
+  r.status,
+  r.registration_transaction_ids,
+  r.papers,
+  r.arrival_date,
+  r.departure_date,
+  r.needs_accommodation,
+  r.group_id,
+  r.group_institution,
+  r.group_coordinator_name,
+  r.group_coordinator_email,
+  r.present_at,
+  r.present_by_user_id,
+  present_by.email_normalized AS present_by_email,
+  present_by.name AS present_by_name,
+  r.kit_issued_at,
+  r.kit_issued_by_user_id,
+  kit_by.email_normalized AS kit_issued_by_email,
+  kit_by.name AS kit_issued_by_name,
+  r.synced_at
+FROM conference_registration AS r
+LEFT JOIN "user" AS present_by
+  ON present_by.id = r.present_by_user_id
+LEFT JOIN "user" AS kit_by
+  ON kit_by.id = r.kit_issued_by_user_id
+WHERE r.email_normalized = $1
 `
 
-func (q *Queries) GetConferenceRegistrationByEmail(ctx context.Context, db DBTX, emailNormalized string) (*ConferenceRegistration, error) {
+type GetConferenceRegistrationByEmailRow struct {
+	EmailNormalized            string           `db:"email_normalized" json:"email_normalized"`
+	Name                       string           `db:"name" json:"name"`
+	Phone                      pgtype.Text      `db:"phone" json:"phone"`
+	Affiliation                string           `db:"affiliation" json:"affiliation"`
+	Category                   string           `db:"category" json:"category"`
+	Status                     string           `db:"status" json:"status"`
+	RegistrationTransactionIds []string         `db:"registration_transaction_ids" json:"registration_transaction_ids"`
+	Papers                     json.RawMessage  `db:"papers" json:"papers"`
+	ArrivalDate                pgtype.Date      `db:"arrival_date" json:"arrival_date"`
+	DepartureDate              pgtype.Date      `db:"departure_date" json:"departure_date"`
+	NeedsAccommodation         bool             `db:"needs_accommodation" json:"needs_accommodation"`
+	GroupID                    pgtype.Text      `db:"group_id" json:"group_id"`
+	GroupInstitution           string           `db:"group_institution" json:"group_institution"`
+	GroupCoordinatorName       string           `db:"group_coordinator_name" json:"group_coordinator_name"`
+	GroupCoordinatorEmail      string           `db:"group_coordinator_email" json:"group_coordinator_email"`
+	PresentAt                  pgtype.Timestamp `db:"present_at" json:"present_at"`
+	PresentByUserID            pgtype.UUID      `db:"present_by_user_id" json:"present_by_user_id"`
+	PresentByEmail             pgtype.Text      `db:"present_by_email" json:"present_by_email"`
+	PresentByName              pgtype.Text      `db:"present_by_name" json:"present_by_name"`
+	KitIssuedAt                pgtype.Timestamp `db:"kit_issued_at" json:"kit_issued_at"`
+	KitIssuedByUserID          pgtype.UUID      `db:"kit_issued_by_user_id" json:"kit_issued_by_user_id"`
+	KitIssuedByEmail           pgtype.Text      `db:"kit_issued_by_email" json:"kit_issued_by_email"`
+	KitIssuedByName            pgtype.Text      `db:"kit_issued_by_name" json:"kit_issued_by_name"`
+	SyncedAt                   pgtype.Timestamp `db:"synced_at" json:"synced_at"`
+}
+
+func (q *Queries) GetConferenceRegistrationByEmail(ctx context.Context, db DBTX, emailNormalized string) (*GetConferenceRegistrationByEmailRow, error) {
 	row := db.QueryRow(ctx, getConferenceRegistrationByEmail, emailNormalized)
-	var i ConferenceRegistration
+	var i GetConferenceRegistrationByEmailRow
 	err := row.Scan(
 		&i.EmailNormalized,
 		&i.Name,
@@ -69,8 +104,12 @@ func (q *Queries) GetConferenceRegistrationByEmail(ctx context.Context, db DBTX,
 		&i.GroupCoordinatorEmail,
 		&i.PresentAt,
 		&i.PresentByUserID,
+		&i.PresentByEmail,
+		&i.PresentByName,
 		&i.KitIssuedAt,
 		&i.KitIssuedByUserID,
+		&i.KitIssuedByEmail,
+		&i.KitIssuedByName,
 		&i.SyncedAt,
 	)
 	return &i, err
@@ -94,44 +133,52 @@ func (q *Queries) GetConferenceRevenue(ctx context.Context, db DBTX) (*Conferenc
 
 const listConferenceRegistrations = `-- name: ListConferenceRegistrations :many
 SELECT
-  email_normalized,
-  name,
-  phone,
-  affiliation,
-  category,
-  status,
-  registration_transaction_ids,
-  papers,
-  arrival_date,
-  departure_date,
-  needs_accommodation,
-  group_id,
-  group_institution,
-  group_coordinator_name,
-  group_coordinator_email,
-  present_at,
-  present_by_user_id,
-  kit_issued_at,
-  kit_issued_by_user_id,
-  synced_at
-FROM conference_registration
+  r.email_normalized,
+  r.name,
+  r.phone,
+  r.affiliation,
+  r.category,
+  r.status,
+  r.registration_transaction_ids,
+  r.papers,
+  r.arrival_date,
+  r.departure_date,
+  r.needs_accommodation,
+  r.group_id,
+  r.group_institution,
+  r.group_coordinator_name,
+  r.group_coordinator_email,
+  r.present_at,
+  r.present_by_user_id,
+  present_by.email_normalized AS present_by_email,
+  present_by.name AS present_by_name,
+  r.kit_issued_at,
+  r.kit_issued_by_user_id,
+  kit_by.email_normalized AS kit_issued_by_email,
+  kit_by.name AS kit_issued_by_name,
+  r.synced_at
+FROM conference_registration AS r
+LEFT JOIN "user" AS present_by
+  ON present_by.id = r.present_by_user_id
+LEFT JOIN "user" AS kit_by
+  ON kit_by.id = r.kit_issued_by_user_id
 WHERE (
     $1::text IS NULL
-    OR status = $1::text
+    OR r.status = $1::text
   )
   AND (
     $2::text IS NULL
-    OR strpos(lower(name), lower($2::text)) > 0
-    OR strpos(lower(email_normalized), lower($2::text)) > 0
-    OR strpos(lower(affiliation), lower($2::text)) > 0
-    OR strpos(lower(category), lower($2::text)) > 0
-    OR strpos(lower(coalesce(phone, '')), lower($2::text)) > 0
-    OR strpos(lower(array_to_string(registration_transaction_ids, ' ')), lower($2::text)) > 0
+    OR strpos(lower(r.name), lower($2::text)) > 0
+    OR strpos(lower(r.email_normalized), lower($2::text)) > 0
+    OR strpos(lower(r.affiliation), lower($2::text)) > 0
+    OR strpos(lower(r.category), lower($2::text)) > 0
+    OR strpos(lower(coalesce(r.phone, '')), lower($2::text)) > 0
+    OR strpos(lower(array_to_string(r.registration_transaction_ids, ' ')), lower($2::text)) > 0
     OR (
       $3::boolean
       AND EXISTS (
         SELECT 1
-        FROM jsonb_array_elements(papers) AS paper
+        FROM jsonb_array_elements(r.papers) AS paper
         WHERE strpos(lower(paper->>'paper_id'), lower($2::text)) > 0
           OR strpos(lower(coalesce(paper->>'title', '')), lower($2::text)) > 0
       )
@@ -139,15 +186,15 @@ WHERE (
   )
   AND (
     $4::boolean IS NULL
-    OR (present_at IS NOT NULL) = $4::boolean
+    OR (r.present_at IS NOT NULL) = $4::boolean
   )
   AND (
     $5::boolean IS NULL
-    OR (kit_issued_at IS NOT NULL) = $5::boolean
+    OR (r.kit_issued_at IS NOT NULL) = $5::boolean
   )
 ORDER BY
-  lower(name),
-  email_normalized
+  lower(r.name),
+  r.email_normalized
 `
 
 type ListConferenceRegistrationsParams struct {
@@ -158,7 +205,34 @@ type ListConferenceRegistrationsParams struct {
 	KitIssued   pgtype.Bool `db:"kit_issued" json:"kit_issued"`
 }
 
-func (q *Queries) ListConferenceRegistrations(ctx context.Context, db DBTX, arg *ListConferenceRegistrationsParams) ([]*ConferenceRegistration, error) {
+type ListConferenceRegistrationsRow struct {
+	EmailNormalized            string           `db:"email_normalized" json:"email_normalized"`
+	Name                       string           `db:"name" json:"name"`
+	Phone                      pgtype.Text      `db:"phone" json:"phone"`
+	Affiliation                string           `db:"affiliation" json:"affiliation"`
+	Category                   string           `db:"category" json:"category"`
+	Status                     string           `db:"status" json:"status"`
+	RegistrationTransactionIds []string         `db:"registration_transaction_ids" json:"registration_transaction_ids"`
+	Papers                     json.RawMessage  `db:"papers" json:"papers"`
+	ArrivalDate                pgtype.Date      `db:"arrival_date" json:"arrival_date"`
+	DepartureDate              pgtype.Date      `db:"departure_date" json:"departure_date"`
+	NeedsAccommodation         bool             `db:"needs_accommodation" json:"needs_accommodation"`
+	GroupID                    pgtype.Text      `db:"group_id" json:"group_id"`
+	GroupInstitution           string           `db:"group_institution" json:"group_institution"`
+	GroupCoordinatorName       string           `db:"group_coordinator_name" json:"group_coordinator_name"`
+	GroupCoordinatorEmail      string           `db:"group_coordinator_email" json:"group_coordinator_email"`
+	PresentAt                  pgtype.Timestamp `db:"present_at" json:"present_at"`
+	PresentByUserID            pgtype.UUID      `db:"present_by_user_id" json:"present_by_user_id"`
+	PresentByEmail             pgtype.Text      `db:"present_by_email" json:"present_by_email"`
+	PresentByName              pgtype.Text      `db:"present_by_name" json:"present_by_name"`
+	KitIssuedAt                pgtype.Timestamp `db:"kit_issued_at" json:"kit_issued_at"`
+	KitIssuedByUserID          pgtype.UUID      `db:"kit_issued_by_user_id" json:"kit_issued_by_user_id"`
+	KitIssuedByEmail           pgtype.Text      `db:"kit_issued_by_email" json:"kit_issued_by_email"`
+	KitIssuedByName            pgtype.Text      `db:"kit_issued_by_name" json:"kit_issued_by_name"`
+	SyncedAt                   pgtype.Timestamp `db:"synced_at" json:"synced_at"`
+}
+
+func (q *Queries) ListConferenceRegistrations(ctx context.Context, db DBTX, arg *ListConferenceRegistrationsParams) ([]*ListConferenceRegistrationsRow, error) {
 	rows, err := db.Query(ctx, listConferenceRegistrations,
 		arg.Status,
 		arg.Q,
@@ -170,9 +244,9 @@ func (q *Queries) ListConferenceRegistrations(ctx context.Context, db DBTX, arg 
 		return nil, err
 	}
 	defer rows.Close()
-	var items []*ConferenceRegistration
+	var items []*ListConferenceRegistrationsRow
 	for rows.Next() {
-		var i ConferenceRegistration
+		var i ListConferenceRegistrationsRow
 		if err := rows.Scan(
 			&i.EmailNormalized,
 			&i.Name,
@@ -191,8 +265,12 @@ func (q *Queries) ListConferenceRegistrations(ctx context.Context, db DBTX, arg 
 			&i.GroupCoordinatorEmail,
 			&i.PresentAt,
 			&i.PresentByUserID,
+			&i.PresentByEmail,
+			&i.PresentByName,
 			&i.KitIssuedAt,
 			&i.KitIssuedByUserID,
+			&i.KitIssuedByEmail,
+			&i.KitIssuedByName,
 			&i.SyncedAt,
 		); err != nil {
 			return nil, err
