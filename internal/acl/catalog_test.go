@@ -216,8 +216,8 @@ func TestAuthorizeIdentities(t *testing.T) {
 	if c.Authorize(registrationMember, "registration.sync", &registrationOrg) {
 		t.Fatal("registration member must not sync")
 	}
-	if c.Authorize(registrationMember, "registration.desk", &registrationOrg) {
-		t.Fatal("registration member must not mark present and kit")
+	if !c.Authorize(registrationMember, "registration.desk", &registrationOrg) {
+		t.Fatal("registration member should mark present and kit")
 	}
 	registrationAdmin := acl.Principal{
 		UserID: uuid.New(),

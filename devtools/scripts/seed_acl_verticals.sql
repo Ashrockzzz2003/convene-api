@@ -198,7 +198,7 @@ WHERE r.name = 'member'
       -- pr
       ('poster', 'read'), ('poster', 'write'),
       -- registration
-      ('registration', 'read')
+      ('registration', 'read'), ('registration', 'desk')
     )
   );
 

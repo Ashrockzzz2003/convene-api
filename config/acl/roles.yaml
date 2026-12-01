@@ -159,8 +159,9 @@ roles:
       # --- pr ---
       - poster.read
       - poster.write
-      # --- registration (roster only; present/kit, stay, txn ids, revenue, and sync are admin) ---
+      # --- registration (roster + present/kit; no stay, txn ids, revenue, or sync) ---
       - registration.read
+      - registration.desk
 
   general_admin:
     scope: PLATFORM
