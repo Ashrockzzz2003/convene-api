@@ -1,0 +1,76 @@
+app_id = "convene-api"
+
+[http]
+port = "8080"
+read_header_timeout_seconds = 10
+read_timeout_seconds = 30
+write_timeout_seconds = 30
+idle_timeout_seconds = 120
+shutdown_timeout_seconds = 10
+
+[cors]
+allowed_origins = []
+allowed_methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+allowed_headers = ["Authorization", "Content-Type", "Accept", "MCP-Protocol-Version", "X-Convene-Context-Link"]
+expose_headers = ["Content-Length"]
+max_age_seconds = 3600
+allow_credentials = true
+
+[database]
+enabled = true
+url = ""
+pool_max_conns = 4
+pool_min_conns = 0
+pool_max_idle_seconds = 30
+pool_max_life_seconds = 1800
+ping_timeout_seconds = 30
+
+[kv]
+enabled = false
+url = ""
+pool_max_conns = 1
+pool_min_idle = 0
+
+[amqp]
+enabled = false
+url = ""
+publisher_workers = 1
+publisher_queue_capacity = 64
+shutdown_drain_timeout_seconds = 5
+
+[rustfs]
+enabled = true
+endpoint = ""
+access_key_id = ""
+secret_access_key = ""
+region = "us-east-2"
+bucket = "convene-media"
+presign_expiry_seconds = 300
+request_timeout_seconds = 15
+
+[partner]
+# Keys come from ACCOMMODATION_PARTNER_API_KEYS (comma-separated) at deploy time.
+accommodation_api_keys = []
+accommodation_hold_ttl_minutes = 1440
+
+[routes]
+prefix = "/api/v1"
+
+[routes.services] # ENABLED, MAINTAINANCE, DISABLED
+auth = "ENABLED"
+devutil = "DISABLED"
+venue = "ENABLED"
+staffallotment = "ENABLED"
+statusupdate = "ENABLED"
+permissions = "DISABLED"
+procurement = "ENABLED"
+finance = "DISABLED"
+transport = "ENABLED"
+accommodation = "ENABLED"
+event = "ENABLED"
+staff = "ENABLED"
+users = "ENABLED"
+poster = "ENABLED"
+# Enabled after app_release migration is applied on Neon.
+apprelease = "DISABLED"
+aiaction = "ENABLED"

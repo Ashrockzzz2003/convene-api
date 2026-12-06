@@ -1,0 +1,71 @@
+version: 1
+
+kinds:
+  - name: other
+    description: Unclassified error.
+
+  - name: invalid
+    http_status: http.StatusBadRequest
+    description: Invalid operation for this type of item.
+
+  - name: io
+    description: External I/O error such as a network failure.
+
+  - name: exist
+    http_status: http.StatusUnprocessableEntity
+    description: Item already exists.
+
+  - name: not_exist
+    http_status: http.StatusNotFound
+    description: Item does not exist.
+
+  - name: private
+    description: Information withheld.
+
+  - name: internal
+    description: Internal error or inconsistency.
+
+  - name: broken_link
+    description: Link target does not exist.
+
+  - name: database
+    description: Database error.
+
+  - name: validation
+    http_status: http.StatusBadRequest
+    description: Input validation error.
+
+  - name: unanticipated
+    description: Unanticipated error.
+
+  - name: invalid_request
+    http_status: http.StatusBadRequest
+    description: Invalid request.
+
+  - name: not_active
+    http_status: http.StatusUnprocessableEntity
+    description: Entity is not active.
+
+  - name: unauthorized
+    http_status: http.StatusUnauthorized
+    description: Session validation failure.
+
+  - name: forbidden
+    http_status: http.StatusForbidden
+    description: Insufficient privileges for the requested resource.
+
+  - name: conflict
+    http_status: http.StatusConflict
+    description: Request conflicts with the current state of the resource.
+
+  - name: auth_failed
+    http_status: http.StatusUnauthorized
+    description: Password or OTP authentication failed.
+
+  - name: service_unavailable
+    http_status: http.StatusServiceUnavailable
+    description: Service is unavailable.
+
+  - name: timeout
+    http_status: http.StatusGatewayTimeout
+    description: Operation timed out.

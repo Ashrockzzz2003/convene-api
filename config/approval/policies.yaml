@@ -1,0 +1,41 @@
+policies:
+  poster_default:
+    subject_type: POSTER
+    stages:
+      - org: { from_subject: org_id }
+        role: admin
+        skip_if_proposer_holds: false
+        gates_status: true
+    optional:
+      allowed: true
+      gates_status: false
+
+  procurement_default:
+    subject_type: PROCUREMENT
+    stages:
+      - org: { slug: finance }
+        role: admin
+        skip_if_proposer_holds: false
+        gates_status: true
+      - org: { from_subject: vertical_org_id }
+        role: admin
+        skip_if_proposer_holds: true
+        gates_status: true
+    optional:
+      allowed: true
+      gates_status: false
+
+  bill_default:
+    subject_type: BILL
+    stages:
+      - org: { slug: finance }
+        role: admin
+        skip_if_proposer_holds: false
+        gates_status: true
+      - org: { from_subject: vertical_org_id }
+        role: admin
+        skip_if_proposer_holds: true
+        gates_status: true
+    optional:
+      allowed: true
+      gates_status: false

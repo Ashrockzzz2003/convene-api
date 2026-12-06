@@ -1,0 +1,80 @@
+app_id = "convene-dev-api"
+
+[http]
+port = "8080"
+read_header_timeout_seconds = 10
+read_timeout_seconds = 30
+write_timeout_seconds = 30
+idle_timeout_seconds = 120
+shutdown_timeout_seconds = 10
+
+[cors]
+allowed_origins = [
+  "http://localhost:3000",
+  "http://localhost:5173",
+]
+allowed_methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+allowed_headers = ["Authorization", "Content-Type", "Accept", "MCP-Protocol-Version", "X-Convene-Context-Link"]
+expose_headers = ["Content-Length"]
+max_age_seconds = 3600
+allow_credentials = true
+
+[database]
+enabled = true
+url = "postgres://postgres:postgres@localhost:5432/convene"
+pool_max_conns = 10
+pool_min_conns = 2
+pool_max_idle_seconds = 300
+pool_max_life_seconds = 3600
+ping_timeout_seconds = 30
+
+[kv]
+enabled = true
+url = "redis://localhost:6379"
+pool_max_conns = 50
+pool_min_idle = 10
+
+[amqp]
+enabled = true
+url = "amqp://convene:convene@localhost:5672/"
+publisher_workers = 2
+publisher_queue_capacity = 256
+shutdown_drain_timeout_seconds = 5
+
+[rustfs]
+enabled = true
+endpoint = "http://localhost:9000"
+access_key_id = "rustfsadmin"
+secret_access_key = "rustfsadmin"
+region = "us-east-1"
+bucket = "convene-devutil"
+presign_expiry_seconds = 300
+request_timeout_seconds = 5
+
+[partner]
+# Server-to-server keys for the ACM registration backend (X-Api-Key). Dev only;
+# prod reads ACCOMMODATION_PARTNER_API_KEYS from env. Several keys = rotation.
+accommodation_api_keys = ["dev-partner-key-change-me"]
+# How long a PENDING partner hold blocks a bed before payment (lazy expiry).
+accommodation_hold_ttl_minutes = 1440
+
+[routes]
+prefix="/api/v1"
+
+[routes.services] # ENABLED, MAINTAINANCE, DISABLED
+auth = "ENABLED"
+devutil = "ENABLED"
+venue = "ENABLED"
+staffallotment = "ENABLED"
+statusupdate = "ENABLED"
+permissions = "DISABLED"
+procurement = "ENABLED"
+finance = "DISABLED"
+transport = "ENABLED"
+accommodation = "ENABLED"
+event = "ENABLED"
+staff = "ENABLED"
+users = "ENABLED"
+poster = "ENABLED"
+apprelease = "ENABLED"
+aiaction = "ENABLED"

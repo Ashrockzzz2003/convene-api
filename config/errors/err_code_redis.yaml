@@ -1,0 +1,10 @@
+domain: "RedisErrors"
+
+codes:
+  - name: redis_get
+    app_error_name: RedisGetError
+    kind: io
+
+  - name: redis_set
+    app_error_name: RedisSetError
+    kind: io

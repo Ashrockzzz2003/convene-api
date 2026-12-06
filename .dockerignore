@@ -1,0 +1,15 @@
+.git
+.bin
+bin
+tmp
+.env
+.env.dev
+.env.prod
+.env.local
+.neon
+node_modules
+docs
+.agents
+.cursor
+*.log
+api

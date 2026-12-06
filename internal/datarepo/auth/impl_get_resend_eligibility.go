@@ -1,0 +1,21 @@
+package authrepo
+
+import (
+	"context"
+
+	dbqueries "github.com/IAmRiteshKoushik/convene-platform/internal/infra/db/gen"
+)
+
+func (r *repoImpl) GetResendEligibility(ctx context.Context, email string) (ResendResult, error) {
+	q := dbqueries.New()
+	row, err := q.GetUserIdentityByEmailForUpdate(ctx, r.dbtx, email)
+	if err != nil {
+		return ResendResult{}, err
+	}
+
+	return ResendResult{
+		UserID:          row.UserID,
+		EmailNormalized: row.EmailNormalized,
+		Eligible:        row.State == "active" && !row.EmailVerified,
+	}, nil
+}
