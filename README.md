@@ -139,7 +139,7 @@ Read the generated SQL before `just migup` on a shared database. `migup` and `mi
 
 ## Ship
 
-Production is Cloud Run plus Neon: service `convene-api` for dev, `convene-api-prod` for prod. Env files, migrate order, and smoke checks are in [deployment/README.md](deployment/README.md).
+Production is Cloud Run plus Neon. Service names and URLs stay in gitignored env files. Steps: [deployment/README.md](deployment/README.md).
 
 ```bash
 just migup-dev && just api-deploy-dev
@@ -150,7 +150,7 @@ just migup-prod && just api-deploy-prod
 
 ## An agent on the same API
 
-`POST /mcp` speaks streamable HTTP. Reads run as the signed-in person: `Authorization: Bearer` plus the `convene_session` cookie value. A write becomes a pending `ai_action` and runs once after that person approves it in Convene Studio. Registration and accommodation mutations stay off this surface. Local, dev, and prod URLs: [mcp/README.md](mcp/README.md).
+`POST /mcp` speaks streamable HTTP. Reads run as the signed-in person: `Authorization: Bearer` plus the `convene_session` cookie value. A write becomes a pending `ai_action` and runs once after that person approves it in Convene Studio. Registration and accommodation mutations stay off this surface. Point a client at your own origin: [mcp/README.md](mcp/README.md).
 
 ## If it will not start
 

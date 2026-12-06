@@ -6,9 +6,9 @@ Poll this on every cold/warm app open (background). No auth required.
 
 `GET {BASE}/api/v1/apprelease/check?platform=android&version_code={BuildConfig.VERSION_CODE}`
 
-Example (hosted):
+Example:
 
-`GET https://convene-api-u4i6xemyda-uc.a.run.app/api/v1/apprelease/check?platform=android&version_code=12`
+`GET https://api.example.com/api/v1/apprelease/check?platform=android&version_code=12`
 
 ## Response (`data`)
 

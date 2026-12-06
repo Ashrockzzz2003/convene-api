@@ -246,8 +246,8 @@ func TestApplyClearAmount(t *testing.T) {
 }
 
 func TestActorSentence(t *testing.T) {
-	who := actorPhrase("Priya Sharma", "priya@example.com")
-	if who != "Priya Sharma (priya@example.com)" {
+	who := actorPhrase("Ada", "ada@example.com")
+	if who != "Ada (ada@example.com)" {
 		t.Fatalf("actor %q", who)
 	}
 	if formatRupees(1250000) != "₹12500" {

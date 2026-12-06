@@ -6,7 +6,7 @@
 #   2. API reachable
 #
 # Usage:
-#   BASE_URL=https://your-service.run.app ./devtools/scripts/seed_demo_api.sh
+#   BASE_URL=http://127.0.0.1:8080 ./devtools/scripts/seed_demo_api.sh
 #   # or
 #   just seed-demo
 #

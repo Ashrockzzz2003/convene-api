@@ -1,11 +1,8 @@
 # Convene MCP
 
-Streamable HTTP MCP for the Convene API. `POST /mcp` serves staff reads and HITL-gated writes. The caller authenticates with `Authorization: Bearer <convene_session>` (the `convene_session` cookie value from login).
+Streamable HTTP MCP for the Convene API. `POST /mcp` on the API host serves staff reads and HITL-gated writes. The caller authenticates with `Authorization: Bearer <convene_session>` (the `convene_session` cookie value from login).
 
-| | URL |
-| --- | --- |
-| Dev | `https://convene-api-u4i6xemyda-uc.a.run.app/mcp` |
-| Prod | `https://convene-api-prod-u4i6xemyda-uc.a.run.app/mcp` |
+Point a client at `$CONVENE_BASE_URL/mcp`. Locally that is `http://127.0.0.1:8090/mcp` via `just mcp`, which calls `http://127.0.0.1:8080/api/v1`. For any other environment, set `CONVENE_BASE_URL` to that API origin. Do not commit the origin.
 
 `initialize` and `tools/list` need no session. A tool call without a bearer returns an error. HTTP 401 means the session is missing or expired. HTTP 403 means that person cannot see the desk.
 
@@ -14,7 +11,7 @@ Streamable HTTP MCP for the Convene API. `POST /mcp` serves staff reads and HITL
 Read tools execute directly against the Convene API. Path parameters are top-level strings and filters go in `arguments.query`.
 
 ```sh
-curl -sS https://convene-api-prod-u4i6xemyda-uc.a.run.app/mcp \
+curl -sS "$CONVENE_BASE_URL/mcp" \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -H 'Authorization: Bearer <cookie value>' \
@@ -32,6 +29,4 @@ Calling a write tool **never executes the mutation directly**:
 3. MCP exposes **no** approve or reject tools. A human must approve in Convene Studio (`POST /api/v1/aiaction/{id}/approve`), which requires the browser `convene_session` cookie (Bearer tokens are rejected).
 4. Once approved by the proposer, Convene atomically claims the action and executes the frozen write once under their session, recording the response in the audit log. Check status via `get_ai_action` or `list_ai_actions`.
 
-Google AI Studio registers it as `mcp_server` with name `convene` and the URL above. The server name must be lowercase.
-
-`just mcp` serves the same endpoint at `http://127.0.0.1:8090/mcp` and calls `http://127.0.0.1:8080/api/v1`. Set `CONVENE_BASE_URL` to point it at dev or prod instead.
+Google AI Studio registers it as `mcp_server` with name `convene` and your `$CONVENE_BASE_URL/mcp`. The server name must be lowercase.

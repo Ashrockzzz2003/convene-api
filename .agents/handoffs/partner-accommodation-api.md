@@ -4,13 +4,11 @@ Convene is the accommodation inventory of record. The ACM Compute registration
 backend calls these endpoints to check bed availability, hold a room while the
 guest pays, and confirm the hold after payment.
 
-**Cloud Run *dev*** (existing service `convene-api`, URL unchanged)
+**Hosted**
 
-`https://convene-api-u4i6xemyda-uc.a.run.app/api/v1/accommodation/partner`
+`{API_ORIGIN}/api/v1/accommodation/partner`
 
-**Cloud Run *prod*** (new service `convene-api-prod`, empty DB)
-
-`https://convene-api-prod-u4i6xemyda-uc.a.run.app/api/v1/accommodation/partner`
+The origin comes from the env file for that environment. Do not write it into git.
 
 Keys differ per environment (`.env.dev` / `.env.prod`). Do not mix them.
 

@@ -46,7 +46,7 @@ type liveReg struct {
 	Status   string `json:"status"`
 }
 
-// Manual: LIVE_CHECK=1 ACM_COMPUTE_DATABASE_URL=... go test ./internal/infra/acmcompute -run TestLiveGroupAttendeesSync -v -count=1
+// Manual: LIVE_CHECK=1 ACM_COMPUTE_DATABASE_URL=... CONVENE_BASE_URL=... CONVENE_LOGIN_EMAIL=... CONVENE_LOGIN_PASSWORD=... go test ./internal/infra/acmcompute -run TestLiveGroupAttendeesSync -v -count=1
 func TestLiveGroupAttendeesSync(t *testing.T) {
 	if os.Getenv("LIVE_CHECK") != "1" {
 		t.Skip("set LIVE_CHECK=1 to run against ACM + prod API")
@@ -168,19 +168,15 @@ func TestLiveGroupAttendeesSync(t *testing.T) {
 	}
 	t.Logf("old_vs_fixed_category_diffs=%d", oldCatDiff)
 
+	base := strings.TrimRight(strings.TrimSpace(os.Getenv("CONVENE_BASE_URL")), "/")
 	email := strings.TrimSpace(os.Getenv("CONVENE_LOGIN_EMAIL"))
 	pass := os.Getenv("CONVENE_LOGIN_PASSWORD")
-	if email == "" {
-		email = "admin@gmail.com"
-	}
-	if pass == "" {
-		pass = "acmamrita"
-	}
-	cookie, err := loginProd(email, pass)
-	if err != nil {
+	if base == "" || email == "" || pass == "" {
+		t.Log("live API skipped (set CONVENE_BASE_URL, CONVENE_LOGIN_EMAIL, CONVENE_LOGIN_PASSWORD)")
+	} else if cookie, err := loginAPI(base, email, pass); err != nil {
 		t.Logf("live API skipped (login failed: %v)", err)
 	} else {
-		live, err := fetchLiveRegistrations(cookie)
+		live, err := fetchLiveRegistrations(base, cookie)
 		if err != nil {
 			t.Fatalf("live fetch: %v", err)
 		}
@@ -279,9 +275,9 @@ func truthCategoryStatus(regs []detailRow) (category, status string) {
 	return "", status
 }
 
-func loginProd(email, password string) (string, error) {
+func loginAPI(baseURL, email, password string) (string, error) {
 	payload, _ := json.Marshal(map[string]string{"email": email, "password": password})
-	req, err := http.NewRequest("POST", "https://convene-api-prod-u4i6xemyda-uc.a.run.app/api/v1/auth/login", bytes.NewReader(payload))
+	req, err := http.NewRequest("POST", baseURL+"/api/v1/auth/login", bytes.NewReader(payload))
 	if err != nil {
 		return "", err
 	}
@@ -306,8 +302,8 @@ func loginProd(email, password string) (string, error) {
 	return "", fmt.Errorf("no convene_session cookie (status %d)", resp.StatusCode)
 }
 
-func fetchLiveRegistrations(cookie string) ([]liveReg, error) {
-	req, err := http.NewRequest("GET", "https://convene-api-prod-u4i6xemyda-uc.a.run.app/api/v1/users/registrations", nil)
+func fetchLiveRegistrations(baseURL, cookie string) ([]liveReg, error) {
+	req, err := http.NewRequest("GET", baseURL+"/api/v1/users/registrations", nil)
 	if err != nil {
 		return nil, err
 	}

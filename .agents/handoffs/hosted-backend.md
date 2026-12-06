@@ -4,7 +4,7 @@ Canonical copy for Android lives at:
 
 `android/convene/.agents/handoffs/hosted-backend.md`
 
-**URL:** set from your Cloud Run service (`https://<service>-….run.app/api/v1/`)  
+**URL:** the origin printed by `just api-deploy-dev` or `just api-deploy-prod`, plus `/api/v1/`. Do not commit it.  
 **Demo:** password `acmamrita` — platform `admin@gmail.com`; per vertical `{slug}.admin@example.com` / `{slug}.member@example.com`  
 **Stack:** Cloud Run + Neon Postgres + Neon Object Storage  
 

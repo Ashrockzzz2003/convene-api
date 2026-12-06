@@ -2,9 +2,9 @@
 # Set a Convene user's login password and (by default) clear demo_password.
 #
 # Usage:
-#   ENV_FILE=.env.prod ./devtools/scripts/set-password.sh --email m_ritwik@cb.amrita.edu
-#   ./devtools/scripts/set-password.sh --env prod --email m_ritwik@cb.amrita.edu --password 'new-pass'
-#   ./devtools/scripts/set-password.sh --env all --email m_ritwik@cb.amrita.edu
+#   ENV_FILE=.env.prod ./devtools/scripts/set-password.sh --email ada@example.com
+#   ./devtools/scripts/set-password.sh --env prod --email ada@example.com --password 'new-pass'
+#   ./devtools/scripts/set-password.sh --env all --email ada@example.com
 #
 # Password comes from --password, $PASSWORD, or a hidden prompt.
 # Login accepts 8–32 characters. The new hash uses the same Argon2id as the API.

@@ -105,22 +105,22 @@ func TestGroupAttendees_PaidWinsOverPending(t *testing.T) {
 }
 
 func TestGroupAttendees_PaidCategoryWinsOverCancelled(t *testing.T) {
-	// Ananya-style: cancelled student fee still has a succeeded txn, then a
+	// Cancelled student fee still has a succeeded txn, then a
 	// newer paid paper-author registration. Category must follow paid.
 	succeeded := "succeeded"
-	txn := "COMPUTE26-REG-OLD"
+	txn := "REG-OLD"
 	got := GroupAttendees([]attendeeRow{
 		{
-			Name:                  "ANANYA S",
-			Email:                 "ananyasuresh220@gmail.com",
+			Name:                  "Ada",
+			Email:                 "ada@example.com",
 			Category:              "Attendee – Students (Non-ACM)",
 			Status:                "cancelled",
 			RegistrationTxnID:     &txn,
 			RegistrationTxnStatus: &succeeded,
 		},
 		{
-			Name:     "ANANYA S",
-			Email:    "ananyasuresh220@gmail.com",
+			Name:     "Ada",
+			Email:    "ada@example.com",
 			Category: "Paper Authors (Non-ACM)",
 			Status:   "paid",
 		},
@@ -311,18 +311,18 @@ func TestGroupAttendees_KeepsGroupMetadataFromWinningRow(t *testing.T) {
 
 	got := GroupAttendees([]attendeeRow{
 		{
-			Name:                  "Dr. Member",
-			Email:                 "member@srmist.edu.in",
+			Name:                  "Ada",
+			Email:                 "member@example.edu",
 			Category:              "Attendee – Group",
 			Status:                "paid",
 			GroupID:               strPtr("grp-1"),
-			GroupInstitution:      strPtr("  SRM Institute  "),
-			GroupCoordinatorName:  strPtr("  Dr. Lead  "),
-			GroupCoordinatorEmail: strPtr("  Lead@SRMIST.EDU.IN "),
+			GroupInstitution:      strPtr("  Example Institute  "),
+			GroupCoordinatorName:  strPtr("  Ada Lead  "),
+			GroupCoordinatorEmail: strPtr("  Lead@EXAMPLE.EDU "),
 		},
 		{
-			Name:     "Dr. Member",
-			Email:    "member@srmist.edu.in",
+			Name:     "Ada",
+			Email:    "member@example.edu",
 			Category: "Attendee – Students (Non-ACM)",
 			Status:   "cancelled",
 		},
@@ -333,7 +333,7 @@ func TestGroupAttendees_KeepsGroupMetadataFromWinningRow(t *testing.T) {
 	if got[0].Group == nil {
 		t.Fatal("expected group metadata")
 	}
-	if got[0].Group.ID != "grp-1" || got[0].Group.Institution != "SRM Institute" || got[0].Group.CoordinatorName != "Dr. Lead" || got[0].Group.CoordinatorEmail != "lead@srmist.edu.in" {
+	if got[0].Group.ID != "grp-1" || got[0].Group.Institution != "Example Institute" || got[0].Group.CoordinatorName != "Ada Lead" || got[0].Group.CoordinatorEmail != "lead@example.edu" {
 		t.Fatalf("unexpected group: %+v", got[0].Group)
 	}
 }
