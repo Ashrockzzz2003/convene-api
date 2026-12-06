@@ -1,72 +1,73 @@
-# Convene server
+# Convene
 
-Convene's Go API and background workers live in this repository. The default local stack is PostgreSQL 16, Redis 7, and RustFS. The API listens on port `8080`.
+The floor plan for a conference that is already in motion.
 
-Repository layout and how a request moves through the code: [DESIGN.md](DESIGN.md).
+Halls open. Rooms get held. Cabs pick up a second leg. Posters pass review. The registration desk stamps who walked in and who collected a kit. **Convene** is the API those desks share: one login, one permission catalog, one Postgres.
 
-Production (Cloud Run + Neon): [deployment/README.md](deployment/README.md).
+Staff work inside a vertical. Guests see their own requests. A partner system can hold a bed until payment. An agent can read the floor; writes it is allowed to propose wait for a person to approve them.
 
-Demo data (reset Neon + API seed):
+The staff app opens on the hub. One list of venues, and a rail for every desk.
 
-```bash
-just reset-demo    # wipe app tables; recreate admin@gmail.com + ACL orgs
-just seed-demo     # POST demo rows via API (BASE_URL); pin passwords to acmamrita
+![Convene Studio hub. Venues for the conference, with desks for transport, stay, finance, design, and registrations.](assets/convene-hub.png)
+
+## Desks
+
+| Desk | What it keeps |
+| --- | --- |
+| **People** | Sessions, organizations, roles, the staff directory |
+| **Hall** | Venues, events, entry, live status |
+| **Stay** | Room pools, allotments, partner holds |
+| **Transport** | Requests, passengers, two-leg trips |
+| **Finance** | Procurements, bills, shared approvals |
+| **Design** | Posters and versioned bill documents |
+| **Registration** | Cached ACM roster: affiliation, papers, mentees, present, kit, revenue |
+
+Permissions live in [`config/acl/roles.yaml`](config/acl/roles.yaml). A vertical admin acts only inside their organization. Platform administrators pass the catalog. On registration, reading the roster and stamping present or kit are separate grants.
+
+Posters, procurements, and bills share one approval engine ([`config/approval/policies.yaml`](config/approval/policies.yaml)). Stages are ordered organization-and-role pairs. The resource changes status when the case completes.
+
+## The stack
+
+```mermaid
+flowchart LR
+  client[Studio, partner, MCP] --> api[Go API]
+  api --> pg[(PostgreSQL)]
+  api --> redis[(Redis)]
+  api --> mq[RabbitMQ]
+  api --> s3[RustFS or Neon storage]
 ```
 
-## Prerequisites
+A request hits [Chi](https://github.com/go-chi/chi), runs middleware, then moves controller, service, data repository, infrastructure. Services own the rules. Repositories own SQL, Redis, the queue, and object storage. Layout and layering: [DESIGN.md](DESIGN.md).
 
-Install these on the host:
+| Piece | Where |
+| --- | --- |
+| HTTP server | `cmd/api`, port `8080` |
+| Workers | `cmd/notification`, `cmd/notification-skip`, `cmd/event-transfer` |
+| Routes | [`config/api/config.toml`](config/api/config.toml), then `just routegen` |
+| Schema | [`db/pgschema/`](db/pgschema/) into Atlas files in [`db/migrations/`](db/migrations/) |
+| Queries | [`internal/infra/db/queries/`](internal/infra/db/queries/), then `sqlc generate` |
+| Errors | [`config/errors/`](config/errors/), then `just errorgen` |
+| Agent surface | `cmd/mcp`, streamable HTTP at `/mcp` |
 
-- [Git](https://git-scm.com/)
-- [mise](https://mise.jdx.dev/)
-- [Podman](https://podman.io/) or [Docker](https://www.docker.com/), with its daemon or machine running
+Public routes sit under `/api/v1`. Send `Content-Type: application/json` on every call, including `GET`.
 
-The root `mise.toml` installs Go 1.27, Just, Atlas, and sqlc. Just uses Podman when both Podman and Docker are installed.
+Generated files carry a `DO NOT EDIT` header. Regenerate `internal/api/routeTree.gen.go`, `internal/custerr/*.gen.go`, and `internal/infra/db/gen/`. Leave those trees alone by hand.
 
-[Conar](https://conar.app/) and [Redis Insight](https://redis.io/insight/) are optional desktop clients. You do not need them to run the project.
+## Run it
 
-## Quick start
-
-Clone the repository and enter it:
-
-```bash
-git clone https://github.com/IAmRiteshKoushik/convene.git
-cd convene
-```
-
-Install the development tools:
+Install [Git](https://git-scm.com/), [mise](https://mise.jdx.dev/), and [Podman](https://podman.io/) or [Docker](https://www.docker.com/) with the machine running. [`mise.toml`](mise.toml) installs Go 1.27, Just, Atlas, and sqlc. When both container engines exist, Just picks Podman.
 
 ```bash
+git clone https://github.com/IAmRiteshKoushik/convene-platform.git
+cd convene-platform
 mise install
-```
-
-Activate mise in the current shell. This makes its tools and the environment values from `mise.toml` available:
-
-```bash
-eval "$(mise activate zsh)"
-```
-
-For Bash, replace `zsh` with `bash`. Add the matching activation command to your shell startup file if you want mise enabled in new terminals.
-
-Start PostgreSQL, Redis, and RustFS:
-
-```bash
+eval "$(mise activate zsh)"   # bash: eval "$(mise activate bash)"
 just podup
-```
-
-Apply the database migrations:
-
-```bash
 just migup
-```
-
-Start the API in development mode:
-
-```bash
 just api dev
 ```
 
-Keep that process running. In another terminal, check the API, PostgreSQL, and Redis:
+Leave that process up. In another shell:
 
 ```bash
 curl --fail -H 'Content-Type: application/json' http://localhost:8080/api/v1/devutil/health
@@ -74,146 +75,89 @@ curl --fail -H 'Content-Type: application/json' http://localhost:8080/api/v1/dev
 curl --fail -H 'Content-Type: application/json' http://localhost:8080/api/v1/devutil/kv-health
 ```
 
-Each successful check returns HTTP 200. Stop the API with `Ctrl-C`. Stop the local containers without deleting their data:
+HTTP 200 means that check passed. Stop the API with Ctrl-C. Stop the containers and keep their data:
 
 ```bash
 just poddown
 ```
 
-## Local services
+The checked-in defaults need no `.env`. If you change a Compose port or the Postgres password, put the same URLs in `mise.toml` and `config/api/config.toml`.
 
-`just podup` starts only the services needed by the API.
+The HTTP collection is [convene-api-collection](https://github.com/IAmRiteshKoushik/convene-api-collection). Its `local` environment points at `http://localhost:8080/api/v1`.
 
-| Service | Address | Default credentials |
+### A floor with people on it
+
+```bash
+just reset-demo    # empty the app tables; recreate admin@gmail.com and the ACL orgs
+just seed-demo     # POST demo rows; pin passwords to acmamrita
+```
+
+`reset-demo` targets local Postgres or Cloud Run dev. It refuses prod.
+
+### What `just podup` starts
+
+| Service | Address | Defaults |
 | --- | --- | --- |
-| API | `http://localhost:8080` | None |
-| PostgreSQL | `localhost:5432` | User `postgres`, password `postgres` |
-| Redis | `localhost:6379` | None |
-| RustFS S3 API | `http://localhost:9000` | Access key `rustfsadmin`, secret `rustfsadmin` |
-| RustFS console | `http://localhost:9001` | Same as the S3 API |
+| API | `http://localhost:8080` | |
+| PostgreSQL 16 | `localhost:5432` | user `postgres`, password `postgres`; databases `convene` and `convene-dev` |
+| Redis 7 | `localhost:6379` | |
+| RabbitMQ | `localhost:5672`, UI [`localhost:15672`](http://localhost:15672) | user `convene`, password `convene` |
+| RustFS | S3 `http://localhost:9000`, console [`:9001`](http://localhost:9001) | `rustfsadmin` / `rustfsadmin` |
 
-The PostgreSQL container creates two databases on its first start: `convene` for the application and `convene-dev` for Atlas's development database. Named volumes preserve PostgreSQL, Redis, and RustFS data across `just poddown` and `just podup`.
+Named volumes survive `poddown`. The init script creates `convene-dev` on a fresh Postgres volume.
 
-The checked-in defaults work without a `.env` file. If you override Compose ports or PostgreSQL credentials in `.env`, also update the matching URLs in `mise.toml` and `config/api/config.toml`. Otherwise Atlas or the API will keep using the defaults shown above.
+## Commands
 
-## Common commands
+`just help` lists the rest.
 
-Run `just help` to see the repository's full command list.
-
-| Command | Purpose |
+| Command | Does |
 | --- | --- |
-| `just podup` | Start PostgreSQL, Redis, and RustFS |
-| `just poddown` | Stop the default containers and keep their volumes |
-| `just api dev` | Build and run the API with `ENVIRONMENT=dev` |
-| `just build-api` | Build `bin/api` without starting it |
+| `just podup` / `just poddown` | Start or stop Postgres, Redis, RabbitMQ, and RustFS |
+| `just api dev` | Build and run with `ENVIRONMENT=dev` |
+| `just build-api` | Write `bin/api` |
 | `just migstat` | Show migration status |
-| `just migup` | Apply all pending migrations |
-| `just migup <version>` | Apply migrations through a version |
-| `just migdown` | Revert the latest migration |
-| `just migdown <version>` | Revert through a version |
-| `just newmig <name>` | Create an Atlas migration from `db/pgschema/` |
-| `just routegen` | Regenerate the API route tree from `config/api/config.toml` |
-| `just errorgen` | Regenerate custom errors from `config/errors/` |
-| `sqlc generate` | Regenerate database query code |
-| `go test ./...` | Run the Go test suite |
+| `just migup` / `just migdown` | Apply or revert migrations |
+| `just newmig <name>` | Turn `db/pgschema/` into a new migration |
+| `just routegen` / `just errorgen` | Regenerate routes and errors |
+| `sqlc generate` | Regenerate query code |
+| `just mcp` | MCP at `http://127.0.0.1:8090/mcp`, calling the local API |
+| `go test ./...` | Run the test suite |
 
-`migup`, `migdown`, and `newmig` change database state or migration files. Review the target environment and generated SQL before running them against a shared database.
+### Change the schema
 
-## Database changes
-
-The desired PostgreSQL schema is in `db/pgschema/`. Migrations are in `db/migrations/`, and generated query code is in `internal/infra/db/gen/`.
-
-Use this order for a schema change:
+Edit [`db/pgschema/`](db/pgschema/) first.
 
 ```bash
-# Edit db/pgschema/*.sql first.
 just newmig describe_the_change
-
-# Read the generated SQL in db/migrations before applying it.
+# Read the new SQL in db/migrations/ before applying it.
 just migup
-
-# Regenerate query code when query files or result shapes changed.
 sqlc generate
-
 go test ./...
 ```
 
-Do not edit files under `internal/infra/db/gen/` by hand.
+Read the generated SQL before `just migup` on a shared database. `migup` and `migdown` change database state.
 
-## Other generated code
+## Ship
 
-The route and custom-error generators write checked-in Go files. Run the matching generator after changing its source configuration:
-
-```bash
-just routegen
-just errorgen
-go test ./...
-```
-
-Generated files contain a `DO NOT EDIT` header.
-
-## Optional infrastructure
-
-These stacks are not part of the API quick start:
-
-| Command | Services |
-| --- | --- |
-| `just logs` | Local log tail and Dozzle on `http://localhost:8888` |
-| `just ci` | Jenkins on port `8081` and Nexus on port `8082` |
-| `just traefic` | Traefik on ports `80`, `443`, and `8080` |
-| `just bao` | OpenBao development server on port `8200` |
-
-The CI and Traefik Compose files use an external network named `proxy`. Their socket mounts are configured for the project's Podman setup. Read the files in `deployment/` before using these stacks with Docker. Traefik's dashboard uses port `8080`, so it cannot run beside the API without a port change.
-
-The `apihot`, worker, and `allpodsup` recipes are not part of the supported setup path. Their current configuration refers to missing paths or files. Use `just api dev` for the API, use `go run ./cmd/email-worker` for the email-worker stub, and start optional Compose stacks with the individual commands above.
-
-## Troubleshooting
-
-### A command installed by mise is missing
-
-Confirm that the repository tools resolve in the current shell:
+Production is Cloud Run plus Neon: service `convene-api` for dev, `convene-api-prod` for prod. Env files, migrate order, and smoke checks are in [deployment/README.md](deployment/README.md).
 
 ```bash
-mise ls --current
-eval "$(mise activate zsh)"
+just migup-dev && just api-deploy-dev
+just migup-prod && just api-deploy-prod
 ```
 
-Use `bash` instead of `zsh` when appropriate. Run commands from the repository root because the API and generators use repository-relative config paths.
+`just api-deploy` asks you to pick `-dev` or `-prod`.
 
-### Containers do not start
+## An agent on the same API
 
-Check that Podman or Docker is running, then inspect the default stack:
+`POST /mcp` speaks streamable HTTP. Reads run as the signed-in person: `Authorization: Bearer` plus the `convene_session` cookie value. A write becomes a pending `ai_action` and runs once after that person approves it in Convene Studio. Registration and accommodation mutations stay off this surface. Local, dev, and prod URLs: [mcp/README.md](mcp/README.md).
 
-```bash
-just --evaluate compose_runtime
-podman ps
-# Or, when Docker is the selected runtime:
-docker ps
-```
+## If it will not start
 
-Ports `5432`, `6379`, `9000`, and `9001` must be free. The API also needs port `8080`.
+- **A mise tool is missing.** From the repo root: `mise ls --current`, then `eval "$(mise activate zsh)"`.
+- **Containers stay down.** `just --evaluate compose_runtime`, then `podman ps` or `docker ps`. Ports `5432`, `5672`, `6379`, `9000`, `9001`, and `8080` need to be free.
+- **The API exits before it listens.** It dials Postgres and Redis first. Check `just migstat` and `tail -n 100 app.log`. `just api dev` sets `APP_ID` and `ENVIRONMENT`.
+- **A health check fails.** Drop `--fail` and use `curl -i` on the same three `/api/v1/devutil/` paths.
+- **A database is missing.** Init SQL runs only on a new Postgres volume. Create the database, or reset the volume. Resetting deletes local Postgres, Redis, RabbitMQ, and RustFS data.
 
-### The API exits during startup
-
-The API connects to PostgreSQL and Redis before opening port `8080`. Check the containers, migration state, and application log:
-
-```bash
-just migstat
-tail -n 100 app.log
-```
-
-The API command must set both `APP_ID` and `ENVIRONMENT`. `just api dev` does this for local development.
-
-### A database is missing after startup
-
-The initialization script runs only when PostgreSQL creates a fresh data volume. If an older volume predates the `convene` or `convene-dev` database, create the missing database manually or reset the local PostgreSQL volume. Resetting Compose volumes deletes all local PostgreSQL, Redis, and RustFS data.
-
-### A health check fails
-
-Run the check without `--fail` to see the response body:
-
-```bash
-curl -i -H 'Content-Type: application/json' http://localhost:8080/api/v1/devutil/health
-```
-
-Use `/api/v1/devutil/db-health` to check PostgreSQL and `/api/v1/devutil/kv-health` to check Redis. These routes require the `Content-Type: application/json` header, including for `GET` requests.
+Optional, and separate from the API: `just logs` (Dozzle on `:8888`), `just ci` (Jenkins `:8081`, Nexus `:8082`), `just bao` (OpenBao `:8200`). Traefik (`just traefic`) also binds port `8080`.
