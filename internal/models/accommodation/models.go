@@ -41,7 +41,36 @@ const (
 
 	RequestStatusRequested = "REQUESTED"
 	RequestStatusCancelled = "CANCELLED"
+
+	AmendmentTypeExtended            = "EXTENDED"
+	AmendmentTypeUpgraded            = "UPGRADED"
+	AmendmentTypeMoved               = "MOVED"
+	AmendmentTypeShortened           = "SHORTENED"
+	AmendmentTypeExtendedAndUpgraded = "EXTENDED_AND_UPGRADED"
+	AmendmentTypeUpdated             = "UPDATED"
+
+	AmendmentActorStaff   = "STAFF"
+	AmendmentActorPartner = "PARTNER"
 )
+
+func NormalizeAmendmentType(raw string) (string, error) {
+	switch strings.ToUpper(strings.TrimSpace(raw)) {
+	case AmendmentTypeExtended:
+		return AmendmentTypeExtended, nil
+	case AmendmentTypeUpgraded:
+		return AmendmentTypeUpgraded, nil
+	case AmendmentTypeMoved:
+		return AmendmentTypeMoved, nil
+	case AmendmentTypeShortened:
+		return AmendmentTypeShortened, nil
+	case AmendmentTypeExtendedAndUpgraded:
+		return AmendmentTypeExtendedAndUpgraded, nil
+	case AmendmentTypeUpdated:
+		return AmendmentTypeUpdated, nil
+	default:
+		return "", fmt.Errorf("amendment_type must be one of EXTENDED, UPGRADED, MOVED, SHORTENED, EXTENDED_AND_UPGRADED, UPDATED")
+	}
+}
 
 // Conference stay window: nights of 1–7 Dec 2026. Checkout on the morning of
 // the 8th is allowed; occupancy is half-open [check_in, check_out).
@@ -241,6 +270,47 @@ func (r *PartnerVerifyRequest) Validate() error {
 	return nil
 }
 
+// PartnerUpdateAllocationRequest amends a confirmed (or pending) partner
+// allocation in place — extending/shortening stay dates and/or upgrading the
+// room category — without creating a duplicate booking or losing original
+// payment metadata.
+type PartnerUpdateAllocationRequest struct {
+	CheckInAt       *time.Time          `json:"check_in_at"`
+	CheckOutAt      *time.Time          `json:"check_out_at"`
+	Preferences     *PartnerPreferences `json:"preferences"`
+	Notes           *string             `json:"notes"`
+	AmendmentType   *string             `json:"amendment_type"`
+	AmendmentReason *string             `json:"amendment_reason"`
+	TransactionID   *string             `json:"transaction_id"`
+	Amount          *float64            `json:"amount"`
+}
+
+func (r *PartnerUpdateAllocationRequest) Validate() error {
+	if r.CheckInAt == nil && r.CheckOutAt == nil && r.Preferences == nil && r.Notes == nil {
+		return fmt.Errorf("at least one of check_in_at, check_out_at, preferences, or notes is required")
+	}
+	if r.Preferences != nil {
+		if r.Preferences.Sharing == nil {
+			return fmt.Errorf("preferences.sharing is required")
+		}
+		if r.Preferences.AC == nil {
+			return fmt.Errorf("preferences.ac is required")
+		}
+		if r.Preferences.AttachedBathroom == nil {
+			return fmt.Errorf("preferences.attached_bathroom is required")
+		}
+	}
+	if r.AmendmentType != nil && strings.TrimSpace(*r.AmendmentType) != "" {
+		if _, err := NormalizeAmendmentType(*r.AmendmentType); err != nil {
+			return err
+		}
+	}
+	if r.Amount != nil && *r.Amount < 0 {
+		return fmt.Errorf("amount cannot be negative")
+	}
+	return nil
+}
+
 type PartnerAllocationRoomDTO struct {
 	ID           uuid.UUID    `json:"id"`
 	PoolID       uuid.UUID    `json:"pool_id"`
@@ -283,6 +353,8 @@ type PartnerAllocationDTO struct {
 	AllottedAt                 time.Time                 `json:"allotted_at"`
 	UpdatedAt                  time.Time                 `json:"updated_at"`
 	ProvisionalPassword        *string                   `json:"provisional_password,omitempty"`
+	LatestAmendment            *AllotmentAmendmentDTO    `json:"latest_amendment,omitempty"`
+	Amendments                 []AllotmentAmendmentDTO   `json:"amendments,omitempty"`
 }
 
 type PartnerAllocationsResponse struct {
@@ -304,29 +376,53 @@ type StatusSummaryDTO struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+type AllotmentAmendmentDTO struct {
+	ID             uuid.UUID  `json:"id"`
+	Type           string     `json:"type"`
+	Reason         *string    `json:"reason,omitempty"`
+	Message        string     `json:"message"`
+	FromRoomID     uuid.UUID  `json:"from_room_id"`
+	FromRoomNumber string     `json:"from_room_number"`
+	ToRoomID       uuid.UUID  `json:"to_room_id"`
+	ToRoomNumber   string     `json:"to_room_number"`
+	FromCheckInAt  time.Time  `json:"from_check_in_at"`
+	ToCheckInAt    time.Time  `json:"to_check_in_at"`
+	FromCheckOutAt time.Time  `json:"from_check_out_at"`
+	ToCheckOutAt   time.Time  `json:"to_check_out_at"`
+	TransactionID  *string    `json:"transaction_id,omitempty"`
+	Amount         *float64   `json:"amount,omitempty"`
+	ActorType      string     `json:"actor_type"`
+	ActorUserID    *uuid.UUID `json:"actor_user_id,omitempty"`
+	ActorName      string     `json:"actor_name,omitempty"`
+	ActorEmail     string     `json:"actor_email,omitempty"`
+	CreatedAt      time.Time  `json:"created_at"`
+}
+
 type BedAllotmentDTO struct {
-	ID                         uuid.UUID  `json:"id"`
-	RoomID                     uuid.UUID  `json:"room_id"`
-	UserID                     uuid.UUID  `json:"user_id"`
-	GuestName                  string     `json:"guest_name"`
-	GuestEmail                 string     `json:"guest_email"`
-	GuestPhone                 *string    `json:"guest_phone,omitempty"`
-	GuestGender                *string    `json:"guest_gender,omitempty"`
-	Status                     string     `json:"status"`
-	Source                     string     `json:"source"`
-	PartnerRef                 *string    `json:"partner_ref,omitempty"`
-	RegistrationTransactionIDs []string   `json:"registration_transaction_ids"`
-	PaymentTransactionID       *string    `json:"payment_transaction_id,omitempty"`
-	PaymentAmount              *float64   `json:"payment_amount,omitempty"`
-	PaidAt                     *time.Time `json:"paid_at,omitempty"`
-	Notes                      *string    `json:"notes,omitempty"`
-	CheckInAt                  time.Time  `json:"check_in_at"`
-	CheckOutAt                 time.Time  `json:"check_out_at"`
-	ExpiresAt                  *time.Time `json:"expires_at,omitempty"`
-	ConfirmedAt                *time.Time `json:"confirmed_at,omitempty"`
-	AllottedAt                 time.Time  `json:"allotted_at"`
-	UpdatedAt                  time.Time  `json:"updated_at"`
-	ProvisionalPassword        *string    `json:"provisional_password,omitempty"`
+	ID                         uuid.UUID               `json:"id"`
+	RoomID                     uuid.UUID               `json:"room_id"`
+	UserID                     uuid.UUID               `json:"user_id"`
+	GuestName                  string                  `json:"guest_name"`
+	GuestEmail                 string                  `json:"guest_email"`
+	GuestPhone                 *string                 `json:"guest_phone,omitempty"`
+	GuestGender                *string                 `json:"guest_gender,omitempty"`
+	Status                     string                  `json:"status"`
+	Source                     string                  `json:"source"`
+	PartnerRef                 *string                 `json:"partner_ref,omitempty"`
+	RegistrationTransactionIDs []string                `json:"registration_transaction_ids"`
+	PaymentTransactionID       *string                 `json:"payment_transaction_id,omitempty"`
+	PaymentAmount              *float64                `json:"payment_amount,omitempty"`
+	PaidAt                     *time.Time              `json:"paid_at,omitempty"`
+	Notes                      *string                 `json:"notes,omitempty"`
+	CheckInAt                  time.Time               `json:"check_in_at"`
+	CheckOutAt                 time.Time               `json:"check_out_at"`
+	ExpiresAt                  *time.Time              `json:"expires_at,omitempty"`
+	ConfirmedAt                *time.Time              `json:"confirmed_at,omitempty"`
+	AllottedAt                 time.Time               `json:"allotted_at"`
+	UpdatedAt                  time.Time               `json:"updated_at"`
+	ProvisionalPassword        *string                 `json:"provisional_password,omitempty"`
+	LatestAmendment            *AllotmentAmendmentDTO  `json:"latest_amendment,omitempty"`
+	Amendments                 []AllotmentAmendmentDTO `json:"amendments,omitempty"`
 }
 
 type RoomDTO struct {
@@ -564,14 +660,25 @@ func (r *CreateBedAllotmentRequest) Validate() error {
 }
 
 type UpdateBedAllotmentRequest struct {
-	Notes      *string    `json:"notes"`
-	CheckInAt  *time.Time `json:"check_in_at"`
-	CheckOutAt *time.Time `json:"check_out_at"`
+	RoomID          *uuid.UUID `json:"room_id"`
+	Notes           *string    `json:"notes"`
+	CheckInAt       *time.Time `json:"check_in_at"`
+	CheckOutAt      *time.Time `json:"check_out_at"`
+	AmendmentType   *string    `json:"amendment_type"`
+	AmendmentReason *string    `json:"amendment_reason"`
 }
 
 func (r *UpdateBedAllotmentRequest) Validate() error {
-	if r.Notes == nil && r.CheckInAt == nil && r.CheckOutAt == nil {
+	if r.RoomID == nil && r.Notes == nil && r.CheckInAt == nil && r.CheckOutAt == nil && r.AmendmentType == nil {
 		return fmt.Errorf("at least one field is required")
+	}
+	if r.RoomID != nil && *r.RoomID == uuid.Nil {
+		return fmt.Errorf("room_id cannot be empty")
+	}
+	if r.AmendmentType != nil && strings.TrimSpace(*r.AmendmentType) != "" {
+		if _, err := NormalizeAmendmentType(*r.AmendmentType); err != nil {
+			return err
+		}
 	}
 	return nil
 }

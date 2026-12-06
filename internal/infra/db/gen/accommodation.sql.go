@@ -1328,10 +1328,11 @@ func (q *Queries) PatchAccommodationAllotmentSyncFields(ctx context.Context, db 
 const updateAccommodationAllotment = `-- name: UpdateAccommodationAllotment :one
 UPDATE accommodation_allotment
 SET
-  notes = $2,
-  check_in_at = $3,
-  check_out_at = $4,
-  updated_at = $5
+  room_id = $2,
+  notes = $3,
+  check_in_at = $4,
+  check_out_at = $5,
+  updated_at = $6
 WHERE id = $1
 RETURNING
   id,
@@ -1359,6 +1360,7 @@ RETURNING
 
 type UpdateAccommodationAllotmentParams struct {
 	ID         uuid.UUID        `db:"id" json:"id"`
+	RoomID     uuid.UUID        `db:"room_id" json:"room_id"`
 	Notes      pgtype.Text      `db:"notes" json:"notes"`
 	CheckInAt  pgtype.Timestamp `db:"check_in_at" json:"check_in_at"`
 	CheckOutAt pgtype.Timestamp `db:"check_out_at" json:"check_out_at"`
@@ -1368,6 +1370,7 @@ type UpdateAccommodationAllotmentParams struct {
 func (q *Queries) UpdateAccommodationAllotment(ctx context.Context, db DBTX, arg *UpdateAccommodationAllotmentParams) (*AccommodationAllotment, error) {
 	row := db.QueryRow(ctx, updateAccommodationAllotment,
 		arg.ID,
+		arg.RoomID,
 		arg.Notes,
 		arg.CheckInAt,
 		arg.CheckOutAt,

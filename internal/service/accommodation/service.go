@@ -39,6 +39,7 @@ type Service interface {
 	PartnerAvailability(ctx context.Context, q models.AvailabilityQuery) (models.AvailabilityResponse, error)
 	PartnerAllocate(ctx context.Context, req *models.PartnerAllocateRequest) (models.PartnerAllocationDTO, error)
 	PartnerVerify(ctx context.Context, allotID uuid.UUID, req *models.PartnerVerifyRequest) (models.PartnerAllocationDTO, error)
+	PartnerUpdateAllocation(ctx context.Context, allotID uuid.UUID, req *models.PartnerUpdateAllocationRequest) (models.PartnerAllocationDTO, error)
 	PartnerGetAllocation(ctx context.Context, allotID uuid.UUID) (models.PartnerAllocationDTO, error)
 	PartnerGetAllocationByEmail(ctx context.Context, guestEmail string) (models.PartnerAllocationsResponse, error)
 }

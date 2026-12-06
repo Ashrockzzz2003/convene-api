@@ -159,6 +159,7 @@ type InsertAllotmentParams struct {
 
 type UpdateAllotmentParams struct {
 	ID         uuid.UUID
+	RoomID     uuid.UUID
 	Notes      *string
 	CheckInAt  time.Time
 	CheckOutAt time.Time

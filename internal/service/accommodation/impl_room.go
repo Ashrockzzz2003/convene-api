@@ -30,9 +30,13 @@ func (s *impl) ListRooms(
 		return nil, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
 	}
+	amendments, err := s.loadAmendmentsByOrg(ctx, pool.OrgID)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]models.RoomDTO, 0, len(rooms))
 	for i := range rooms {
-		dto, err := s.enrichRoom(ctx, &rooms[i], true)
+		dto, err := s.enrichRoomWithAmendments(ctx, &rooms[i], true, amendments)
 		if err != nil {
 			return nil, err
 		}

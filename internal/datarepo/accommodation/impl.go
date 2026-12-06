@@ -361,6 +361,7 @@ func (r *repoImpl) UpdateAllotment(ctx context.Context, p UpdateAllotmentParams)
 	q := dbqueries.New()
 	row, err := q.UpdateAccommodationAllotment(ctx, r.dbtx, &dbqueries.UpdateAccommodationAllotmentParams{
 		ID:         p.ID,
+		RoomID:     p.RoomID,
 		Notes:      textPtr(p.Notes),
 		CheckInAt:  textutils.ToPgtime(p.CheckInAt),
 		CheckOutAt: textutils.ToPgtime(p.CheckOutAt),

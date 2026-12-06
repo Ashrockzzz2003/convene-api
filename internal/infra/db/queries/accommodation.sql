@@ -445,10 +445,11 @@ LIMIT 1;
 -- name: UpdateAccommodationAllotment :one
 UPDATE accommodation_allotment
 SET
-  notes = $2,
-  check_in_at = $3,
-  check_out_at = $4,
-  updated_at = $5
+  room_id = $2,
+  notes = $3,
+  check_in_at = $4,
+  check_out_at = $5,
+  updated_at = $6
 WHERE id = $1
 RETURNING
   id,

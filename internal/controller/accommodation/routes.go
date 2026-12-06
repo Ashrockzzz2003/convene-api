@@ -49,6 +49,7 @@ func (c *Controller) ConfigRouter() {
 			{Endpoint: "/partner/allocations", Method: http.MethodGet, Handler: c.partnerGetAllocationByEmail, Middlewares: partner},
 			{Endpoint: "/partner/allocations", Method: http.MethodPost, Handler: c.partnerAllocate, Middlewares: partner},
 			{Endpoint: "/partner/allocations/{id}", Method: http.MethodGet, Handler: c.partnerGetAllocation, Middlewares: partner},
+			{Endpoint: "/partner/allocations/{id}", Method: http.MethodPatch, Handler: c.partnerUpdateAllocation, Middlewares: partner},
 			{Endpoint: "/partner/allocations/{id}/verify", Method: http.MethodPost, Handler: c.partnerVerify, Middlewares: partner},
 		},
 	}

@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 func conferenceStay() (time.Time, time.Time) {
@@ -196,6 +198,53 @@ func TestPartnerVerifyRequest_Validate(t *testing.T) {
 	}
 	neg := -1.0
 	if err := (&PartnerVerifyRequest{TransactionID: "pay_1", Amount: &neg}).Validate(); err == nil {
+		t.Error("negative amount should fail")
+	}
+}
+
+func TestUpdateBedAllotmentRequest_Validate(t *testing.T) {
+	if err := (&UpdateBedAllotmentRequest{}).Validate(); err == nil {
+		t.Error("empty update should fail")
+	}
+	nilID := uuid.Nil
+	if err := (&UpdateBedAllotmentRequest{RoomID: &nilID}).Validate(); err == nil {
+		t.Error("zero room_id should fail")
+	}
+	validID := uuid.New()
+	if err := (&UpdateBedAllotmentRequest{RoomID: &validID}).Validate(); err != nil {
+		t.Fatalf("valid room_id alone should succeed: %v", err)
+	}
+	ext := "extended"
+	if err := (&UpdateBedAllotmentRequest{AmendmentType: &ext}).Validate(); err != nil {
+		t.Fatalf("valid amendment_type alone should succeed: %v", err)
+	}
+	bad := "INVALID_TYPE"
+	if err := (&UpdateBedAllotmentRequest{RoomID: &validID, AmendmentType: &bad}).Validate(); err == nil {
+		t.Error("invalid amendment_type should fail")
+	}
+}
+
+func TestPartnerUpdateAllocationRequest_Validate(t *testing.T) {
+	if err := (&PartnerUpdateAllocationRequest{}).Validate(); err == nil {
+		t.Error("empty partner update should fail")
+	}
+	_, out := conferenceStay()
+	if err := (&PartnerUpdateAllocationRequest{CheckOutAt: &out}).Validate(); err != nil {
+		t.Fatalf("check_out_at alone should pass: %v", err)
+	}
+	tr, fa := true, false
+	if err := (&PartnerUpdateAllocationRequest{
+		Preferences: &PartnerPreferences{Sharing: &fa, AC: &tr},
+	}).Validate(); err == nil {
+		t.Error("incomplete preferences should fail")
+	}
+	if err := (&PartnerUpdateAllocationRequest{
+		Preferences: &PartnerPreferences{Sharing: &fa, AC: &tr, AttachedBathroom: &tr},
+	}).Validate(); err != nil {
+		t.Fatalf("full preferences should pass: %v", err)
+	}
+	neg := -5.0
+	if err := (&PartnerUpdateAllocationRequest{CheckOutAt: &out, Amount: &neg}).Validate(); err == nil {
 		t.Error("negative amount should fail")
 	}
 }

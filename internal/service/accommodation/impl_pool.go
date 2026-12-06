@@ -28,8 +28,12 @@ func (s *impl) ListPools(
 		return resp, custerr.NewBasicAppError(custerr.ERR_CODE_DEF_INTERNAL, custerr.ERR_KIND_INTERNAL).
 			SetCustAppError(custerr.SetErr(err))
 	}
+	amendments, err := s.loadAmendmentsByOrg(ctx, orgID)
+	if err != nil {
+		return resp, err
+	}
 	for i := range rows {
-		dto, err := s.enrichPool(ctx, &rows[i])
+		dto, err := s.enrichPoolWithAmendments(ctx, &rows[i], amendments)
 		if err != nil {
 			return resp, err
 		}
