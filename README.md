@@ -6,6 +6,12 @@ Halls open. Rooms get held. Cabs pick up a second leg. Posters pass review. The 
 
 Staff work inside a vertical. Guests see their own requests. A partner system can hold a bed until payment. An agent can read the floor; writes it is allowed to propose wait for a person to approve them.
 
+| | |
+| --- | --- |
+| API | [convene-api](https://github.com/Ashrockzzz2003/convene-api) |
+| Web app | [convene-studio](https://github.com/Ashrockzzz2003/convene-studio) |
+| Android | [convene-android](https://github.com/Ashrockzzz2003/convene-android) |
+
 The staff app opens on the hub. One list of venues, and a rail for every desk.
 
 ![Convene Studio hub. Venues for the conference, with desks for transport, stay, finance, design, and registrations.](assets/convene-hub.png)
@@ -58,8 +64,8 @@ Generated files carry a `DO NOT EDIT` header. Regenerate `internal/api/routeTree
 Install [Git](https://git-scm.com/), [mise](https://mise.jdx.dev/), and [Podman](https://podman.io/) or [Docker](https://www.docker.com/) with the machine running. [`mise.toml`](mise.toml) installs Go 1.27, Just, Atlas, and sqlc. When both container engines exist, Just picks Podman.
 
 ```bash
-git clone https://github.com/IAmRiteshKoushik/convene-platform.git
-cd convene-platform
+git clone https://github.com/Ashrockzzz2003/convene-api.git
+cd convene-api
 mise install
 eval "$(mise activate zsh)"   # bash: eval "$(mise activate bash)"
 just podup
