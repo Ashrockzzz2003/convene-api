@@ -11,6 +11,7 @@ Staff work inside a vertical. Guests see their own requests. A partner system ca
 | API | [convene-api](https://github.com/Ashrockzzz2003/convene-api) |
 | Web app | [convene-studio](https://github.com/Ashrockzzz2003/convene-studio) |
 | Android | [convene-android](https://github.com/Ashrockzzz2003/convene-android) |
+| iOS | [convene-ios](https://github.com/Ashrockzzz2003/convene-ios) |
 
 The staff app opens on the hub. One list of venues, and a rail for every desk.
 
