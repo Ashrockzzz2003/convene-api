@@ -56,6 +56,20 @@ func (c *Client) Close() {
 	c.pool.Close()
 }
 
+func (c *Client) ListMentees(ctx context.Context) ([]Mentee, error) {
+	rows, err := c.pool.Query(ctx, listMenteesSQL)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	raw, err := pgx.CollectRows(rows, pgx.RowToStructByName[menteeRow])
+	if err != nil {
+		return nil, err
+	}
+	return MapMentees(raw), nil
+}
+
 func (c *Client) ListAttendees(ctx context.Context) ([]Attendee, error) {
 	rows, err := c.pool.Query(ctx, listAttendeesSQL)
 	if err != nil {
@@ -70,6 +84,7 @@ func (c *Client) ListAttendees(ctx context.Context) ([]Attendee, error) {
 	return GroupAttendees(raw), nil
 }
 
+// Revenue runs three ACM queries (by purpose, by category, receipts).
 func (c *Client) Revenue(ctx context.Context) (Revenue, error) {
 	purposeRows, err := c.pool.Query(ctx, revenueByPurposeSQL)
 	if err != nil {

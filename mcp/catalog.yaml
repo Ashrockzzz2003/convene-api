@@ -279,12 +279,19 @@ tools:
   - name: list_registrations
     method: GET
     path: /users/registrations
-    query: [q, status, present, kit_issued]
+    query: [q, status, present, kit_issued, mentee]
     query_enums:
       status: [pending, done]
       present: ["true", "false"]
       kit_issued: ["true", "false"]
-    description: Cached conference registrants from the last sync. Query q matches name, email, phone, affiliation, or category. status is pending or done. present and kit_issued are optional true/false filters. Every row includes present, present_at, present_by, kit_issued, kit_issued_at, and kit_issued_by. present_by and kit_issued_by are {email, name} of the staff member who marked the flag, omitted when unmarked. papers, stay, and registration_transaction_ids are included only for registration admins, general admins, and platform admins. Admins can also search q by paper id, paper title, or transaction id. Amounts are not on this list.
+      mentee: ["true", "false"]
+    description: Cached conference registrants from the last sync. Query q matches name, email, phone, affiliation, or category. status is pending or done. present, kit_issued, and mentee are optional true/false filters. Every row includes present, present_at, present_by, kit_issued, kit_issued_at, kit_issued_by, and mentee. present_by and kit_issued_by are {email, name} of the staff member who marked the flag, omitted when unmarked. mentee is true when the registrant volunteered as a mentee. papers, stay, and registration_transaction_ids are included only for registration admins, general admins, and platform admins. Admins can also search q by paper id, paper title, or transaction id. Amounts are not on this list.
+
+  - name: list_mentees
+    method: GET
+    path: /users/mentees
+    query: [q]
+    description: Cached mentee volunteers from the last registrations sync. Query q matches name, email, whatsapp, affiliation, role, goal, city, state, or country. Every row includes volunteer form fields plus mentee true. present, kit_issued, and status come from the registration snapshot when that email exists. Amounts are not on this list. Empty until POST /users/sync.
 
   - name: update_registration_desk
     method: PATCH

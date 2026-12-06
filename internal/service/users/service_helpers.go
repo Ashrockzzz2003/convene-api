@@ -125,6 +125,7 @@ func registrationDTO(row regrepo.Registration, stay *accrepo.Allotment, detail b
 		KitIssued:   row.KitIssuedAt != nil,
 		KitIssuedAt: row.KitIssuedAt,
 		KitIssuedBy: deskMarkerDTO(row.KitIssuedBy),
+		Mentee:      row.IsMentee,
 	}
 	if !detail {
 		return dto
@@ -148,6 +149,55 @@ func registrationDTO(row regrepo.Registration, stay *accrepo.Allotment, detail b
 	dto.ComplimentaryStay = complimentaryStay(row.ArrivalDate, row.DepartureDate)
 	dto.Group = registrationGroupDTO(row.EmailNormalized, row.Group)
 	return dto.AsDetail()
+}
+
+func mapACMMentee(item acmcompute.Mentee) regrepo.Mentee {
+	var requestedAt, updatedAt *time.Time
+	if !item.CreatedAt.IsZero() {
+		t := item.CreatedAt.UTC()
+		requestedAt = &t
+	}
+	if !item.UpdatedAt.IsZero() {
+		t := item.UpdatedAt.UTC()
+		updatedAt = &t
+	}
+	return regrepo.Mentee{
+		EmailNormalized:  item.Email,
+		Name:             item.Name,
+		WhatsApp:         item.WhatsApp,
+		Country:          item.Country,
+		State:            item.State,
+		City:             item.City,
+		FirstTime:        item.FirstTime,
+		Affiliation:      item.Affiliation,
+		Role:             item.Role,
+		Goal:             item.Goal,
+		RequestedAt:      requestedAt,
+		RequestUpdatedAt: updatedAt,
+	}
+}
+
+func menteeDTO(row regrepo.Mentee) models.MenteeDTO {
+	return models.MenteeDTO{
+		Email:       row.EmailNormalized,
+		Name:        row.Name,
+		WhatsApp:    row.WhatsApp,
+		Country:     row.Country,
+		State:       row.State,
+		City:        row.City,
+		FirstTime:   row.FirstTime,
+		Affiliation: row.Affiliation,
+		Role:        row.Role,
+		Goal:        row.Goal,
+		Mentee:      true,
+		Status:      row.Status,
+		Present:     row.PresentAt != nil,
+		PresentAt:   row.PresentAt,
+		PresentBy:   deskMarkerDTO(row.PresentBy),
+		KitIssued:   row.KitIssuedAt != nil,
+		KitIssuedAt: row.KitIssuedAt,
+		KitIssuedBy: deskMarkerDTO(row.KitIssuedBy),
+	}
 }
 
 func deskMarkerDTO(person *regrepo.DeskPerson) *models.DeskMarkerDTO {
@@ -210,6 +260,7 @@ func (s *impl) loadRegistrations(
 		MatchPapers: detail,
 		Present:     present,
 		KitIssued:   kit,
+		Mentee:      q.Mentee,
 	})
 	if err != nil {
 		return out, internalErr(err)

@@ -68,6 +68,7 @@ routes:
   - { method: POST, path: /staff, permission: staff.write, scope: org }
   - { method: GET, path: /users/registrations, permission: registration.read, scope: org }
   - { method: PATCH, path: /users/registrations/desk, permission: registration.desk, scope: org }
+  - { method: GET, path: /users/mentees, permission: registration.read, scope: org }
   - { method: GET, path: /users/revenue, permission: registration.detail, scope: org }
   - { method: POST, path: /users/sync, permission: registration.sync, scope: org }
   - { method: PATCH, path: /staff/:id, permission: staff.write, scope: org }

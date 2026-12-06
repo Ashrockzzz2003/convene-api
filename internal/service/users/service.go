@@ -13,6 +13,7 @@ type Service interface {
 	AuthService() auth.Service
 
 	ListRegistrations(ctx context.Context, principal authmodels.AuthenticatedPrincipal, q models.ListRegistrationsQuery) (models.ListRegistrationsResponse, error)
+	ListMentees(ctx context.Context, principal authmodels.AuthenticatedPrincipal, q models.ListMenteesQuery) (models.ListMenteesResponse, error)
 	PatchDesk(ctx context.Context, principal authmodels.AuthenticatedPrincipal, req *models.PatchRegistrationDeskRequest) (models.RegistrationDTO, error)
 	Revenue(ctx context.Context, principal authmodels.AuthenticatedPrincipal) (models.RevenueDTO, error)
 	SyncRegistrations(ctx context.Context, principal authmodels.AuthenticatedPrincipal) (models.SyncReportDTO, error)

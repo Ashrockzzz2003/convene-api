@@ -1,4 +1,4 @@
-h1:6HF1r7pHpMbWNr4cf/gNWDTIE1S2/qbedpMSKTBPGSQ=
+h1:U2AzXFMMUfXbKTwOCo4pb9DLgCzWeXrIXwRyty3qOhM=
 20260919075710_init.sql h1:hIXPa8v/yzSZX1o+QAk/ApPk/7uDtFgF4bShog9w1zA=
 20260919083941_add_auth_challenge_session_idempotency_persistence.sql h1:2aTzSmFZ/8ZAQSG/Sq0XUbbnrCrywKgm4HipjFq41us=
 20260919092245_add_organization_membership_invitation_head_schema.sql h1:8uY0IMMU8cXMTmPyg2J112DYgYfbh9wOfEsReiScx8w=
@@ -42,3 +42,4 @@ h1:6HF1r7pHpMbWNr4cf/gNWDTIE1S2/qbedpMSKTBPGSQ=
 20261128172933_add_registration_group.sql h1:63+oogZrjxjerr+qOFc94S2Y8dXr8wzBrjxFDWUyqiA=
 20261129153000_add_agent_upload.sql h1:g1L7YhEo56v/QXDFep8tFk0yhKp2eQQd10mAhaRsFYs=
 20261129165242_add_registration_desk.sql h1:U8alNgUIyDDmlhYZtNwHwUHNb2Fa1mo7IUoPz2He1tU=
+20261202151000_add_conference_mentee.sql h1:2RGcsH2CKd6YiXOlZ2XLgFX3wigQwfPGpwqUsaPU4J8=

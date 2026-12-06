@@ -47,6 +47,7 @@ SELECT
   r.kit_issued_by_user_id,
   kit_by.email_normalized AS kit_issued_by_email,
   kit_by.name AS kit_issued_by_name,
+  r.is_mentee,
   r.synced_at
 FROM conference_registration AS r
 LEFT JOIN "user" AS present_by
@@ -80,6 +81,7 @@ type GetConferenceRegistrationByEmailRow struct {
 	KitIssuedByUserID          pgtype.UUID      `db:"kit_issued_by_user_id" json:"kit_issued_by_user_id"`
 	KitIssuedByEmail           pgtype.Text      `db:"kit_issued_by_email" json:"kit_issued_by_email"`
 	KitIssuedByName            pgtype.Text      `db:"kit_issued_by_name" json:"kit_issued_by_name"`
+	IsMentee                   bool             `db:"is_mentee" json:"is_mentee"`
 	SyncedAt                   pgtype.Timestamp `db:"synced_at" json:"synced_at"`
 }
 
@@ -110,6 +112,7 @@ func (q *Queries) GetConferenceRegistrationByEmail(ctx context.Context, db DBTX,
 		&i.KitIssuedByUserID,
 		&i.KitIssuedByEmail,
 		&i.KitIssuedByName,
+		&i.IsMentee,
 		&i.SyncedAt,
 	)
 	return &i, err
@@ -156,6 +159,7 @@ SELECT
   r.kit_issued_by_user_id,
   kit_by.email_normalized AS kit_issued_by_email,
   kit_by.name AS kit_issued_by_name,
+  r.is_mentee,
   r.synced_at
 FROM conference_registration AS r
 LEFT JOIN "user" AS present_by
@@ -192,6 +196,10 @@ WHERE (
     $5::boolean IS NULL
     OR (r.kit_issued_at IS NOT NULL) = $5::boolean
   )
+  AND (
+    $6::boolean IS NULL
+    OR r.is_mentee = $6::boolean
+  )
 ORDER BY
   lower(r.name),
   r.email_normalized
@@ -203,6 +211,7 @@ type ListConferenceRegistrationsParams struct {
 	MatchPapers bool        `db:"match_papers" json:"match_papers"`
 	Present     pgtype.Bool `db:"present" json:"present"`
 	KitIssued   pgtype.Bool `db:"kit_issued" json:"kit_issued"`
+	Mentee      pgtype.Bool `db:"mentee" json:"mentee"`
 }
 
 type ListConferenceRegistrationsRow struct {
@@ -229,6 +238,7 @@ type ListConferenceRegistrationsRow struct {
 	KitIssuedByUserID          pgtype.UUID      `db:"kit_issued_by_user_id" json:"kit_issued_by_user_id"`
 	KitIssuedByEmail           pgtype.Text      `db:"kit_issued_by_email" json:"kit_issued_by_email"`
 	KitIssuedByName            pgtype.Text      `db:"kit_issued_by_name" json:"kit_issued_by_name"`
+	IsMentee                   bool             `db:"is_mentee" json:"is_mentee"`
 	SyncedAt                   pgtype.Timestamp `db:"synced_at" json:"synced_at"`
 }
 
@@ -239,6 +249,7 @@ func (q *Queries) ListConferenceRegistrations(ctx context.Context, db DBTX, arg 
 		arg.MatchPapers,
 		arg.Present,
 		arg.KitIssued,
+		arg.Mentee,
 	)
 	if err != nil {
 		return nil, err
@@ -271,6 +282,7 @@ func (q *Queries) ListConferenceRegistrations(ctx context.Context, db DBTX, arg 
 			&i.KitIssuedByUserID,
 			&i.KitIssuedByEmail,
 			&i.KitIssuedByName,
+			&i.IsMentee,
 			&i.SyncedAt,
 		); err != nil {
 			return nil, err
@@ -322,7 +334,30 @@ type UpdateConferenceRegistrationDeskParams struct {
 	KitIssuedByUserID pgtype.UUID      `db:"kit_issued_by_user_id" json:"kit_issued_by_user_id"`
 }
 
-func (q *Queries) UpdateConferenceRegistrationDesk(ctx context.Context, db DBTX, arg *UpdateConferenceRegistrationDeskParams) (*ConferenceRegistration, error) {
+type UpdateConferenceRegistrationDeskRow struct {
+	EmailNormalized            string           `db:"email_normalized" json:"email_normalized"`
+	Name                       string           `db:"name" json:"name"`
+	Phone                      pgtype.Text      `db:"phone" json:"phone"`
+	Affiliation                string           `db:"affiliation" json:"affiliation"`
+	Category                   string           `db:"category" json:"category"`
+	Status                     string           `db:"status" json:"status"`
+	RegistrationTransactionIds []string         `db:"registration_transaction_ids" json:"registration_transaction_ids"`
+	Papers                     json.RawMessage  `db:"papers" json:"papers"`
+	ArrivalDate                pgtype.Date      `db:"arrival_date" json:"arrival_date"`
+	DepartureDate              pgtype.Date      `db:"departure_date" json:"departure_date"`
+	NeedsAccommodation         bool             `db:"needs_accommodation" json:"needs_accommodation"`
+	GroupID                    pgtype.Text      `db:"group_id" json:"group_id"`
+	GroupInstitution           string           `db:"group_institution" json:"group_institution"`
+	GroupCoordinatorName       string           `db:"group_coordinator_name" json:"group_coordinator_name"`
+	GroupCoordinatorEmail      string           `db:"group_coordinator_email" json:"group_coordinator_email"`
+	PresentAt                  pgtype.Timestamp `db:"present_at" json:"present_at"`
+	PresentByUserID            pgtype.UUID      `db:"present_by_user_id" json:"present_by_user_id"`
+	KitIssuedAt                pgtype.Timestamp `db:"kit_issued_at" json:"kit_issued_at"`
+	KitIssuedByUserID          pgtype.UUID      `db:"kit_issued_by_user_id" json:"kit_issued_by_user_id"`
+	SyncedAt                   pgtype.Timestamp `db:"synced_at" json:"synced_at"`
+}
+
+func (q *Queries) UpdateConferenceRegistrationDesk(ctx context.Context, db DBTX, arg *UpdateConferenceRegistrationDeskParams) (*UpdateConferenceRegistrationDeskRow, error) {
 	row := db.QueryRow(ctx, updateConferenceRegistrationDesk,
 		arg.EmailNormalized,
 		arg.PresentAt,
@@ -330,7 +365,7 @@ func (q *Queries) UpdateConferenceRegistrationDesk(ctx context.Context, db DBTX,
 		arg.KitIssuedAt,
 		arg.KitIssuedByUserID,
 	)
-	var i ConferenceRegistration
+	var i UpdateConferenceRegistrationDeskRow
 	err := row.Scan(
 		&i.EmailNormalized,
 		&i.Name,
@@ -373,9 +408,10 @@ INSERT INTO conference_registration (
   group_institution,
   group_coordinator_name,
   group_coordinator_email,
+  is_mentee,
   synced_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
 )
 ON CONFLICT (email_normalized) DO UPDATE
 SET
@@ -393,6 +429,7 @@ SET
   group_institution = EXCLUDED.group_institution,
   group_coordinator_name = EXCLUDED.group_coordinator_name,
   group_coordinator_email = EXCLUDED.group_coordinator_email,
+  is_mentee = EXCLUDED.is_mentee,
   synced_at = EXCLUDED.synced_at
 `
 
@@ -412,6 +449,7 @@ type UpsertConferenceRegistrationParams struct {
 	GroupInstitution           string           `db:"group_institution" json:"group_institution"`
 	GroupCoordinatorName       string           `db:"group_coordinator_name" json:"group_coordinator_name"`
 	GroupCoordinatorEmail      string           `db:"group_coordinator_email" json:"group_coordinator_email"`
+	IsMentee                   bool             `db:"is_mentee" json:"is_mentee"`
 	SyncedAt                   pgtype.Timestamp `db:"synced_at" json:"synced_at"`
 }
 
@@ -432,6 +470,7 @@ func (q *Queries) UpsertConferenceRegistration(ctx context.Context, db DBTX, arg
 		arg.GroupInstitution,
 		arg.GroupCoordinatorName,
 		arg.GroupCoordinatorEmail,
+		arg.IsMentee,
 		arg.SyncedAt,
 	)
 	return err

@@ -31,6 +31,7 @@ func (r *repoImpl) List(ctx context.Context, p ListParams) ([]Registration, erro
 		MatchPapers: p.MatchPapers,
 		Present:     optionalBool(p.Present),
 		KitIssued:   optionalBool(p.KitIssued),
+		Mentee:      optionalBool(p.Mentee),
 	})
 	if err != nil {
 		return nil, err
@@ -45,6 +46,21 @@ func (r *repoImpl) List(ctx context.Context, p ListParams) ([]Registration, erro
 			return nil, err
 		}
 		out = append(out, mapped)
+	}
+	return out, nil
+}
+
+func (r *repoImpl) ListMentees(ctx context.Context, q string) ([]Mentee, error) {
+	rows, err := dbqueries.New().ListConferenceMentees(ctx, r.dbtx, optionalText(q))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Mentee, 0, len(rows))
+	for _, row := range rows {
+		if row == nil {
+			continue
+		}
+		out = append(out, mapMenteeRow(row))
 	}
 	return out, nil
 }
@@ -108,7 +124,7 @@ func (r *repoImpl) GetRevenue(ctx context.Context) (*RevenueSnapshot, error) {
 	}, nil
 }
 
-func (r *repoImpl) ReplaceSnapshot(ctx context.Context, rows []Registration, payload []byte, syncedAt time.Time) error {
+func (r *repoImpl) ReplaceSnapshot(ctx context.Context, rows []Registration, mentees []Mentee, payload []byte, syncedAt time.Time) error {
 	q := dbqueries.New()
 	synced := textutils.ToPgtime(syncedAt)
 	emails := make([]string, 0, len(rows))
@@ -145,6 +161,7 @@ func (r *repoImpl) ReplaceSnapshot(ctx context.Context, rows []Registration, pay
 			GroupInstitution:           groupInstitution,
 			GroupCoordinatorName:       groupCoordinatorName,
 			GroupCoordinatorEmail:      groupCoordinatorEmail,
+			IsMentee:                   row.IsMentee,
 			SyncedAt:                   synced,
 		}); err != nil {
 			return err
@@ -155,6 +172,33 @@ func (r *repoImpl) ReplaceSnapshot(ctx context.Context, rows []Registration, pay
 		emails = []string{}
 	}
 	if err := q.DeleteConferenceRegistrationsMissingEmails(ctx, r.dbtx, emails); err != nil {
+		return err
+	}
+	menteeEmails := make([]string, 0, len(mentees))
+	for _, mentee := range mentees {
+		if err := q.UpsertConferenceMentee(ctx, r.dbtx, &dbqueries.UpsertConferenceMenteeParams{
+			EmailNormalized:  mentee.EmailNormalized,
+			Name:             mentee.Name,
+			Whatsapp:         mentee.WhatsApp,
+			Country:          optionalTextPtr(mentee.Country),
+			State:            optionalTextPtr(mentee.State),
+			City:             optionalTextPtr(mentee.City),
+			FirstTime:        mentee.FirstTime,
+			Affiliation:      mentee.Affiliation,
+			Role:             mentee.Role,
+			Goal:             mentee.Goal,
+			RequestedAt:      toPgTimePtr(mentee.RequestedAt),
+			RequestUpdatedAt: toPgTimePtr(mentee.RequestUpdatedAt),
+			SyncedAt:         synced,
+		}); err != nil {
+			return err
+		}
+		menteeEmails = append(menteeEmails, mentee.EmailNormalized)
+	}
+	if menteeEmails == nil {
+		menteeEmails = []string{}
+	}
+	if err := q.DeleteConferenceMenteesMissingEmails(ctx, r.dbtx, menteeEmails); err != nil {
 		return err
 	}
 	return q.UpsertConferenceRevenue(ctx, r.dbtx, &dbqueries.UpsertConferenceRevenueParams{
@@ -188,6 +232,7 @@ func mapListRow(row *dbqueries.ListConferenceRegistrationsRow) (Registration, er
 		row.KitIssuedByUserID,
 		row.KitIssuedByEmail,
 		row.KitIssuedByName,
+		row.IsMentee,
 		row.SyncedAt,
 	)
 }
@@ -217,8 +262,39 @@ func mapGetRow(row *dbqueries.GetConferenceRegistrationByEmailRow) (Registration
 		row.KitIssuedByUserID,
 		row.KitIssuedByEmail,
 		row.KitIssuedByName,
+		row.IsMentee,
 		row.SyncedAt,
 	)
+}
+
+func mapMenteeRow(row *dbqueries.ListConferenceMenteesRow) Mentee {
+	return Mentee{
+		EmailNormalized:  row.EmailNormalized,
+		Name:             row.Name,
+		WhatsApp:         row.Whatsapp,
+		Country:          fromPgText(row.Country),
+		State:            fromPgText(row.State),
+		City:             fromPgText(row.City),
+		FirstTime:        row.FirstTime,
+		Affiliation:      row.Affiliation,
+		Role:             row.Role,
+		Goal:             row.Goal,
+		RequestedAt:      fromPgTimePtr(row.RequestedAt),
+		RequestUpdatedAt: fromPgTimePtr(row.RequestUpdatedAt),
+		Status:           textOrEmpty(row.Status),
+		PresentAt:        fromPgTimePtr(row.PresentAt),
+		PresentBy:        deskPerson(row.PresentByEmail, row.PresentByName),
+		KitIssuedAt:      fromPgTimePtr(row.KitIssuedAt),
+		KitIssuedBy:      deskPerson(row.KitIssuedByEmail, row.KitIssuedByName),
+		SyncedAt:         fromPgTime(row.SyncedAt),
+	}
+}
+
+func textOrEmpty(t pgtype.Text) string {
+	if !t.Valid {
+		return ""
+	}
+	return t.String
 }
 
 func mapDeskRow(
@@ -245,6 +321,7 @@ func mapDeskRow(
 	kitIssuedByUserID pgtype.UUID,
 	kitIssuedByEmail pgtype.Text,
 	kitIssuedByName pgtype.Text,
+	isMentee bool,
 	syncedAt pgtype.Timestamp,
 ) (Registration, error) {
 	ids := txnIDs
@@ -274,6 +351,7 @@ func mapDeskRow(
 		KitIssuedAt:                fromPgTimePtr(kitIssuedAt),
 		KitIssuedByUserID:          fromPgUUID(kitIssuedByUserID),
 		KitIssuedBy:                deskPerson(kitIssuedByEmail, kitIssuedByName),
+		IsMentee:                   isMentee,
 		SyncedAt:                   fromPgTime(syncedAt),
 	}, nil
 }

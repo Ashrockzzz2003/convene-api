@@ -251,6 +251,10 @@ func TestAuthorizeIdentities(t *testing.T) {
 	if !ok || rule.Permission != "registration.read" {
 		t.Fatalf("registrations route: %+v ok=%v", rule, ok)
 	}
+	rule, ok = c.Match("GET", "/users/mentees")
+	if !ok || rule.Permission != "registration.read" {
+		t.Fatalf("mentees route: %+v ok=%v", rule, ok)
+	}
 	rule, ok = c.Match("GET", "/users/revenue")
 	if !ok || rule.Permission != "registration.detail" {
 		t.Fatalf("revenue route: %+v ok=%v", rule, ok)

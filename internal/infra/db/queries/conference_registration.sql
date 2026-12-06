@@ -23,6 +23,7 @@ SELECT
   r.kit_issued_by_user_id,
   kit_by.email_normalized AS kit_issued_by_email,
   kit_by.name AS kit_issued_by_name,
+  r.is_mentee,
   r.synced_at
 FROM conference_registration AS r
 LEFT JOIN "user" AS present_by
@@ -59,6 +60,10 @@ WHERE (
     sqlc.narg('kit_issued')::boolean IS NULL
     OR (r.kit_issued_at IS NOT NULL) = sqlc.narg('kit_issued')::boolean
   )
+  AND (
+    sqlc.narg('mentee')::boolean IS NULL
+    OR r.is_mentee = sqlc.narg('mentee')::boolean
+  )
 ORDER BY
   lower(r.name),
   r.email_normalized;
@@ -88,6 +93,7 @@ SELECT
   r.kit_issued_by_user_id,
   kit_by.email_normalized AS kit_issued_by_email,
   kit_by.name AS kit_issued_by_name,
+  r.is_mentee,
   r.synced_at
 FROM conference_registration AS r
 LEFT JOIN "user" AS present_by
@@ -147,9 +153,10 @@ INSERT INTO conference_registration (
   group_institution,
   group_coordinator_name,
   group_coordinator_email,
+  is_mentee,
   synced_at
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
 )
 ON CONFLICT (email_normalized) DO UPDATE
 SET
@@ -167,6 +174,7 @@ SET
   group_institution = EXCLUDED.group_institution,
   group_coordinator_name = EXCLUDED.group_coordinator_name,
   group_coordinator_email = EXCLUDED.group_coordinator_email,
+  is_mentee = EXCLUDED.is_mentee,
   synced_at = EXCLUDED.synced_at;
 
 -- name: GetConferenceRevenue :one

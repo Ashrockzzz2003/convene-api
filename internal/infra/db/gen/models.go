@@ -187,29 +187,6 @@ type BillTimeline struct {
 	OccurredAt  pgtype.Timestamp `db:"occurred_at" json:"occurred_at"`
 }
 
-type ConferenceRegistration struct {
-	EmailNormalized            string           `db:"email_normalized" json:"email_normalized"`
-	Name                       string           `db:"name" json:"name"`
-	Phone                      pgtype.Text      `db:"phone" json:"phone"`
-	Affiliation                string           `db:"affiliation" json:"affiliation"`
-	Category                   string           `db:"category" json:"category"`
-	Status                     string           `db:"status" json:"status"`
-	RegistrationTransactionIds []string         `db:"registration_transaction_ids" json:"registration_transaction_ids"`
-	Papers                     json.RawMessage  `db:"papers" json:"papers"`
-	ArrivalDate                pgtype.Date      `db:"arrival_date" json:"arrival_date"`
-	DepartureDate              pgtype.Date      `db:"departure_date" json:"departure_date"`
-	NeedsAccommodation         bool             `db:"needs_accommodation" json:"needs_accommodation"`
-	GroupID                    pgtype.Text      `db:"group_id" json:"group_id"`
-	GroupInstitution           string           `db:"group_institution" json:"group_institution"`
-	GroupCoordinatorName       string           `db:"group_coordinator_name" json:"group_coordinator_name"`
-	GroupCoordinatorEmail      string           `db:"group_coordinator_email" json:"group_coordinator_email"`
-	PresentAt                  pgtype.Timestamp `db:"present_at" json:"present_at"`
-	PresentByUserID            pgtype.UUID      `db:"present_by_user_id" json:"present_by_user_id"`
-	KitIssuedAt                pgtype.Timestamp `db:"kit_issued_at" json:"kit_issued_at"`
-	KitIssuedByUserID          pgtype.UUID      `db:"kit_issued_by_user_id" json:"kit_issued_by_user_id"`
-	SyncedAt                   pgtype.Timestamp `db:"synced_at" json:"synced_at"`
-}
-
 type ConferenceRevenue struct {
 	ID       string           `db:"id" json:"id"`
 	Payload  json.RawMessage  `db:"payload" json:"payload"`

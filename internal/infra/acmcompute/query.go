@@ -1,5 +1,8 @@
 package acmcompute
 
+// Sync budget for POST /users/sync: ListAttendees (1) + Revenue (3) +
+// ListMentees (1) = 5 ACM queries. Do not fold mentees into the attendee join.
+
 const listAttendeesSQL = `
 SELECT
   u.id AS user_id,
@@ -93,4 +96,26 @@ LEFT JOIN "user" u
   ON u.id = p.user_id
 WHERE p.txn_status = 'succeeded'
 ORDER BY p.paid_at DESC, email ASC, p.txn_id ASC
+`
+
+const listMenteesSQL = `
+SELECT
+  m.user_id,
+  COALESCE(NULLIF(TRIM(u.name), ''), '') AS name,
+  COALESCE(u.email, '') AS user_email,
+  m.email AS form_email,
+  m.whatsapp,
+  m.country,
+  m.state,
+  m.city,
+  m.first_time,
+  m.affiliation,
+  m.role,
+  m.goal,
+  m.created_at,
+  m.updated_at
+FROM mentorship_request m
+JOIN "user" u
+  ON u.id = m.user_id
+ORDER BY u.email ASC
 `

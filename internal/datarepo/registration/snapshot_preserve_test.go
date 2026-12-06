@@ -81,7 +81,11 @@ SET present_at = EXCLUDED.present_at, kit_issued_at = EXCLUDED.kit_issued_at
 	if err != nil || rev == nil {
 		t.Fatalf("revenue: %v", err)
 	}
-	if err := repo.ReplaceSnapshot(ctx, rows, rev.Payload, time.Now().UTC()); err != nil {
+	mentees, err := repo.ListMentees(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.ReplaceSnapshot(ctx, rows, mentees, rev.Payload, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -105,6 +109,9 @@ SET present_at = EXCLUDED.present_at, kit_issued_at = EXCLUDED.kit_issued_at
 	if keep.PresentAt != nil && got.PresentAt == nil {
 		t.Fatal("sync wiped present")
 	}
+	if got.IsMentee != keep.IsMentee {
+		t.Fatalf("sync changed mentee tag: got %v want %v", got.IsMentee, keep.IsMentee)
+	}
 	if got.Name != originalName+" (synced)" {
 		t.Fatalf("name not upserted: %q", got.Name)
 	}
@@ -115,7 +122,7 @@ SET present_at = EXCLUDED.present_at, kit_issued_at = EXCLUDED.kit_issued_at
 			rows[i].Name = originalName
 		}
 	}
-	if err := repo.ReplaceSnapshot(ctx, rows, rev.Payload, time.Now().UTC()); err != nil {
+	if err := repo.ReplaceSnapshot(ctx, rows, mentees, rev.Payload, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 }

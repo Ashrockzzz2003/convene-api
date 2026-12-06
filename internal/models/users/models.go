@@ -27,6 +27,11 @@ type ListRegistrationsQuery struct {
 	Status    string
 	Present   *bool
 	KitIssued *bool
+	Mentee    *bool
+}
+
+type ListMenteesQuery struct {
+	Q string
 }
 
 func ParseListRegistrationsQuery(values url.Values) (ListRegistrationsQuery, error) {
@@ -48,7 +53,16 @@ func ParseListRegistrationsQuery(values url.Values) (ListRegistrationsQuery, err
 	}
 	q.Present = present
 	q.KitIssued = kit
+	mentee, err := parseOptionalBool(values.Get("mentee"), "mentee")
+	if err != nil {
+		return q, err
+	}
+	q.Mentee = mentee
 	return q, nil
+}
+
+func ParseListMenteesQuery(values url.Values) ListMenteesQuery {
+	return ListMenteesQuery{Q: strings.TrimSpace(values.Get("q"))}
 }
 
 func parseOptionalBool(raw, field string) (*bool, error) {
@@ -127,6 +141,7 @@ type RegistrationDTO struct {
 	KitIssued                  bool                              `json:"kit_issued"`
 	KitIssuedAt                *time.Time                        `json:"kit_issued_at,omitempty"`
 	KitIssuedBy                *DeskMarkerDTO                    `json:"kit_issued_by,omitempty"`
+	Mentee                     bool                              `json:"mentee"`
 	Papers                     []RegistrationPaperDTO            `json:"papers"`
 	RegistrationTransactionIDs []string                          `json:"registration_transaction_ids"`
 	Stay                       *RegistrationStayDTO              `json:"stay,omitempty"`
@@ -171,6 +186,7 @@ func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 			KitIssued                  bool                              `json:"kit_issued"`
 			KitIssuedAt                *time.Time                        `json:"kit_issued_at,omitempty"`
 			KitIssuedBy                *DeskMarkerDTO                    `json:"kit_issued_by,omitempty"`
+			Mentee                     bool                              `json:"mentee"`
 			Papers                     []RegistrationPaperDTO            `json:"papers"`
 			RegistrationTransactionIDs []string                          `json:"registration_transaction_ids"`
 			Stay                       *RegistrationStayDTO              `json:"stay,omitempty"`
@@ -189,6 +205,7 @@ func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 			KitIssued:                  d.KitIssued,
 			KitIssuedAt:                d.KitIssuedAt,
 			KitIssuedBy:                d.KitIssuedBy,
+			Mentee:                     d.Mentee,
 			Papers:                     papers,
 			RegistrationTransactionIDs: ids,
 			Stay:                       d.Stay,
@@ -209,6 +226,7 @@ func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 		KitIssued   bool           `json:"kit_issued"`
 		KitIssuedAt *time.Time     `json:"kit_issued_at,omitempty"`
 		KitIssuedBy *DeskMarkerDTO `json:"kit_issued_by,omitempty"`
+		Mentee      bool           `json:"mentee"`
 	}{
 		Email:       d.Email,
 		Name:        d.Name,
@@ -222,7 +240,33 @@ func (d RegistrationDTO) MarshalJSON() ([]byte, error) {
 		KitIssued:   d.KitIssued,
 		KitIssuedAt: d.KitIssuedAt,
 		KitIssuedBy: d.KitIssuedBy,
+		Mentee:      d.Mentee,
 	})
+}
+
+type MenteeDTO struct {
+	Email       string         `json:"email"`
+	Name        string         `json:"name"`
+	WhatsApp    string         `json:"whatsapp"`
+	Country     *string        `json:"country,omitempty"`
+	State       *string        `json:"state,omitempty"`
+	City        *string        `json:"city,omitempty"`
+	FirstTime   bool           `json:"first_time"`
+	Affiliation string         `json:"affiliation"`
+	Role        string         `json:"role"`
+	Goal        string         `json:"goal"`
+	Mentee      bool           `json:"mentee"`
+	Status      string         `json:"status,omitempty"`
+	Present     bool           `json:"present"`
+	PresentAt   *time.Time     `json:"present_at,omitempty"`
+	PresentBy   *DeskMarkerDTO `json:"present_by,omitempty"`
+	KitIssued   bool           `json:"kit_issued"`
+	KitIssuedAt *time.Time     `json:"kit_issued_at,omitempty"`
+	KitIssuedBy *DeskMarkerDTO `json:"kit_issued_by,omitempty"`
+}
+
+type ListMenteesResponse struct {
+	Mentees []MenteeDTO `json:"mentees"`
 }
 
 type ListRegistrationsResponse struct {

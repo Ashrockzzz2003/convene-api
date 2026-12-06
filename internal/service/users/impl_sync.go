@@ -30,6 +30,10 @@ func (s *impl) SyncRegistrations(
 	if err != nil {
 		return out, internalErr(err)
 	}
+	acmMentees, err := acmcompute.Global().ListMentees(ctx)
+	if err != nil {
+		return out, internalErr(err)
+	}
 	rev, err := acmcompute.Global().Revenue(ctx)
 	if err != nil {
 		return out, internalErr(err)
@@ -38,6 +42,13 @@ func (s *impl) SyncRegistrations(
 	payload, err := json.Marshal(dto)
 	if err != nil {
 		return out, internalErr(err)
+	}
+	menteeByEmail := make(map[string]regrepo.Mentee, len(acmMentees))
+	mentees := make([]regrepo.Mentee, 0, len(acmMentees))
+	for _, item := range acmMentees {
+		mentee := mapACMMentee(item)
+		mentees = append(mentees, mentee)
+		menteeByEmail[mentee.EmailNormalized] = mentee
 	}
 	rows := make([]regrepo.Registration, 0, len(attendees))
 	for _, att := range attendees {
@@ -61,6 +72,7 @@ func (s *impl) SyncRegistrations(
 				CoordinatorEmail: att.Group.CoordinatorEmail,
 			}
 		}
+		_, isMentee := menteeByEmail[att.Email]
 		rows = append(rows, regrepo.Registration{
 			EmailNormalized:            att.Email,
 			Name:                       att.Name,
@@ -74,11 +86,12 @@ func (s *impl) SyncRegistrations(
 			DepartureDate:              att.DepartureDate,
 			NeedsAccommodation:         att.NeedsAccommodation,
 			Group:                      group,
+			IsMentee:                   isMentee,
 		})
 	}
 	now := time.Now().UTC()
 	err = s.store.InTx(ctx, func(tx *datarepo.DataStore) error {
-		return tx.GetRegistrationRepo().ReplaceSnapshot(ctx, rows, payload, now)
+		return tx.GetRegistrationRepo().ReplaceSnapshot(ctx, rows, mentees, payload, now)
 	})
 	if err != nil {
 		return out, internalErr(err)
